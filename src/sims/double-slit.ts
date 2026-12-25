@@ -52,7 +52,7 @@ interface Palette {
   textSecondary: string;
   muted: string;
   accent: string;
-  fontSans: string;
+  fontMono: string;
 }
 
 interface Wavepacket {
@@ -193,7 +193,9 @@ export function mountDoubleSlitStage(
     textSecondary: styles.getPropertyValue('--color-text-secondary').trim() || accent,
     muted: styles.getPropertyValue('--color-muted').trim() || accent,
     accent,
-    fontSans: styles.fontFamily || 'system-ui, sans-serif',
+    fontMono:
+      styles.getPropertyValue('--font-mono').trim() ||
+      'ui-monospace, SFMono-Regular, Menlo, monospace',
   };
 
   let runState: DoubleSlitRunState = controller.getRunState();
@@ -320,7 +322,7 @@ export function mountDoubleSlitStage(
       centerY,
       halfHeightPx,
       labelY,
-      headerY: Math.max(10, top * 0.42),
+      headerY: Math.max(18, top * 0.55),
       splitT: Math.max(
         0.15,
         Math.min(0.9, (barrierX - sourceX) / (plateX - sourceX)),
@@ -390,7 +392,7 @@ export function mountDoubleSlitStage(
   }
 
   function hitRadius(): number {
-    return width < 500 ? 1.15 : 1.35;
+    return width < 500 ? 1.25 : 1.45;
   }
 
   function redrawHitLayer(): void {
@@ -399,7 +401,7 @@ export function mountDoubleSlitStage(
     const radius = hitRadius();
 
     hitCtx.fillStyle = palette.accent;
-    hitCtx.globalAlpha = 0.66;
+    hitCtx.globalAlpha = 0.78;
     hitCtx.beginPath();
     for (let i = 0; i < hitCount; i += 1) {
       if (hitObserved[i]) continue;
@@ -411,7 +413,7 @@ export function mountDoubleSlitStage(
     hitCtx.fill();
 
     hitCtx.fillStyle = palette.text;
-    hitCtx.globalAlpha = 0.72;
+    hitCtx.globalAlpha = 0.86;
     hitCtx.beginPath();
     for (let i = 0; i < hitCount; i += 1) {
       if (!hitObserved[i]) continue;
@@ -455,7 +457,7 @@ export function mountDoubleSlitStage(
     const y = mapY(yM);
     const radius = hitRadius();
     hitCtx.fillStyle = observed ? palette.text : palette.accent;
-    hitCtx.globalAlpha = observed ? 0.74 : 0.68;
+    hitCtx.globalAlpha = observed ? 0.86 : 0.78;
     hitCtx.beginPath();
     hitCtx.arc(x, y, radius, 0, TAU);
     hitCtx.fill();
@@ -656,7 +658,7 @@ export function mountDoubleSlitStage(
         ctx.fill();
       }
 
-      ctx.font = `600 ${compact ? 7.5 : 8.5}px ${palette.fontSans}`;
+      ctx.font = `600 ${compact ? 7.5 : 8.5}px ${palette.fontMono}`;
       ctx.fillStyle = active ? palette.accent : palette.muted;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
@@ -819,7 +821,7 @@ export function mountDoubleSlitStage(
     ctx.clip();
     ctx.strokeStyle = palette.accent;
     ctx.lineWidth = 1.15;
-    ctx.globalAlpha = 0.15;
+    ctx.globalAlpha = 0.17;
     ctx.beginPath();
     const maxSourceRadius =
       Math.hypot(scene.barrierX - scene.sourceX, height / 2) + 8;
@@ -849,7 +851,7 @@ export function mountDoubleSlitStage(
         chamberWidth,
         Math.max(scene.centerY - scene.top, scene.bottom - scene.centerY),
       ) + 10;
-    const alpha = model === 'single' ? 0.2 : params.slitCount >= 3 ? 0.17 : 0.19;
+    const alpha = model === 'single' ? 0.22 : params.slitCount >= 3 ? 0.19 : 0.22;
     ctx.save();
     ctx.beginPath();
     ctx.rect(scene.barrierX, scene.top, chamberWidth, scene.bottom - scene.top);
@@ -1047,22 +1049,16 @@ export function mountDoubleSlitStage(
     ctx.save();
     ctx.textBaseline = 'middle';
 
-    // Top-left regime readout.
+    // Top-left regime readout tied to the active probability law.
     let regimeLabel: string;
     if (n === 1) {
-      regimeLabel = narrow
-        ? '1 slit · detector off'
-        : '1 slit · control · detector inactive';
+      regimeLabel = narrow ? 'N=1 · LOCKED' : 'N=1 · DETECTOR LOCKED';
     } else if (runState.detector === 'coherent') {
-      regimeLabel = narrow
-        ? `${n} slits · D=0`
-        : `${n} slits · D = 0 · unobserved`;
+      regimeLabel = narrow ? `N=${n} · D=0` : `N=${n} · D=0 · COHERENT`;
     } else {
-      regimeLabel = narrow
-        ? `${n} slits · D=1`
-        : `${n} slits · D = 1 · observed`;
+      regimeLabel = narrow ? `N=${n} · D=1` : `N=${n} · D=1 · MEASURED`;
     }
-    ctx.font = `600 ${width < 430 ? 8 : 9.5}px ${palette.fontSans}`;
+    ctx.font = `600 ${width < 430 ? 8 : 9.5}px ${palette.fontMono}`;
     ctx.fillStyle = detectorIsActive(runState)
       ? palette.text
       : palette.textSecondary;
@@ -1073,24 +1069,28 @@ export function mountDoubleSlitStage(
     ctx.fillStyle = palette.textSecondary;
     ctx.textAlign = 'right';
     ctx.fillText(
-      narrow ? `P(y) · ${hitCount} hits` : `P(y) curve · ${hitCount} hits`,
+      narrow ? `P(y) · ${hitCount} HITS` : `P(y) CURVE · ${hitCount} HITS`,
       width - 8,
       scene.headerY,
     );
 
     // Bottom apparatus labels.
     ctx.fillStyle = palette.muted;
-    ctx.font = `500 ${fontSize}px ${palette.fontSans}`;
+    ctx.font = `500 ${fontSize}px ${palette.fontMono}`;
     ctx.textAlign = 'center';
-    ctx.fillText(compact ? 'Source' : 'Electron source', scene.sourceX, scene.labelY);
-    ctx.fillText('Barrier', scene.barrierX, scene.labelY);
     ctx.fillText(
-      compact ? 'Phosphor' : 'Phosphor plate',
+      compact ? 'SOURCE' : 'ELECTRON SOURCE',
+      scene.sourceX,
+      scene.labelY,
+    );
+    ctx.fillText('BARRIER', scene.barrierX, scene.labelY);
+    ctx.fillText(
+      compact ? 'PHOSPHOR' : 'PHOSPHOR PLATE',
       scene.plateX + scene.plateWidth / 2,
       scene.labelY,
     );
     ctx.fillText(
-      compact ? 'P(y) & hits' : 'Probability density P(y) & hit histogram',
+      compact ? 'P(y) & HITS' : 'P(y) & HIT HISTOGRAM',
       scene.plotBaseX + scene.plotReach / 2,
       scene.labelY,
     );

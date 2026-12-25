@@ -7,7 +7,10 @@ import {
   DOUBLE_SLIT_PARAMETERS,
   DOUBLE_SLIT_REFERENCE,
   SINGLE_SLIT_DETECTOR_NOTE,
+  SINGLE_SLIT_HARDWARE_STATUS,
+  detectorHardwareStatus,
   detectorStatusText,
+  doubleSlitBanner,
   doubleSlitHint,
 } from './double-slit';
 import {
@@ -139,6 +142,55 @@ describe('double-slit research controls data', () => {
       slits: 2,
       detector: 'coherent',
     });
+  });
+});
+
+describe('hardware instrument readouts', () => {
+  it('locks the single-slit detector as PATH UNAMBIGUOUS', () => {
+    expect(SINGLE_SLIT_HARDWARE_STATUS).toBe('PATH UNAMBIGUOUS');
+    expect(detectorHardwareStatus({ slits: 1, detector: 'coherent' })).toBe(
+      'PATH UNAMBIGUOUS',
+    );
+    expect(detectorHardwareStatus({ slits: 2, detector: 'coherent' })).toMatch(
+      /SENSOR BYPASS/,
+    );
+    expect(detectorHardwareStatus({ slits: 2, detector: 'decoupled' })).toMatch(
+      /SENSOR ACTIVE/,
+    );
+  });
+
+  it('builds a live cause-and-effect banner from state and geometry', () => {
+    expect(doubleSlitBanner({ slits: 2, detector: 'coherent' })).toEqual({
+      regime: 'coherent',
+      tag: '[COHERENT]',
+      text: '2 Slits -> Pure Superposition -> 5 Fringes (Wave Interference)',
+    });
+    expect(
+      doubleSlitBanner(
+        { slits: 2, detector: 'coherent' },
+        { wavelengthPm: 200, slitDistanceUm: 24 },
+      ).text,
+    ).toBe('2 Slits -> Pure Superposition -> 7 Fringes (Wave Interference)');
+    expect(
+      doubleSlitBanner(
+        { slits: 2, detector: 'coherent' },
+        { wavelengthPm: 300, slitDistanceUm: 18 },
+      ).text,
+    ).toBe('2 Slits -> Pure Superposition -> 3 Fringes (Wave Interference)');
+    expect(doubleSlitBanner({ slits: 2, detector: 'decoupled' })).toEqual({
+      regime: 'measured',
+      tag: '[MEASURED]',
+      text: 'Which-Way Active -> Phase Coherence Lost -> 2 Classical Envelopes',
+    });
+    expect(doubleSlitBanner({ slits: 3, detector: 'decoupled' }).text).toBe(
+      'Which-Way Active -> Phase Coherence Lost -> 3 Classical Envelopes',
+    );
+    expect(doubleSlitBanner({ slits: 1, detector: 'coherent' }).tag).toBe(
+      '[COHERENT]',
+    );
+    expect(doubleSlitBanner({ slits: 1, detector: 'coherent' }).text).toMatch(
+      /Single-Slit Diffraction Envelope/,
+    );
   });
 });
 

@@ -7,6 +7,7 @@ import type {
   DoubleSlitRunState,
   SlitCount,
 } from '../lib/explorable-state';
+import { visibleFringeCount } from '../physics/double-slit';
 
 /** Display-side parameter ranges; physics receives converted SI units. */
 export const DOUBLE_SLIT_CONFIG = {
@@ -131,6 +132,61 @@ export function detectorStatusText(state: DoubleSlitRunState): string {
     return 'Which-way OFF (D = 0): all N paths stay coherent.';
   }
   return 'Which-way ON (D = 1): orthogonal records remove all cross terms.';
+}
+
+export const SINGLE_SLIT_HARDWARE_STATUS = 'PATH UNAMBIGUOUS';
+
+/** Compact instrument-panel status for the which-way detector hardware. */
+export function detectorHardwareStatus(state: DoubleSlitRunState): string {
+  if (state.slits === 1) return SINGLE_SLIT_HARDWARE_STATUS;
+  if (state.detector === 'coherent') {
+    return 'SENSOR BYPASS · D = 0 · COHERENT SUPERPOSITION';
+  }
+  return 'SENSOR ACTIVE · D = 1 · WHICH-WAY RECORD';
+}
+
+export interface DoubleSlitBanner {
+  regime: 'coherent' | 'measured';
+  tag: '[COHERENT]' | '[MEASURED]';
+  text: string;
+}
+
+/**
+ * Live cause-and-effect status line shown directly below the viewport.
+ * Fringe and envelope counts follow the active geometry; the emission flux
+ * never changes this summary because it never changes the probability law.
+ */
+export function doubleSlitBanner(
+  state: DoubleSlitRunState,
+  params: { wavelengthPm?: number; slitDistanceUm?: number } = {},
+): DoubleSlitBanner {
+  const wavelengthPm = params.wavelengthPm ?? DOUBLE_SLIT_CONFIG.wavelength.defaultPm;
+  const slitDistanceUm = params.slitDistanceUm ?? DOUBLE_SLIT_CONFIG.slitDistance.defaultUm;
+  if (state.slits === 1) {
+    return {
+      regime: 'coherent',
+      tag: '[COHERENT]',
+      text: '1 Slit -> Single Path -> Single-Slit Diffraction Envelope (sinc²)',
+    };
+  }
+  if (state.detector === 'coherent') {
+    const fringeCount = visibleFringeCount(
+      DOUBLE_SLIT_CONFIG.screenHalfHeightUm * 1e-6,
+      DOUBLE_SLIT_CONFIG.screenDistanceM,
+      wavelengthPm * 1e-12,
+      slitDistanceUm * 1e-6,
+    );
+    return {
+      regime: 'coherent',
+      tag: '[COHERENT]',
+      text: `${state.slits} Slits -> Pure Superposition -> ${fringeCount} Fringes (Wave Interference)`,
+    };
+  }
+  return {
+    regime: 'measured',
+    tag: '[MEASURED]',
+    text: `Which-Way Active -> Phase Coherence Lost -> ${state.slits} Classical Envelopes`,
+  };
 }
 
 /** Short status sentence that explains the current slit/detector regime. */

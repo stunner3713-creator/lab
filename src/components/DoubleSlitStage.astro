@@ -1,15 +1,74 @@
 ---
+// Subtle coordinate ruler ticks along the top and bottom viewport borders.
+// Generated as SVG paths so the ticks stay crisp without decorative gradients.
+const ticks = { minor: [] as string[], mid: [] as string[], major: [] as string[] };
+const bottomTicks = { minor: [] as string[], mid: [] as string[], major: [] as string[] };
+for (let index = 0; index <= 120; index += 1) {
+  const x = index * 10;
+  const major = index % 10 === 0;
+  const mid = index % 5 === 0 && !major;
+  const length = major ? 10 : mid ? 7 : 4;
+  const bucket = major ? 'major' : mid ? 'mid' : 'minor';
+  ticks[bucket].push(`M${x} 0V${length}`);
+  bottomTicks[bucket].push(`M${x} 12V${12 - length}`);
+}
+const tickPaths = {
+  minor: ticks.minor.join(' '),
+  mid: ticks.mid.join(' '),
+  major: ticks.major.join(' '),
+};
+const bottomTickPaths = {
+  minor: bottomTicks.minor.join(' '),
+  mid: bottomTicks.mid.join(' '),
+  major: bottomTicks.major.join(' '),
+};
 ---
 
-<div class="double-slit-stage" data-double-slit>
-  <canvas
-    class="double-slit-canvas"
-    data-double-slit-canvas
-    role="img"
-    aria-label="N-slit diagram with an electron source, a barrier with open slits, a phosphor detection screen, and a hit distribution curve."
-  >
-    Interactive N-slit diagram. Enable JavaScript to run the simulation.
-  </canvas>
+<div class="instrument-chassis" data-double-slit>
+  <div class="hardware-bar" data-hw-bar>
+    <div class="hw-group">
+      <span class="hw-led" data-hw-led data-state="coherent" data-playing="true" aria-hidden="true"></span>
+      <span class="hw-id">INSTRUMENT // OPTICAL BENCH v1.0</span>
+    </div>
+    <div class="hw-readouts" aria-label="Active instrument settings">
+      <span class="hw-readout" data-hw-wavelength>λ 200 pm</span>
+      <span class="hw-divider" aria-hidden="true">/</span>
+      <span class="hw-readout" data-hw-aperture>APERTURE 2 SLITS · d 18.0 µm</span>
+    </div>
+  </div>
+
+  <div class="viewport" data-instrument-viewport>
+    <canvas
+      class="double-slit-canvas"
+      data-double-slit-canvas
+      role="img"
+      aria-label="N-slit diagram with an electron source, a barrier with open slits, a phosphor detection screen, and a hit distribution curve."
+    >
+      Interactive N-slit diagram. Enable JavaScript to run the simulation.
+    </canvas>
+
+    <svg
+      class="viewport-ticks viewport-ticks-top"
+      viewBox="0 0 1200 12"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path class="tick-minor" d={tickPaths.minor} vector-effect="non-scaling-stroke"></path>
+      <path class="tick-mid" d={tickPaths.mid} vector-effect="non-scaling-stroke"></path>
+      <path class="tick-major" d={tickPaths.major} vector-effect="non-scaling-stroke"></path>
+    </svg>
+
+    <svg
+      class="viewport-ticks viewport-ticks-bottom"
+      viewBox="0 0 1200 12"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path class="tick-minor" d={bottomTickPaths.minor} vector-effect="non-scaling-stroke"></path>
+      <path class="tick-mid" d={bottomTickPaths.mid} vector-effect="non-scaling-stroke"></path>
+      <path class="tick-major" d={bottomTickPaths.major} vector-effect="non-scaling-stroke"></path>
+    </svg>
+  </div>
 </div>
 
 <script>
@@ -27,14 +86,163 @@
 </script>
 
 <style>
-  .double-slit-stage {
+  .instrument-chassis {
+    --instrument-bezel: rgba(255, 255, 255, 0.1);
+    --instrument-led-green: #5fd38d;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
     min-width: 0;
     min-height: 0;
+    background: var(--color-viewport);
+    color: var(--color-text);
+    font-family: var(--font-mono);
+  }
+
+  .hardware-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    flex: 0 0 auto;
+    gap: 0.2rem 0.75rem;
+    min-height: 2rem;
+    padding: 0.34rem 0.65rem;
+    background: var(--color-bg);
+    border-bottom: 1px solid var(--instrument-bezel);
+    font-size: clamp(0.56rem, 1.35vw, 0.66rem);
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: 0.06em;
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hw-group,
+  .hw-readouts {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.45rem;
+    min-width: 0;
+  }
+
+  .hw-id {
+    color: var(--color-text);
+    white-space: nowrap;
+  }
+
+  .hw-readout {
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+  }
+
+  .hw-divider {
+    color: var(--color-border-strong);
+  }
+
+  .hw-led {
+    flex: 0 0 auto;
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 50%;
+    background: var(--instrument-led-green);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--instrument-led-green) 45%, transparent);
+    animation: led-pulse 1.8s ease-in-out infinite;
+  }
+
+  .hw-led[data-state='measured'] {
+    background: var(--color-accent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent) 55%, transparent);
+  }
+
+  .hw-led[data-playing='false'] {
+    animation-play-state: paused;
+    opacity: 0.4;
+  }
+
+  @keyframes led-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
+
+  .viewport {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    background: var(--color-viewport);
+    overflow: hidden;
+  }
+
+  .viewport::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border: 1px solid var(--instrument-bezel);
+    pointer-events: none;
   }
 
   .double-slit-canvas {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
     display: block;
     width: 100%;
     height: 100%;
+  }
+
+  .viewport-ticks {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    display: block;
+    width: 100%;
+    height: 12px;
+    pointer-events: none;
+    shape-rendering: crispEdges;
+  }
+
+  .viewport-ticks-top {
+    top: 0;
+  }
+
+  .viewport-ticks-bottom {
+    bottom: 0;
+  }
+
+  .viewport-ticks path {
+    fill: none;
+    stroke-width: 1;
+  }
+
+  .viewport-ticks .tick-minor {
+    stroke: var(--color-border-strong);
+    opacity: 0.55;
+  }
+
+  .viewport-ticks .tick-mid {
+    stroke: var(--color-muted);
+    opacity: 0.65;
+  }
+
+  .viewport-ticks .tick-major {
+    stroke: var(--color-text-secondary);
+    opacity: 0.7;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hw-led {
+      animation: none;
+    }
   }
 </style>

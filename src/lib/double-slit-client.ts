@@ -1,21 +1,18 @@
 import {
   DOUBLE_SLIT_CONFIG,
-  detectorStatusText,
-  doubleSlitHint,
+  detectorHardwareStatus,
+  doubleSlitBanner,
 } from '../data/double-slit';
 import {
-  decoherenceMessageFor,
   densityModelFor,
   detectorValue,
-  isDetectorState,
   isSlitCount,
   normalizeRunState,
   parseDetectorState,
   parseSlitCount,
   runStateEquals,
-  selectDetector,
   selectSlits,
-  type DetectorState,
+  toggleDetector,
   type DoubleSlitRunState,
   type SlitCount,
 } from './explorable-state';
@@ -28,7 +25,7 @@ export interface DoubleSlitParamValues {
 
 export interface DoubleSlitControlState {
   playing: boolean;
-  /** Incremented by Reset Screen so the renderer wipes hits without resetting state. */
+  /** Incremented by Reset Detector Plate so the renderer wipes hits without resetting state. */
   clearToken: number;
   params: Readonly<DoubleSlitParamValues>;
 }
@@ -46,7 +43,6 @@ export interface DoubleSlitController {
   destroy(): void;
 }
 
-const CALLOUT_MS = 4200;
 const controllers = new WeakMap<HTMLElement, DoubleSlitController>();
 
 function requireElement<T extends Element>(root: ParentNode, selector: string): T {
@@ -143,9 +139,10 @@ function handleRadioKeydown(
 }
 
 /**
- * Wire the N-slit experiment: 1/2/3 slit selector, which-way detector
- * D = 0/1, physical sliders, transport, Reset Screen, live state-specific
- * formulas, and URL query state.
+ * Wire the N-slit optical bench: 1/2/3 slit selector, which-way detector
+ * toggle, precision sliders, transport, Reset Detector Plate, live
+ * cause-and-effect banner, hardware bar readouts, state-specific formulas,
+ * and URL query state.
  */
 export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
   const existing = controllers.get(root);
@@ -167,16 +164,22 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
   const slitButtons = Array.from(
     slitsGroup.querySelectorAll<HTMLButtonElement>('[data-slits]'),
   );
-  const detectorGroup = requireElement<HTMLElement>(root, '[data-detector-group]');
-  const detectorButtons = Array.from(
-    detectorGroup.querySelectorAll<HTMLButtonElement>('[data-detector]'),
+  const detectorToggle = requireElement<HTMLButtonElement>(
+    root,
+    '[data-detector-toggle]',
   );
   const detectorStatus = requireElement<HTMLElement>(
     root,
     '[data-detector-status]',
   );
-  const callout = requireElement<HTMLElement>(root, '[data-callout]');
-  const calloutText = requireElement<HTMLElement>(root, '[data-callout-text]');
+  const sensorLed = requireElement<HTMLElement>(root, '[data-sensor-led]');
+  const deck = requireElement<HTMLElement>(root, '[data-control-deck]');
+  const banner = requireElement<HTMLElement>(root, '[data-banner]');
+  const bannerTag = requireElement<HTMLElement>(root, '[data-callout-tag]');
+  const bannerText = requireElement<HTMLElement>(root, '[data-callout-text]');
+  const hwWavelength = root.querySelector<HTMLElement>('[data-hw-wavelength]');
+  const hwAperture = root.querySelector<HTMLElement>('[data-hw-aperture]');
+  const hwLed = root.querySelector<HTMLElement>('[data-hw-led]');
   const playButton = requireElement<HTMLButtonElement>(
     root,
     '[data-control="play"]',
@@ -188,9 +191,12 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
   const sliderInputs = Array.from(
     root.querySelectorAll<HTMLInputElement>('input[type="range"][data-param]'),
   );
-  const dInput = root.querySelector<HTMLInputElement>(
-    'input[type="range"][data-param="d"]',
-  );
+  const sliderByKey: Record<string, HTMLInputElement> = {};
+  for (const input of sliderInputs) {
+    const key = input.dataset.param;
+    if (key) sliderByKey[key] = input;
+  }
+  const dInput = sliderByKey.d;
 
   const params: Record<string, number> = {};
   for (const input of sliderInputs) {
@@ -223,7 +229,6 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
 
   const runListeners = new Set<(state: DoubleSlitRunState) => void>();
   const controlListeners = new Set<(state: DoubleSlitControlState) => void>();
-  let calloutTimer: number | undefined;
 
   function syncUrl(): void {
     const next = new URL(window.location.href);
@@ -252,6 +257,58 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
   function syncTransport(): void {
     playButton.textContent = controls.playing ? 'Pause' : 'Run';
     playButton.setAttribute('aria-pressed', String(controls.playing));
+    if (hwLed) hwLed.dataset.playing = String(controls.playing);
+  }
+
+  function syncHardwareBar(): void {
+    const lambdaInput = sliderByKey.lambda;
+    const dInputForReadout = sliderByKey.d;
+    const lambda = params.lambda ?? DOUBLE_SLIT_CONFIG.wavelength.defaultPm;
+    const d = params.d ?? DOUBLE_SLIT_CONFIG.slitDistance.defaultUm;
+    if (hwWavelength) {
+      const decimals = Math.max(
+        0,
+        Math.trunc(Number(lambdaInput?.dataset.decimals ?? '0')),
+      );
+      hwWavelength.textContent = `λ ${formatParamValue(
+        lambda,
+        decimals,
+        lambdaInput?.dataset.unit ?? 'pm',
+      )}`;
+    }
+    if (hwAperture) {
+      if (runState.slits === 1) {
+        hwAperture.textContent = `APERTURE 1 SLIT · a ${DOUBLE_SLIT_CONFIG.slitWidthUm.toFixed(
+          1,
+        )} µm`;
+      } else {
+        const decimals = Math.max(
+          0,
+          Math.trunc(Number(dInputForReadout?.dataset.decimals ?? '1')),
+        );
+        hwAperture.textContent = `APERTURE ${runState.slits} SLITS · d ${formatParamValue(
+          d,
+          decimals,
+          dInputForReadout?.dataset.unit ?? 'µm',
+        )}`;
+      }
+    }
+    if (hwLed) {
+      hwLed.dataset.state =
+        runState.slits > 1 && runState.detector === 'decoupled'
+          ? 'measured'
+          : 'coherent';
+    }
+  }
+
+  function syncBanner(): void {
+    const summary = doubleSlitBanner(runState, {
+      wavelengthPm: params.lambda ?? DOUBLE_SLIT_CONFIG.wavelength.defaultPm,
+      slitDistanceUm: params.d ?? DOUBLE_SLIT_CONFIG.slitDistance.defaultUm,
+    });
+    banner.dataset.regime = summary.regime;
+    bannerTag.textContent = summary.tag;
+    bannerText.textContent = summary.text;
   }
 
   function syncFormulaVisibility(): void {
@@ -287,46 +344,26 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
       button.tabIndex = selected ? 0 : -1;
     }
     const single = runState.slits === 1;
-    for (const button of detectorButtons) {
-      const selected = button.dataset.detector === runState.detector;
-      button.disabled = single;
-      button.setAttribute('aria-checked', String(selected));
-      button.setAttribute('aria-disabled', String(single));
-      button.tabIndex = selected && !single ? 0 : -1;
-    }
+    const detectorActive = !single && runState.detector === 'decoupled';
+    detectorToggle.disabled = single;
+    detectorToggle.setAttribute('aria-checked', String(detectorActive));
+    detectorToggle.setAttribute('aria-disabled', String(single));
     if (dInput) dInput.disabled = single;
     root.dataset.activeSlits = String(runState.slits);
     root.dataset.activeDetector = runState.detector;
     root.dataset.detectorValue = String(detectorValue(runState));
     root.dataset.densityModel = densityModelFor(runState);
-    detectorStatus.textContent = detectorStatusText(runState);
-    if (!callout.classList.contains('is-callout')) {
-      calloutText.textContent = doubleSlitHint(runState);
-    }
+    deck.dataset.detectorState = detectorActive ? 'decoupled' : 'coherent';
+    deck.dataset.slitCount = String(runState.slits);
+    detectorStatus.textContent = detectorHardwareStatus(runState);
+    sensorLed.dataset.state = single
+      ? 'locked'
+      : detectorActive
+        ? 'active'
+        : 'bypass';
+    syncBanner();
+    syncHardwareBar();
     syncFormulaVisibility();
-  }
-
-  function clearCallout(): void {
-    if (calloutTimer !== undefined) {
-      window.clearTimeout(calloutTimer);
-      calloutTimer = undefined;
-    }
-    callout.classList.remove('is-callout');
-    calloutText.textContent = doubleSlitHint(runState);
-  }
-
-  function showCallout(message: string): void {
-    if (calloutTimer !== undefined) window.clearTimeout(calloutTimer);
-    callout.classList.remove('is-callout');
-    // Restart the entrance animation if the callout is re-triggered.
-    void callout.offsetWidth;
-    calloutText.textContent = message;
-    callout.classList.add('is-callout');
-    calloutTimer = window.setTimeout(() => {
-      calloutTimer = undefined;
-      callout.classList.remove('is-callout');
-      calloutText.textContent = doubleSlitHint(runState);
-    }, CALLOUT_MS);
   }
 
   function updateControls(patch: Partial<DoubleSlitControlState>): void {
@@ -339,11 +376,7 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
 
   function commitRunState(next: DoubleSlitRunState): void {
     if (runStateEquals(runState, next)) return;
-    const previous = runState;
     runState = next;
-    const message = decoherenceMessageFor(previous, next);
-    if (message) showCallout(message);
-    else clearCallout();
     syncRunStateUI();
     syncUrl();
     for (const listener of [...runListeners]) {
@@ -370,24 +403,9 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
     });
   }
 
-  function onDetectorClick(event: MouseEvent): void {
-    const button = (event.target as Element | null)?.closest<HTMLButtonElement>(
-      '[data-detector]',
-    );
-    if (!button || !detectorGroup.contains(button) || button.disabled) return;
-    const detector = button.dataset.detector;
-    if (!isDetectorState(detector)) return;
-    commitRunState(selectDetector(runState, detector as DetectorState));
-  }
-
-  function onDetectorKeydown(event: KeyboardEvent): void {
-    handleRadioKeydown(event, detectorButtons, (button) => {
-      if (button.disabled) return;
-      const detector = button.dataset.detector;
-      if (isDetectorState(detector)) {
-        commitRunState(selectDetector(runState, detector));
-      }
-    });
+  function onDetectorToggle(): void {
+    if (detectorToggle.disabled) return;
+    commitRunState(toggleDetector(runState));
   }
 
   function onPlayClick(): void {
@@ -407,14 +425,15 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
     params[key] = value;
     input.value = String(value);
     syncParamOutput(root, input, value);
+    syncBanner();
+    syncHardwareBar();
     updateControls({ params: currentParamValues() });
     syncUrl();
   }
 
   slitsGroup.addEventListener('click', onSlitClick);
   slitsGroup.addEventListener('keydown', onSlitKeydown);
-  detectorGroup.addEventListener('click', onDetectorClick);
-  detectorGroup.addEventListener('keydown', onDetectorKeydown);
+  detectorToggle.addEventListener('click', onDetectorToggle);
   playButton.addEventListener('click', onPlayClick);
   clearButton.addEventListener('click', onClearClick);
   for (const input of sliderInputs) {
@@ -444,11 +463,9 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
       };
     },
     destroy() {
-      if (calloutTimer !== undefined) window.clearTimeout(calloutTimer);
       slitsGroup.removeEventListener('click', onSlitClick);
       slitsGroup.removeEventListener('keydown', onSlitKeydown);
-      detectorGroup.removeEventListener('click', onDetectorClick);
-      detectorGroup.removeEventListener('keydown', onDetectorKeydown);
+      detectorToggle.removeEventListener('click', onDetectorToggle);
       playButton.removeEventListener('click', onPlayClick);
       clearButton.removeEventListener('click', onClearClick);
       for (const input of sliderInputs) {

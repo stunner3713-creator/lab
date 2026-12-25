@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   SimulationEngine,
-  estimateReadingTime,
   type SimulationStep,
   type StepChange,
 } from './simulation-engine';
@@ -198,29 +197,5 @@ describe('SimulationEngine validation', () => {
     expect(() => new SimulationEngine(steps, { initialIndex: -1 })).toThrow(RangeError);
     expect(() => new SimulationEngine(steps, { initialIndex: 3 })).toThrow(RangeError);
     expect(() => new SimulationEngine(steps, { initialIndex: 1.5 })).toThrow(RangeError);
-  });
-});
-
-describe('estimateReadingTime', () => {
-  it('returns at least one minute', () => {
-    expect(estimateReadingTime([steps[0]!])).toBe(1);
-    expect(estimateReadingTime([])).toBe(1);
-  });
-
-  it('counts titles, descriptions, and takeaways across steps', () => {
-    const longStep: SimulationStep = {
-      id: 'long',
-      title: 'One two three',
-      description: Array.from({ length: 50 }, () => 'word').join(' '),
-      takeaways: ['four five', 'six'],
-      formulas: [{ latex: 'x = 1' }],
-      stateConfig: {},
-    };
-    // 3 + 50 + 2 + 1 = 56 words -> ceil(56 / 20) = 3 with 20 wpm
-    expect(estimateReadingTime([longStep], 20)).toBe(3);
-  });
-
-  it('rejects a non-positive reading speed', () => {
-    expect(() => estimateReadingTime(steps, 0)).toThrow(RangeError);
   });
 });

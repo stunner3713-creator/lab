@@ -13,7 +13,6 @@ export interface CatalogTopic {
     status: TopicStatus;
     difficulty: TopicDifficulty;
     order: number;
-    estimatedMinutes: number;
   };
 }
 

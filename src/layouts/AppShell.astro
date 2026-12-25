@@ -7,7 +7,7 @@ import { relativeBase } from '../lib/routes';
 interface Props {
   title: string;
   description: string;
-  active: 'dashboard' | 'sandbox';
+  active: 'gallery' | 'sandbox';
   activeTopic?: string;
 }
 
@@ -43,7 +43,7 @@ const base = relativeBase(Astro.url.pathname);
         </svg>
       </button>
 
-      <a class="app-brand" href={base} aria-label="Lab dashboard">
+      <a class="app-brand" href={base} aria-label="Lab — Gallery">
         <BrandMark size={24} />
         <span class="brand-name">Lab</span>
       </a>

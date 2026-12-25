@@ -30,7 +30,6 @@ function topic(
       status,
       difficulty,
       order,
-      estimatedMinutes: 5,
     },
   };
 }

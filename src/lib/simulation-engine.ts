@@ -167,28 +167,3 @@ export class SimulationEngine<TState extends SimulationState = SimulationState> 
     };
   }
 }
-
-type ReadingStep = Pick<SimulationStep, 'title' | 'description' | 'takeaways'>;
-
-function countWords(text: string): number {
-  const trimmed = text.trim();
-  return trimmed === '' ? 0 : trimmed.split(/\s+/).length;
-}
-
-export function estimateReadingTime(
-  steps: readonly ReadingStep[],
-  wordsPerMinute = 200,
-): number {
-  if (!(wordsPerMinute > 0)) {
-    throw new RangeError('wordsPerMinute must be greater than zero.');
-  }
-  const words = steps.reduce((total, step) => {
-    return (
-      total +
-      countWords(step.title) +
-      countWords(step.description) +
-      step.takeaways.reduce((sum, item) => sum + countWords(item), 0)
-    );
-  }, 0);
-  return Math.max(1, Math.ceil(words / wordsPerMinute));
-}

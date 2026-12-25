@@ -10,14 +10,14 @@ import { topicHref } from '../lib/routes';
 
 interface Props {
   base: string;
-  active: 'dashboard' | 'sandbox';
+  active: 'gallery' | 'sandbox';
   activeTopic?: string;
 }
 
 const { base, active, activeTopic } = Astro.props;
 const topics = await getCollection('topics');
 const fields = groupTopicsByHierarchy(topics);
-const dashboardHref = base;
+const galleryHref = base;
 const sandboxHref = `${base}sandbox/`;
 const totalCategories = fields.reduce(
   (sum, field) => sum + field.categories.length,
@@ -41,9 +41,9 @@ const totalCategories = fields.reduce(
 
     <nav class="quick-nav" aria-label="Quick links">
       <a
-        class:list={['nav-row quick-link', { 'is-active': active === 'dashboard' }]}
-        href={dashboardHref}
-        aria-current={active === 'dashboard' ? 'page' : undefined}
+        class:list={['nav-row quick-link', { 'is-active': active === 'gallery' }]}
+        href={galleryHref}
+        aria-current={active === 'gallery' ? 'page' : undefined}
       >
         <span class="icon-rail">
           <svg
@@ -61,8 +61,8 @@ const totalCategories = fields.reduce(
           </svg>
         </span>
         <span class="label quick-copy">
-          <span class="quick-label">Dashboard</span>
-          <span class="quick-note">Overview</span>
+          <span class="quick-label">Gallery</span>
+          <span class="quick-note">All fields</span>
         </span>
       </a>
 
@@ -101,13 +101,12 @@ const totalCategories = fields.reduce(
 
     <nav class="field-tree" aria-label="Fields, categories, and paradoxes">
       {
-        fields.map((field, fieldIndex) => {
+        fields.map((field) => {
           const slug = fieldSlug(field.field);
           return (
             <details
               class="field-group"
               name="fields"
-              open={fieldIndex === 0}
               data-field={slug}
             >
               <summary class="nav-row field-summary">
@@ -141,9 +140,6 @@ const totalCategories = fields.reduce(
                                 ]}
                               >
                                 {STATUS_LABELS[topic.data.status]}
-                              </span>
-                              <span class="topic-time">
-                                {topic.data.estimatedMinutes} min
                               </span>
                             </span>
                           </>

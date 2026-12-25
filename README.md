@@ -25,10 +25,10 @@ Interactive science explorer. First category: quantum physics.
 
 - `src/content/topics/*.mdx` — paradox/phenomenon pages. Frontmatter: `title`,
   `field`, `category`, `tags`, `summary`, `related` (required), plus optional
-  `status`, `difficulty`, `order`, and `estimatedMinutes`. Content follows the
+  `status`, `difficulty`, and `order`. Content follows the
   `field -> category -> paradox` hierarchy; dropping a new MDX file here adds
   it to the sidebar tree and landing field tabs.
-- `src/pages/index.astro` — dashboard landing page with a full-bleed hero field
+- `src/pages/index.astro` — gallery landing page with a full-bleed hero field
   animation and field selector tabs.
 - `src/pages/sandbox.astro` — demo lesson for the layout and step engine.
 - `src/layouts/AppShell.astro` — sticky console header with the sidebar trigger
@@ -39,7 +39,7 @@ Interactive science explorer. First category: quantum physics.
   step bar, and explanation panel.
 - `src/lib/catalog.ts` — pure grouping, ordering, slug, and monogram helpers for
   the three-tier catalog.
-- `src/lib/simulation-engine.ts` — pure step engine and reading-time estimate.
+- `src/lib/simulation-engine.ts` — pure step engine for interactive lessons.
 - `src/lib/simulation-client.ts` — DOM wiring for the layout and playback controls.
 - `src/data/` — lesson step definitions.
 - `src/sims/` — stage renderers (physics-independent decorative or simulation code).

@@ -2,10 +2,7 @@
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import AppShell from './AppShell.astro';
-import {
-  estimateReadingTime,
-  type SimulationStep,
-} from '../lib/simulation-engine';
+import type { SimulationStep } from '../lib/simulation-engine';
 import { relativeBase } from '../lib/routes';
 
 interface Props {
@@ -22,7 +19,6 @@ if (steps.length === 0) {
   throw new Error('SimulationLayout needs at least one step.');
 }
 
-const readingMinutes = estimateReadingTime(steps);
 const preparedSteps = steps.map((step) => ({
   ...step,
   formulas: step.formulas.map((formula) => ({
@@ -49,15 +45,13 @@ const base = relativeBase(Astro.url.pathname);
     <header class="lesson-header">
       <div class="lesson-width">
         <div class="lesson-topline">
-          <a class="backlink" href={base}>Dashboard</a>
+          <a class="backlink" href={base}>Gallery</a>
           <span class="discipline">{discipline}</span>
         </div>
         <h1>{title}</h1>
         {summary && <p class="lesson-summary">{summary}</p>}
         <p class="lesson-meta">
           <span data-step-position>Step 1 of {steps.length}</span>
-          <span aria-hidden="true">·</span>
-          <span>{readingMinutes} min read</span>
         </p>
       </div>
     </header>

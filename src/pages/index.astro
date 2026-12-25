@@ -1,13 +1,163 @@
 ---
+import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
+import TopicCard from '../components/TopicCard.astro';
+import { fieldAnchorId, groupTopicsByField } from '../lib/catalog';
 
-const title = 'Lab';
-const description = 'Interactive simulations of science paradoxes.';
+const topics = await getCollection('topics');
+const fields = groupTopicsByField(topics);
 ---
 
-<Base title={title} description={description}>
-  <main>
-    <h1>{title}</h1>
-    <p>{description}</p>
+<Base
+  title="Lab — Interactive science explorer"
+  description="Interactive simulations of science paradoxes, grouped by field."
+>
+  <header class="site-header">
+    <div class="home-width header-inner">
+      <a class="brand" href="./">Lab</a>
+      <nav aria-label="Primary">
+        <a href="sandbox/">Sandbox demo</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="home-width home-main">
+    <section class="intro" aria-labelledby="catalog-title">
+      <h1 id="catalog-title">Explore science paradoxes through simulation.</h1>
+      <p class="lead">
+        Each lesson pairs a short explanation with an interactive model. Assumptions are
+        stated on the page, and experimental results are kept separate from interpretations.
+      </p>
+      <p class="status-line">
+        {topics.length} topics planned across {fields.length} fields. Simulations are in
+        development.
+      </p>
+    </section>
+
+    {
+      fields.length === 0 ? (
+        <p>No topics yet.</p>
+      ) : (
+        fields.map(({ field, topics: fieldTopics }) => {
+          const headingId = fieldAnchorId(field);
+          return (
+            <section class="field" aria-labelledby={headingId}>
+              <div class="field-head">
+                <h2 id={headingId}>{field}</h2>
+                <span class="field-count">
+                  {fieldTopics.length} {fieldTopics.length === 1 ? 'topic' : 'topics'}
+                </span>
+              </div>
+              <div class="topic-grid">
+                {fieldTopics.map((topic) => (
+                  <TopicCard
+                    title={topic.data.title}
+                    summary={topic.data.summary}
+                    status={topic.data.status}
+                    difficulty={topic.data.difficulty}
+                  />
+                ))}
+              </div>
+            </section>
+          );
+        })
+      )
+    }
   </main>
 </Base>
+
+<style>
+  .home-width {
+    width: min(100% - 2rem, 64rem);
+    margin-inline: auto;
+  }
+
+  .site-header {
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 1rem;
+  }
+
+  .brand {
+    color: var(--color-text);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-decoration: none;
+  }
+
+  .site-header nav a {
+    font-size: 0.875rem;
+    text-decoration: none;
+  }
+
+  .site-header nav a:hover {
+    text-decoration: underline;
+  }
+
+  .home-main {
+    padding-block: 2.5rem 4rem;
+  }
+
+  .intro {
+    max-width: 46rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .intro h1 {
+    font-size: clamp(2rem, 5vw, 3rem);
+    letter-spacing: -0.025em;
+    margin-bottom: 0.85rem;
+  }
+
+  .lead {
+    max-width: 60ch;
+    font-size: 1.0625rem;
+    color: var(--color-text);
+  }
+
+  .status-line {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .field {
+    margin-top: 2.25rem;
+  }
+
+  .field-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.9rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .field-head h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    letter-spacing: -0.01em;
+  }
+
+  .field-count {
+    flex-shrink: 0;
+    font-size: 0.8125rem;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .topic-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    gap: 0.875rem;
+  }
+</style>

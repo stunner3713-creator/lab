@@ -1,0 +1,15 @@
+---
+import SimulationLayout from '../layouts/SimulationLayout.astro';
+import SandboxStage from '../components/SandboxStage.astro';
+import { SANDBOX_STEPS } from '../data/sandbox';
+---
+
+<SimulationLayout
+  title="Step Engine Sandbox"
+  discipline="Foundation Demo"
+  description="Demo lesson that exercises the simulation layout and step engine with placeholder steps."
+  summary="Demo only: placeholder motion driven by each step's stateConfig. No physics is modeled here."
+  steps={SANDBOX_STEPS}
+>
+  <SandboxStage />
+</SimulationLayout>

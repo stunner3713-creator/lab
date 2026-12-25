@@ -28,81 +28,127 @@ const totalCategories = fields.reduce(
 
 <aside id="site-sidebar" class="sidebar" aria-label="Site navigation">
   <div class="sidebar-inner">
-    <div class="sidebar-full">
-      <div class="sidebar-head">
-        <a class="brand" href={dashboardHref} aria-label="Lab dashboard">
-          <BrandMark size={32} />
-          <span class="brand-text">
-            <span class="brand-name">Lab</span>
-            <span class="brand-sub">Science simulations</span>
-          </span>
-        </a>
-        <div class="sidebar-head-actions">
-          <button
-            type="button"
-            class="collapse-button"
-            data-sidebar-collapse
-            aria-controls="site-sidebar"
-            aria-expanded="true"
-            aria-label="Collapse sidebar"
-            title="Collapse sidebar"
-          >
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="2.5" y="3" width="15" height="14" rx="2" />
-              <path d="M7.5 3v14" />
-              <path d="m13.5 8-2 2 2 2" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            class="sidebar-close"
-            data-sidebar-close
-            aria-label="Close navigation"
-          >
-            Close
-          </button>
-        </div>
-      </div>
+    <div class="sidebar-top">
+      <a class="nav-row brand" href={dashboardHref} aria-label="Lab dashboard">
+        <span class="icon-rail">
+          <BrandMark size={28} />
+        </span>
+        <span class="label brand-text">
+          <span class="brand-name">Lab</span>
+          <span class="brand-sub">Science simulations</span>
+        </span>
+      </a>
 
-      <nav class="quick-nav" aria-label="Quick links">
-        <a
-          class:list={['quick-link', { 'is-active': active === 'dashboard' }]}
-          href={dashboardHref}
-          aria-current={active === 'dashboard' ? 'page' : undefined}
-        >
+      <button
+        type="button"
+        class="nav-row collapse-button"
+        data-sidebar-collapse
+        aria-controls="site-sidebar"
+        aria-expanded="true"
+        aria-label="Collapse sidebar"
+        title="Collapse sidebar"
+      >
+        <span class="icon-rail">
+          <svg
+            class="collapse-icon"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="2.5" y="3" width="15" height="14" rx="2"></rect>
+            <path d="M7.5 3v14"></path>
+            <path d="m13.5 8-2 2 2 2"></path>
+          </svg>
+        </span>
+        <span class="label collapse-label">Collapse sidebar</span>
+      </button>
+    </div>
+
+    <nav class="quick-nav" aria-label="Quick links">
+      <a
+        class:list={['nav-row quick-link', { 'is-active': active === 'dashboard' }]}
+        href={dashboardHref}
+        aria-current={active === 'dashboard' ? 'page' : undefined}
+      >
+        <span class="icon-rail">
+          <svg
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="2.5" y="2.5" width="6" height="6" rx="1.2"></rect>
+            <rect x="11.5" y="2.5" width="6" height="6" rx="1.2"></rect>
+            <rect x="2.5" y="11.5" width="6" height="6" rx="1.2"></rect>
+            <rect x="11.5" y="11.5" width="6" height="6" rx="1.2"></rect>
+          </svg>
+        </span>
+        <span class="label quick-copy">
           <span class="quick-label">Dashboard</span>
           <span class="quick-note">Overview</span>
-        </a>
-        <a
-          class:list={['quick-link', { 'is-active': active === 'sandbox' }]}
-          href={sandboxHref}
-          aria-current={active === 'sandbox' ? 'page' : undefined}
-        >
+        </span>
+      </a>
+
+      <a
+        class:list={['nav-row quick-link', { 'is-active': active === 'sandbox' }]}
+        href={sandboxHref}
+        aria-current={active === 'sandbox' ? 'page' : undefined}
+      >
+        <span class="icon-rail">
+          <svg
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="2.5" y="3.5" width="15" height="13" rx="2"></rect>
+            <path d="M8.4 7.2 12.8 10l-4.4 2.8Z" fill="currentColor" stroke="none"></path>
+          </svg>
+        </span>
+        <span class="label quick-copy">
           <span class="quick-label">Sandbox Demo</span>
           <span class="quick-note">Live demo</span>
-        </a>
-      </nav>
+        </span>
+      </a>
+    </nav>
 
-      <div class="tree-head">
-        <span>Fields</span>
-        <span>{fields.length} fields · {totalCategories} categories</span>
-      </div>
+    <div class="tree-head">
+      <span class="label tree-title">Fields</span>
+      <span class="label tree-meta">
+        {fields.length} fields · {totalCategories} categories
+      </span>
+    </div>
 
-      <nav class="field-tree" aria-label="Fields, categories, and paradoxes">
-        {
-          fields.map((field, fieldIndex) => (
+    <nav class="field-tree" aria-label="Fields, categories, and paradoxes">
+      {
+        fields.map((field, fieldIndex) => {
+          const slug = fieldSlug(field.field);
+          return (
             <details
               class="field-group"
               name="fields"
               open={fieldIndex === 0}
-              data-field={fieldSlug(field.field)}
+              data-field={slug}
             >
-              <summary class="field-summary">
-                <span class="field-mark" aria-hidden="true">
-                  {fieldMonogram(field.field)}
+              <summary class="nav-row field-summary">
+                <span class="icon-rail">
+                  <span class="field-mark" aria-hidden="true">
+                    {fieldMonogram(field.field)}
+                  </span>
                 </span>
-                <span class="field-name">{field.field}</span>
-                <span class="field-count">{field.topics.length}</span>
+                <span class="label field-label">
+                  <span class="field-name">{field.field}</span>
+                  <span class="field-count">{field.topics.length}</span>
+                </span>
                 <span class="chevron" aria-hidden="true" />
               </summary>
 
@@ -155,84 +201,20 @@ const totalCategories = fields.reduce(
                 ))}
               </div>
             </details>
-          ))
-        }
-      </nav>
-    </div>
-
-    <div class="sidebar-compact">
-      <a
-        class="rail-brand"
-        href={dashboardHref}
-        aria-label="Lab dashboard"
-        title="Lab dashboard"
-      >
-        <BrandMark size={28} />
-      </a>
-      <button
-        type="button"
-        class="rail-button rail-toggle"
-        data-sidebar-collapse
-        aria-controls="site-sidebar"
-        aria-expanded="false"
-        aria-label="Expand sidebar"
-        title="Expand sidebar"
-      >
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="2.5" y="3" width="15" height="14" rx="2" />
-          <path d="M7.5 3v14" />
-          <path d="m11.5 8 2 2-2 2" />
-        </svg>
-      </button>
-
-      <nav class="rail-nav" aria-label="Quick links">
-        <a
-          class:list={['rail-link', { 'is-active': active === 'dashboard' }]}
-          href={dashboardHref}
-          aria-label="Dashboard"
-          title="Dashboard"
-          aria-current={active === 'dashboard' ? 'page' : undefined}
-        >
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
-            <rect x="2.5" y="2.5" width="6" height="6" rx="1.2" />
-            <rect x="11.5" y="2.5" width="6" height="6" rx="1.2" />
-            <rect x="2.5" y="11.5" width="6" height="6" rx="1.2" />
-            <rect x="11.5" y="11.5" width="6" height="6" rx="1.2" />
-          </svg>
-        </a>
-        <a
-          class:list={['rail-link', { 'is-active': active === 'sandbox' }]}
-          href={sandboxHref}
-          aria-label="Sandbox Demo"
-          title="Sandbox Demo"
-          aria-current={active === 'sandbox' ? 'page' : undefined}
-        >
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
-            <path d="M8.4 7.2 12.8 10l-4.4 2.8Z" fill="currentColor" stroke="none" />
-          </svg>
-        </a>
-      </nav>
-
-      <span class="rail-divider" aria-hidden="true"></span>
-
-      <nav class="rail-fields" aria-label="Fields">
-        {
-          fields.map((field) => (
-            <button
-              type="button"
-              class="rail-field"
-              data-rail-field={fieldSlug(field.field)}
-              title={field.field}
-              aria-label={`Expand sidebar and open ${field.field}`}
-            >
-              {fieldMonogram(field.field)}
-            </button>
-          ))
-        }
-      </nav>
-    </div>
+          );
+        })
+      }
+    </nav>
   </div>
+
+  <button
+    type="button"
+    class="sidebar-close"
+    data-sidebar-close
+    aria-label="Close navigation"
+  >
+    Close
+  </button>
 </aside>
 
 <style>
@@ -244,141 +226,152 @@ const totalCategories = fields.reduce(
     background: var(--color-surface);
   }
 
+  /* The panel keeps its expanded width at all times; the shell clips it. */
   .sidebar-inner {
+    width: var(--sidebar-expanded-width);
     height: 100%;
+    padding: 0.5rem 0 1.5rem;
+    overflow-x: hidden;
     overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-strong) transparent;
   }
 
-  .sidebar-full {
+  .sidebar-top {
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .nav-row {
     display: flex;
-    flex-direction: column;
-    min-height: 100%;
-    padding: 1.05rem 0.85rem 1.5rem;
+    align-items: center;
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0 0.85rem 0 0;
+    color: var(--color-text);
+    text-align: left;
+    text-decoration: none;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
   }
 
-  .sidebar-compact {
-    display: none;
+  .nav-row:focus-visible,
+  .sidebar-close:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
   }
 
-  .sidebar-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
+  /* Fixed-width icon column: every icon center stays at the same x. */
+  .icon-rail {
+    display: grid;
+    place-items: center;
+    flex: 0 0 var(--sidebar-icon-rail);
+    width: var(--sidebar-icon-rail);
+    height: 2.5rem;
+    color: var(--color-muted);
+  }
+
+  .icon-rail svg {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  .label {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    opacity: 1;
+    transition: opacity 180ms ease 50ms;
   }
 
   .brand {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    min-width: 0;
-    padding: 0.15rem 0.25rem;
-    color: var(--color-text);
-    text-decoration: none;
+    min-height: 3.25rem;
+  }
+
+  .brand:hover .brand-name {
+    color: var(--color-accent);
   }
 
   .brand-text {
     display: flex;
     flex-direction: column;
-    min-width: 0;
+    line-height: 1.2;
   }
 
   .brand-name {
-    font-size: 1.1rem;
+    font-size: 1.05rem;
     font-weight: 700;
-    line-height: 1.15;
+    transition: color 150ms ease;
   }
 
   .brand-sub {
-    font-size: 0.66rem;
+    margin-top: 0.18rem;
+    font-size: 0.62rem;
     letter-spacing: 0.07em;
     text-transform: uppercase;
     color: var(--color-muted);
-    line-height: 1.4;
-  }
-
-  .sidebar-head-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    flex-shrink: 0;
-  }
-
-  .collapse-button {
-    display: inline-grid;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    padding: 0;
-    color: var(--color-muted);
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    cursor: pointer;
-  }
-
-  .collapse-button svg {
-    width: 1rem;
-    height: 1rem;
   }
 
   .collapse-button:hover {
-    color: var(--color-text);
-    border-color: var(--color-accent);
-  }
-
-  .sidebar-close {
-    display: none;
-    flex-shrink: 0;
-    min-height: 2rem;
-    padding: 0.25rem 0.55rem;
-    font-size: 0.75rem;
-    color: var(--color-text);
     background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    cursor: pointer;
   }
 
-  .sidebar-close:hover {
-    border-color: var(--color-accent);
+  .collapse-button:hover .icon-rail {
+    color: var(--color-text);
+  }
+
+  .collapse-icon {
+    transition: transform 200ms var(--ease-out-expo);
+  }
+
+  .collapse-label {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--color-muted);
   }
 
   .quick-nav {
-    display: grid;
-    gap: 0.25rem;
-    padding-bottom: 0.95rem;
-    border-bottom: 1px solid var(--color-border);
+    padding-block: 0.4rem;
   }
 
-  .quick-link {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.45rem 0.6rem;
-    font-size: 0.85rem;
-    color: var(--color-text);
-    text-decoration: none;
-    border: 1px solid transparent;
-    border-radius: 8px;
-  }
-
-  .quick-link:hover {
+  .quick-link:hover,
+  .field-summary:hover {
     background: var(--color-bg);
-    border-color: var(--color-border);
+  }
+
+  .quick-link:hover .icon-rail {
+    color: var(--color-text);
   }
 
   .quick-link.is-active {
     background: var(--color-accent-soft);
-    border-color: color-mix(in srgb, var(--color-accent) 42%, var(--color-border));
+    box-shadow: inset 2px 0 0 var(--color-accent);
+  }
+
+  .quick-link.is-active .icon-rail {
+    color: var(--color-accent);
+  }
+
+  .quick-copy {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex: 1 1 auto;
+    gap: 0.5rem;
+  }
+
+  .quick-label {
+    font-size: 0.85rem;
+  }
+
+  .quick-link.is-active .quick-label {
     font-weight: 600;
   }
 
   .quick-note {
-    font-size: 0.68rem;
-    font-weight: 400;
+    font-size: 0.66rem;
     color: var(--color-muted);
   }
 
@@ -391,36 +384,32 @@ const totalCategories = fields.reduce(
     align-items: baseline;
     justify-content: space-between;
     gap: 0.5rem;
-    padding: 0.85rem 0.3rem 0.4rem;
-    font-size: 0.62rem;
+    padding: 0.85rem 0.85rem 0.45rem var(--sidebar-icon-rail);
+    font-size: 0.6rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--color-muted);
     font-variant-numeric: tabular-nums;
   }
 
-  .field-tree {
-    display: flex;
-    flex-direction: column;
+  .tree-title {
+    font-weight: 600;
   }
 
-  .field-group {
+  .tree-meta {
+    color: var(--color-muted);
+  }
+
+  .field-tree {
     border-top: 1px solid var(--color-border);
   }
 
-  .field-group:last-child {
-    border-bottom: 1px solid var(--color-border);
+  .field-group + .field-group {
+    border-top: 1px solid var(--color-border);
   }
 
   .field-summary {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.6rem 0.3rem;
-    font-size: 0.83rem;
-    color: var(--color-text);
-    cursor: pointer;
+    min-height: 2.65rem;
     list-style: none;
     user-select: none;
   }
@@ -429,32 +418,54 @@ const totalCategories = fields.reduce(
     display: none;
   }
 
+  .field-mark {
+    display: inline-grid;
+    place-items: center;
+    width: 2rem;
+    height: 1.55rem;
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    color: var(--color-muted);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 5px;
+    transition:
+      color 150ms ease,
+      border-color 150ms ease;
+  }
+
+  .field-summary:hover .field-mark,
+  .field-group[open] > .field-summary .field-mark {
+    color: var(--color-accent);
+    border-color: var(--color-accent-line);
+  }
+
   .field-summary:hover .field-name {
     color: var(--color-accent);
   }
 
-  .field-mark {
-    display: inline-grid;
-    place-items: center;
-    min-width: 1.65rem;
-    padding: 0.05rem 0.22rem;
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    font-weight: 600;
-    line-height: 1.5;
-    letter-spacing: 0.04em;
-    color: var(--color-accent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 38%, var(--color-border));
-    border-radius: 4px;
+  .field-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 1 1 auto;
+    gap: 0.5rem;
   }
 
   .field-name {
+    overflow: hidden;
+    font-size: 0.83rem;
     font-weight: 600;
     line-height: 1.3;
-    overflow-wrap: anywhere;
+    text-overflow: ellipsis;
+    transition: color 150ms ease;
   }
 
   .field-count {
+    flex-shrink: 0;
     padding: 0 0.35rem;
     font-size: 0.64rem;
     line-height: 1.5;
@@ -465,14 +476,14 @@ const totalCategories = fields.reduce(
   }
 
   .chevron {
-    width: 0.42rem;
-    height: 0.42rem;
-    margin-top: -0.12rem;
-    margin-right: 0.12rem;
+    flex-shrink: 0;
+    width: 0.4rem;
+    height: 0.4rem;
+    margin: -0.12rem 0.15rem 0 0.45rem;
     border-right: 1.5px solid var(--color-muted);
     border-bottom: 1.5px solid var(--color-muted);
     transform: rotate(45deg);
-    transition: transform 0.15s ease;
+    transition: transform 150ms ease;
   }
 
   .field-group[open] .chevron {
@@ -481,7 +492,7 @@ const totalCategories = fields.reduce(
   }
 
   .category-list {
-    padding: 0.05rem 0 0.6rem 0.3rem;
+    padding: 0.05rem 0 0.7rem;
   }
 
   .category + .category {
@@ -489,10 +500,10 @@ const totalCategories = fields.reduce(
   }
 
   .category-name {
-    margin: 0 0 0.1rem;
-    padding: 0.3rem 0.5rem 0.1rem 0.85rem;
+    margin: 0;
+    padding: 0.3rem 0.85rem 0.15rem var(--sidebar-icon-rail);
     font-family: var(--font-mono);
-    font-size: 0.62rem;
+    font-size: 0.6rem;
     font-weight: 600;
     line-height: 1.5;
     letter-spacing: 0.06em;
@@ -504,15 +515,15 @@ const totalCategories = fields.reduce(
     display: grid;
     gap: 0.1rem;
     margin: 0;
-    padding: 0 0 0 0.4rem;
+    padding: 0 0.85rem 0 calc(var(--sidebar-icon-rail) + 0.15rem);
     list-style: none;
   }
 
   .topic-row {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.38rem 0.5rem 0.38rem 0.8rem;
+    gap: 0.22rem;
+    padding: 0.4rem 0.45rem 0.4rem 0.65rem;
     color: var(--color-text);
     text-decoration: none;
     border-left: 1px solid var(--color-border);
@@ -529,8 +540,13 @@ const totalCategories = fields.reduce(
     border-left-color: var(--color-accent);
   }
 
+  .topic-link:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+
   .topic-title {
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     line-height: 1.35;
   }
 
@@ -539,14 +555,14 @@ const totalCategories = fields.reduce(
     align-items: center;
     flex-wrap: wrap;
     gap: 0.4rem;
-    font-size: 0.66rem;
+    font-size: 0.64rem;
     color: var(--color-muted);
     font-variant-numeric: tabular-nums;
   }
 
   .status-badge {
     padding: 0.02rem 0.35rem;
-    font-size: 0.6rem;
+    font-size: 0.58rem;
     line-height: 1.45;
     letter-spacing: 0.05em;
     text-transform: uppercase;
@@ -555,97 +571,34 @@ const totalCategories = fields.reduce(
   }
 
   .status-badge.is-ready {
-    background: var(--color-accent);
-    border-color: var(--color-accent);
-    color: var(--color-bg);
-    font-weight: 700;
+    font-weight: 600;
+    color: var(--color-accent);
+    background: var(--color-accent-soft);
+    border-color: var(--color-accent-line);
   }
 
-  /* Collapsed icon rail: desktop only. */
+  .sidebar-close {
+    display: none;
+  }
+
+  /*
+   * Desktop collapse: only the width of the outer rail animates. Labels fade
+   * while the fixed panel is clipped; the DOM never changes.
+   */
   @media (min-width: 961px) {
-    :global(html[data-sidebar-collapsed='true']) .sidebar-full {
+    :global(html[data-sidebar-collapsed='true']) .label {
+      opacity: 0;
+      transition: opacity 90ms ease;
+    }
+
+    :global(html[data-sidebar-collapsed='true']) .collapse-icon {
+      transform: scaleX(-1);
+    }
+
+    :global(html[data-sidebar-collapsed='true']) .chevron,
+    :global(html[data-sidebar-collapsed='true']) .tree-head,
+    :global(html[data-sidebar-collapsed='true']) .category-list {
       display: none;
-    }
-
-    :global(html[data-sidebar-collapsed='true']) .sidebar-compact {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.3rem;
-      min-height: 100%;
-      padding: 0.9rem 0.45rem 1.25rem;
-    }
-
-    :global(html[data-sidebar-collapsed='true']) .rail-brand {
-      display: grid;
-      place-items: center;
-      width: 2.75rem;
-      height: 2.75rem;
-      margin-bottom: 0.15rem;
-      text-decoration: none;
-    }
-
-    .rail-button,
-    .rail-link,
-    .rail-field {
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-      width: 2.75rem;
-      height: 2.75rem;
-      padding: 0;
-      color: var(--color-muted);
-      background: transparent;
-      border: 1px solid transparent;
-      border-radius: 8px;
-      text-decoration: none;
-      cursor: pointer;
-    }
-
-    .rail-button svg,
-    .rail-link svg {
-      width: 1.15rem;
-      height: 1.15rem;
-    }
-
-    .rail-button:hover,
-    .rail-link:hover,
-    .rail-field:hover {
-      color: var(--color-text);
-      background: var(--color-bg);
-      border-color: var(--color-border);
-    }
-
-    .rail-button:hover {
-      border-color: var(--color-accent);
-    }
-
-    .rail-link.is-active {
-      color: var(--color-accent);
-      background: var(--color-accent-soft);
-      border-color: color-mix(in srgb, var(--color-accent) 42%, var(--color-border));
-    }
-
-    .rail-nav,
-    .rail-fields {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.3rem;
-    }
-
-    .rail-divider {
-      width: 1.5rem;
-      height: 1px;
-      margin: 0.3rem 0;
-      background: var(--color-border);
-    }
-
-    .rail-field {
-      font-family: var(--font-mono);
-      font-size: 0.7rem;
-      font-weight: 600;
-      letter-spacing: 0.04em;
     }
   }
 
@@ -673,18 +626,46 @@ const totalCategories = fields.reduce(
       transition: transform 0.2s ease;
     }
 
+    .sidebar-inner {
+      width: 100%;
+    }
+
     .collapse-button {
       display: none;
     }
 
     .sidebar-close {
+      position: absolute;
+      top: 0.7rem;
+      right: 0.65rem;
       display: inline-flex;
       align-items: center;
+      min-height: 2rem;
+      padding: 0.25rem 0.55rem;
+      font-size: 0.75rem;
+      color: var(--color-text);
+      background: var(--color-bg);
+      border: 1px solid var(--color-border);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .sidebar-close:hover {
+      border-color: var(--color-accent);
+    }
+
+    .brand {
+      padding-right: 4.25rem;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .label,
     .chevron,
+    .field-mark,
+    .field-name,
+    .brand-name,
+    .collapse-icon,
     .sidebar {
       transition: none;
     }

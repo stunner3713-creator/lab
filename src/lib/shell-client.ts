@@ -4,7 +4,8 @@ export const SIDEBAR_STORAGE_KEY = 'lab-sidebar-collapsed';
 /**
  * Shell behaviour:
  * - Mobile: slide-in drawer opened from the top bar.
- * - Desktop: sidebar collapses to an icon-only rail; state persists in localStorage.
+ * - Desktop: the sidebar width collapses to its fixed icon rail; state persists
+ *   in localStorage.
  */
 export function mountShell(root: HTMLElement): () => void {
   const html = document.documentElement;
@@ -15,15 +16,13 @@ export function mountShell(root: HTMLElement): () => void {
   const appColumn = root.querySelector<HTMLElement>('.app-column');
   const mobileQuery = window.matchMedia('(max-width: 960px)');
 
-  const collapseButtons = Array.from(
-    root.querySelectorAll<HTMLButtonElement>('[data-sidebar-collapse]'),
-  );
-  const railFieldButtons = Array.from(
-    root.querySelectorAll<HTMLButtonElement>('[data-rail-field]'),
-  );
+  const collapseButton = root.querySelector<HTMLButtonElement>('[data-sidebar-collapse]');
   const fieldDetails = Array.from(
     root.querySelectorAll<HTMLDetailsElement>('details[data-field]'),
   );
+  const fieldSummaries = fieldDetails
+    .map((details) => details.querySelector<HTMLElement>('summary'))
+    .filter((summary): summary is HTMLElement => summary !== null);
 
   let returnFocus: HTMLElement | null = null;
 
@@ -76,19 +75,18 @@ export function mountShell(root: HTMLElement): () => void {
     if (!mobileQuery.matches) closeDrawer(false);
   }
 
-  function isCollapsed(): boolean {
-    return html.dataset.sidebarCollapsed === 'true';
+  function isRailCollapsed(): boolean {
+    return (
+      !mobileQuery.matches && html.dataset.sidebarCollapsed === 'true'
+    );
   }
 
   function syncCollapseState(): void {
-    const expanded = !isCollapsed();
-    for (const button of collapseButtons) {
-      button.setAttribute('aria-expanded', String(expanded));
-    }
-  }
-
-  function visibleCollapseButton(): HTMLButtonElement | undefined {
-    return collapseButtons.find((button) => button.getClientRects().length > 0);
+    const collapsed = html.dataset.sidebarCollapsed === 'true';
+    const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+    collapseButton?.setAttribute('aria-expanded', String(!collapsed));
+    collapseButton?.setAttribute('aria-label', label);
+    if (collapseButton) collapseButton.title = label;
   }
 
   function setCollapsed(collapsed: boolean, moveFocus = true): void {
@@ -99,32 +97,29 @@ export function mountShell(root: HTMLElement): () => void {
       // Storage can be unavailable (private mode, blocked cookies); the toggle still works.
     }
     syncCollapseState();
-    if (moveFocus) visibleCollapseButton()?.focus();
+    if (moveFocus) collapseButton?.focus();
   }
 
   function onCollapseClick(): void {
-    setCollapsed(!isCollapsed());
+    setCollapsed(html.dataset.sidebarCollapsed !== 'true');
   }
 
-  function onRailFieldClick(event: MouseEvent): void {
-    const button = (event.currentTarget as HTMLButtonElement | null) ?? null;
-    const slug = button?.dataset.railField;
-    if (!slug) return;
+  function onFieldSummaryClick(event: MouseEvent): void {
+    if (!isRailCollapsed()) return;
+    const summary = event.currentTarget as HTMLElement | null;
+    const details = summary?.parentElement;
+    const slug = details?.dataset.field;
+    if (!summary || !details || !slug) return;
 
+    // A field icon in the rail opens the sidebar and reveals that field.
+    event.preventDefault();
     setCollapsed(false, false);
 
-    const target = fieldDetails.find((details) => details.dataset.field === slug);
-    if (!target) {
-      visibleCollapseButton()?.focus();
-      return;
+    for (const candidate of fieldDetails) {
+      candidate.open = candidate === details;
     }
-
-    for (const details of fieldDetails) {
-      details.open = details === target;
-    }
-    const summary = target.querySelector<HTMLElement>('summary');
-    target.scrollIntoView({ block: 'nearest' });
-    summary?.focus({ preventScroll: true });
+    details.scrollIntoView({ block: 'nearest' });
+    summary.focus({ preventScroll: true });
   }
 
   toggle?.addEventListener('click', onDrawerToggle);
@@ -132,11 +127,9 @@ export function mountShell(root: HTMLElement): () => void {
   backdrop?.addEventListener('click', onBackdrop);
   document.addEventListener('keydown', onKeydown);
   mobileQuery.addEventListener('change', onMediaChange);
-  for (const button of collapseButtons) {
-    button.addEventListener('click', onCollapseClick);
-  }
-  for (const button of railFieldButtons) {
-    button.addEventListener('click', onRailFieldClick);
+  collapseButton?.addEventListener('click', onCollapseClick);
+  for (const summary of fieldSummaries) {
+    summary.addEventListener('click', onFieldSummaryClick);
   }
 
   // Start from the current state so a restored bfcache page stays consistent.
@@ -149,11 +142,9 @@ export function mountShell(root: HTMLElement): () => void {
     backdrop?.removeEventListener('click', onBackdrop);
     document.removeEventListener('keydown', onKeydown);
     mobileQuery.removeEventListener('change', onMediaChange);
-    for (const button of collapseButtons) {
-      button.removeEventListener('click', onCollapseClick);
-    }
-    for (const button of railFieldButtons) {
-      button.removeEventListener('click', onRailFieldClick);
+    collapseButton?.removeEventListener('click', onCollapseClick);
+    for (const summary of fieldSummaries) {
+      summary.removeEventListener('click', onFieldSummaryClick);
     }
     appColumn?.removeAttribute('inert');
     document.body.classList.remove('nav-open');

@@ -1,15 +1,28 @@
 :root {
   color-scheme: dark;
 
-  /* Palette: 4 base colors. Derived tokens below mix only these. */
-  --color-bg: #0e1116;
-  --color-surface: #161b22;
-  --color-text: #e6edf3;
-  --color-accent: #7aa2f7;
+  /* Laboratory palette: neutral obsidian/charcoal ramp with one warm amber accent. */
+  --color-bg: #0c0d0e;
+  --color-surface: #121417;
+  --color-surface-raised: #181b20;
+  --color-border: #22262c;
+  --color-border-strong: #2f343c;
 
-  --color-border: color-mix(in srgb, var(--color-text) 14%, var(--color-surface));
-  --color-muted: color-mix(in srgb, var(--color-text) 64%, var(--color-bg));
-  --color-accent-soft: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface));
+  --color-text: #ededed;
+  --color-text-secondary: #9da3ae;
+  --color-muted: #636a75;
+  --color-accent: #e5a93c;
+
+  /* Derived tokens mix only the palette above. */
+  --color-accent-soft: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
+  --color-accent-line: color-mix(in srgb, var(--color-accent) 42%, var(--color-border));
+  --color-overlay: color-mix(in srgb, var(--color-bg) 72%, transparent);
+
+  /* Sidebar geometry shared by the shell, rail, and content columns. */
+  --sidebar-expanded-width: 18rem;
+  --sidebar-collapsed-width: 4rem;
+  --sidebar-icon-rail: 4rem;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
   --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -27,11 +40,16 @@ html {
   font-family: var(--font-sans);
   line-height: 1.6;
   -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  scrollbar-color: var(--color-border-strong) var(--color-bg);
 }
 
 body {
   margin: 0;
   min-height: 100dvh;
+  background: var(--color-bg);
+  color: var(--color-text);
 }
 
 main {
@@ -68,6 +86,11 @@ input {
 code,
 pre {
   font-family: var(--font-mono);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 32%, transparent);
+  color: var(--color-text);
 }
 
 :focus-visible {

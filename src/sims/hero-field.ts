@@ -11,7 +11,10 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
 
   const styles = getComputedStyle(canvas);
   const accent = styles.getPropertyValue('--color-accent').trim();
+  const neutral = styles.getPropertyValue('--color-muted').trim();
   if (!accent) return () => {};
+
+  const baseDotColor = neutral || accent;
 
   const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   let reduced = motionQuery.matches;
@@ -46,10 +49,9 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
 
     const px = pointer.x * width;
     const py = pointer.y * height;
-    const sigma = Math.max(72, Math.min(width, height) * 0.28);
+    // Keep the accent halo tight around the pointer so it stays a local cue.
+    const haloSigma = Math.max(48, Math.min(width, height) * 0.09);
     const spacing = Math.max(22, Math.min(30, width / 22));
-
-    ctx.fillStyle = accent;
 
     for (let gy = spacing * 0.5; gy < height; gy += spacing) {
       for (let gx = spacing * 0.5; gx < width; gx += spacing) {
@@ -61,18 +63,22 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
         const dx = gx - px;
         const dy = baseY - py;
         const dist = Math.hypot(dx, dy);
-        const influence =
-          pointer.active * Math.exp(-(dist * dist) / (2 * sigma * sigma));
-        const ripple = Math.sin(dist * 0.055 - time * 3.6) * influence * 11;
+        const halo =
+          pointer.active *
+          Math.exp(-(dist * dist) / (2 * haloSigma * haloSigma));
+        const ripple = Math.sin(dist * 0.055 - time * 3.6) * halo * 11;
         const nx = dist > 0.001 ? dx / dist : 0;
         const ny = dist > 0.001 ? dy / dist : 0;
 
-        ctx.globalAlpha = 0.18 + influence * 0.62;
+        // Neutral lattice by default; the accent only marks the pointer field.
+        const highlighted = halo > 0.08;
+        ctx.fillStyle = highlighted ? accent : baseDotColor;
+        ctx.globalAlpha = highlighted ? 0.3 + halo * 0.6 : 0.42;
         ctx.beginPath();
         ctx.arc(
           gx + nx * ripple * 0.55,
           baseY + ny * ripple * 0.55,
-          1.05 + influence * 1.7,
+          1.05 + halo * 1.25,
           0,
           TAU,
         );
@@ -82,7 +88,7 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
 
     // One reference curve through the lattice.
     ctx.strokeStyle = accent;
-    ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = 0.38;
     ctx.lineWidth = 1.5;
     ctx.lineJoin = 'round';
     ctx.beginPath();
@@ -97,9 +103,10 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
       const dx = x - px;
       const dy = y - py;
       const dist = Math.hypot(dx, dy);
-      const influence =
-        pointer.active * Math.exp(-(dist * dist) / (2 * sigma * sigma));
-      const ripple = Math.sin(dist * 0.055 - time * 3.6) * influence * 11;
+      const halo =
+        pointer.active *
+        Math.exp(-(dist * dist) / (2 * haloSigma * haloSigma));
+      const ripple = Math.sin(dist * 0.055 - time * 3.6) * halo * 11;
       if (dist > 0.001) y += (dy / dist) * ripple * 0.55;
 
       if (x === -4) ctx.moveTo(x, y);

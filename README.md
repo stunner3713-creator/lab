@@ -33,8 +33,8 @@ Interactive science explorer. First category: quantum physics.
 - `src/pages/sandbox.astro` — demo lesson for the layout and step engine.
 - `src/layouts/AppShell.astro` — persistent shell with the collapsible sidebar
   (collapsed state stored in `localStorage`) and mobile drawer.
-- `src/components/Sidebar.astro` — nested field/category/topic tree plus the
-  icon-only collapsed rail.
+- `src/components/Sidebar.astro` — single continuous sidebar tree (field →
+  category → topic) that clips to a fixed icon rail when collapsed.
 - `src/layouts/SimulationLayout.astro` — lesson header, stage, playback controls,
   step bar, and explanation panel.
 - `src/lib/catalog.ts` — pure grouping, ordering, slug, and monogram helpers for

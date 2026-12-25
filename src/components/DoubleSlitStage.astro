@@ -1,0 +1,66 @@
+---
+---
+
+<div class="double-slit-stage" data-double-slit>
+  <canvas
+    class="double-slit-canvas"
+    data-double-slit-canvas
+    role="img"
+    aria-label="Double-slit diagram with a source, two slits, a detector screen, and an intensity curve."
+  >
+    Interactive double-slit diagram. Enable JavaScript to run the simulation.
+  </canvas>
+  <p class="stage-readout" data-slit-readout>Fringe spacing Δy = 3.33 µm</p>
+</div>
+
+<script>
+  import { mountSimulation } from '../lib/simulation-client';
+  import { mountDoubleSlitStage } from '../sims/double-slit';
+
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-double-slit-canvas]');
+  const root = canvas?.closest<HTMLElement>('[data-simulation]');
+
+  if (canvas && root) {
+    const controller = mountSimulation(root);
+    const handle = mountDoubleSlitStage(canvas, controller);
+    window.addEventListener('pagehide', () => handle.destroy(), { once: true });
+  }
+</script>
+
+<style>
+  .double-slit-stage {
+    position: absolute;
+    inset: 0;
+  }
+
+  .double-slit-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .stage-readout {
+    position: absolute;
+    top: 0.7rem;
+    left: 0.85rem;
+    margin: 0;
+    padding: 0.16rem 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    line-height: 1.4;
+    color: var(--color-text-secondary);
+    background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+    border: 1px solid var(--color-border);
+    border-radius: 5px;
+    pointer-events: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 520px) {
+    .stage-readout {
+      top: 0.45rem;
+      left: 0.5rem;
+      font-size: 0.6rem;
+    }
+  }
+</style>

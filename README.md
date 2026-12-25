@@ -30,20 +30,23 @@ Interactive science explorer. First category: quantum physics.
   it to the sidebar tree and landing field tabs.
 - `src/pages/index.astro` — gallery landing page with a full-bleed hero field
   animation and field selector tabs.
-- `src/pages/sandbox.astro` — demo lesson for the layout and step engine.
+- `src/pages/physics/quantum-mechanics/[slug].astro` — nested lesson route for
+  available topics, built from frontmatter metadata.
 - `src/layouts/AppShell.astro` — sticky console header with the sidebar trigger
   and brand, persistent desktop rail, and backdrop for the mobile drawer.
 - `src/components/Sidebar.astro` — single continuous sidebar tree (field →
   category → topic) that clips to a fixed icon rail when collapsed.
 - `src/layouts/SimulationLayout.astro` — lesson header, stage, playback controls,
-  step bar, and explanation panel.
+  parameter sliders, step bar, step explanation, and build-time KaTeX reference.
 - `src/lib/catalog.ts` — pure grouping, ordering, slug, and monogram helpers for
   the three-tier catalog.
+- `src/lib/routes.ts` — relative base and nested topic URL helpers.
 - `src/lib/simulation-engine.ts` — pure step engine for interactive lessons.
-- `src/lib/simulation-client.ts` — DOM wiring for the layout and playback controls.
-- `src/data/` — lesson step definitions.
-- `src/sims/` — stage renderers (physics-independent decorative or simulation code).
-- `src/physics/` — pure physics core (added with the first simulation).
+- `src/lib/simulation-client.ts` — DOM wiring for steps, playback, sliders, and
+  URL query state.
+- `src/data/double-slit.ts` — double-slit lesson steps, controls, and reference.
+- `src/physics/` — pure physics core with CODATA constants and analytic tests.
+- `src/sims/` — canvas renderers that import the physics core.
 - `src/styles/tokens.css` — the only place where colors are defined.
 
 ## Configuration

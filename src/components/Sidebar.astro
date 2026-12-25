@@ -10,7 +10,7 @@ import { topicHref } from '../lib/routes';
 
 interface Props {
   base: string;
-  active: 'gallery' | 'sandbox';
+  active: 'gallery' | 'lesson';
   activeTopic?: string;
 }
 
@@ -18,7 +18,6 @@ const { base, active, activeTopic } = Astro.props;
 const topics = await getCollection('topics');
 const fields = groupTopicsByHierarchy(topics);
 const galleryHref = base;
-const sandboxHref = `${base}sandbox/`;
 const totalCategories = fields.reduce(
   (sum, field) => sum + field.categories.length,
   0,
@@ -65,31 +64,6 @@ const totalCategories = fields.reduce(
           <span class="quick-note">All fields</span>
         </span>
       </a>
-
-      <a
-        class:list={['nav-row quick-link', { 'is-active': active === 'sandbox' }]}
-        href={sandboxHref}
-        aria-current={active === 'sandbox' ? 'page' : undefined}
-      >
-        <span class="icon-rail">
-          <svg
-            viewBox="0 0 20 20"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <rect x="2.5" y="3.5" width="15" height="13" rx="2"></rect>
-            <path d="M8.4 7.2 12.8 10l-4.4 2.8Z" fill="currentColor" stroke="none"></path>
-          </svg>
-        </span>
-        <span class="label quick-copy">
-          <span class="quick-label">Sandbox Demo</span>
-          <span class="quick-note">Live demo</span>
-        </span>
-      </a>
     </nav>
 
     <div class="tree-head">
@@ -108,6 +82,7 @@ const totalCategories = fields.reduce(
               class="field-group"
               name="fields"
               data-field={slug}
+              open={Boolean(activeTopic) && field.topics.some((topic) => topic.id === activeTopic)}
             >
               <summary class="nav-row field-summary">
                 <span class="icon-rail">
@@ -128,7 +103,7 @@ const totalCategories = fields.reduce(
                     <p class="category-name">{category.category}</p>
                     <ul class="topic-list">
                       {category.topics.map((topic) => {
-                        const isReady = topic.data.status === 'available';
+                        const isAvailable = topic.data.status === 'available';
                         const content = (
                           <>
                             <span class="topic-title">{topic.data.title}</span>
@@ -136,7 +111,7 @@ const totalCategories = fields.reduce(
                               <span
                                 class:list={[
                                   'status-badge',
-                                  { 'is-ready': isReady },
+                                  { 'is-available': isAvailable },
                                 ]}
                               >
                                 {STATUS_LABELS[topic.data.status]}
@@ -147,10 +122,10 @@ const totalCategories = fields.reduce(
 
                         return (
                           <li>
-                            {isReady ? (
+                            {isAvailable ? (
                               <a
                                 class="topic-row topic-link"
-                                href={topicHref(base, topic.id)}
+                                href={topicHref(base, topic)}
                                 aria-current={
                                   activeTopic === topic.id ? 'page' : undefined
                                 }
@@ -478,7 +453,7 @@ const totalCategories = fields.reduce(
     border-radius: 999px;
   }
 
-  .status-badge.is-ready {
+  .status-badge.is-available {
     font-weight: 600;
     color: var(--color-accent);
     background: var(--color-accent-soft);

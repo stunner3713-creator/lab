@@ -14,6 +14,34 @@ export interface SimulationStep<TState extends SimulationState = SimulationState
   stateConfig: TState;
 }
 
+export interface ReferenceParagraph {
+  label: string;
+  text: string;
+}
+
+/** Persistent reference card rendered below the step explanation. */
+export interface SimulationReference {
+  kicker: string;
+  heading: string;
+  formulas: Formula[];
+  paragraphs: ReferenceParagraph[];
+  approximations?: string;
+}
+
+/** One slider exposed by the lesson stage. */
+export interface SimulationParameter {
+  key: string;
+  label: string;
+  symbol: string;
+  unit: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  decimals?: number;
+  hint?: string;
+}
+
 export type StepDirection = 'init' | 'next' | 'back' | 'jump' | 'reset';
 
 export interface StepChange<TState extends SimulationState = SimulationState> {

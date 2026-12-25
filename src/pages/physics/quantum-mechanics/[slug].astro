@@ -1,0 +1,44 @@
+---
+import { getCollection } from 'astro:content';
+import SimulationLayout from '../../../layouts/SimulationLayout.astro';
+import DoubleSlitStage from '../../../components/DoubleSlitStage.astro';
+import {
+  DOUBLE_SLIT_PARAMETERS,
+  DOUBLE_SLIT_REFERENCE,
+  DOUBLE_SLIT_STEPS,
+} from '../../../data/double-slit';
+
+export async function getStaticPaths() {
+  const topics = await getCollection(
+    'topics',
+    (entry) =>
+      entry.data.status === 'available' &&
+      entry.data.field === 'Physics' &&
+      entry.data.category === 'Quantum Mechanics',
+  );
+
+  return topics.map((entry) => ({
+    params: { slug: entry.id },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+
+if (entry.id !== 'double-slit') {
+  throw new Error(`No lesson is registered for "${entry.id}".`);
+}
+---
+
+<SimulationLayout
+  title={entry.data.title}
+  discipline={`${entry.data.field} · ${entry.data.category}`}
+  description={entry.data.summary}
+  summary={entry.data.summary}
+  steps={DOUBLE_SLIT_STEPS}
+  parameters={DOUBLE_SLIT_PARAMETERS}
+  reference={DOUBLE_SLIT_REFERENCE}
+  activeTopic={entry.id}
+>
+  <DoubleSlitStage />
+</SimulationLayout>

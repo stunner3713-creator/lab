@@ -17,7 +17,7 @@ export interface CatalogTopic {
 }
 
 export const STATUS_LABELS: Record<TopicStatus, string> = {
-  available: 'Ready',
+  available: 'Available',
   'coming-soon': 'Coming Soon',
 };
 

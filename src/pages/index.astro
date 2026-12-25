@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import AppShell from '../layouts/AppShell.astro';
 import {
+  DIFFICULTY_LABELS,
   fieldMonogram,
   fieldSlug,
   fieldTagline,
@@ -12,6 +13,9 @@ import { relativeBase, topicHref } from '../lib/routes';
 
 const topics = await getCollection('topics');
 const fields = groupTopicsByHierarchy(topics);
+const availableTopics = fields
+  .flatMap((field) => field.topics)
+  .filter((topic) => topic.data.status === 'available');
 const base = relativeBase(Astro.url.pathname);
 const categoryCount = fields.reduce(
   (sum, field) => sum + field.categories.length,
@@ -98,7 +102,7 @@ const categoryCount = fields.reduce(
                             {category.topics.map((topic) => (
                               <li class="panel-topic">
                                 {topic.data.status === 'available' ? (
-                                  <a href={topicHref(base, topic.id)}>
+                                  <a href={topicHref(base, topic)}>
                                     {topic.data.title}
                                   </a>
                                 ) : (
@@ -124,23 +128,35 @@ const categoryCount = fields.reduce(
       </div>
     </section>
 
-    <section class="landing-body" aria-labelledby="quick-start-title">
-      <div class="quick-start">
-        <div class="quick-copy">
-          <p class="eyebrow">Quick start</p>
-          <h2 id="quick-start-title">Step Engine Sandbox</h2>
-          <p>
-            The active interactive lesson shows the step layout and canvas controls
-            with placeholder motion. No physics model is included yet.
-          </p>
-          <ul class="quick-meta" aria-label="Lesson details">
-            <li class="pill pill-ready">Ready</li>
-            <li class="pill">Foundation demo</li>
-          </ul>
-        </div>
-        <a class="button-primary" href="sandbox/">Open sandbox demo</a>
-      </div>
-    </section>
+    {
+      availableTopics.length > 0 && (
+        <section class="landing-body" aria-label="Available lessons">
+          <div class="lesson-cards">
+            {availableTopics.map((topic) => (
+              <div class="quick-start">
+                <div class="quick-copy">
+                  <p class="eyebrow">Interactive lesson</p>
+                  <h2>{topic.data.title}</h2>
+                  <p>{topic.data.summary}</p>
+                  <ul class="quick-meta" aria-label="Lesson details">
+                    <li class="pill pill-ready">{STATUS_LABELS[topic.data.status]}</li>
+                    <li class="pill">{DIFFICULTY_LABELS[topic.data.difficulty]}</li>
+                    <li class="pill">{topic.data.field}</li>
+                  </ul>
+                </div>
+                <a
+                  class="button-primary"
+                  href={topicHref(base, topic)}
+                  aria-label={`Open lesson: ${topic.data.title}`}
+                >
+                  Open lesson
+                </a>
+              </div>
+            ))}
+          </div>
+        </section>
+      )
+    }
   </main>
 
   <script>
@@ -377,6 +393,11 @@ const categoryCount = fields.reduce(
     width: min(100% - 2rem, 72rem);
     margin-inline: auto;
     padding-block: clamp(0.5rem, 2vw, 1.25rem) clamp(2.5rem, 6vw, 4.5rem);
+  }
+
+  .lesson-cards {
+    display: grid;
+    gap: 0.75rem;
   }
 
   .quick-start {

@@ -2,10 +2,10 @@
 import { getCollection } from 'astro:content';
 import SimulationLayout from '../../../layouts/SimulationLayout.astro';
 import DoubleSlitStage from '../../../components/DoubleSlitStage.astro';
+import DoubleSlitControls from '../../../components/DoubleSlitControls.astro';
 import {
-  DOUBLE_SLIT_PARAMETERS,
+  DOUBLE_SLIT_PARADOX,
   DOUBLE_SLIT_REFERENCE,
-  DOUBLE_SLIT_STEPS,
 } from '../../../data/double-slit';
 
 export async function getStaticPaths() {
@@ -35,13 +35,10 @@ if (entry.id !== 'double-slit') {
   discipline={`${entry.data.field} · ${entry.data.category}`}
   description={entry.data.summary}
   summary={entry.data.summary}
-  steps={DOUBLE_SLIT_STEPS}
-  parameters={DOUBLE_SLIT_PARAMETERS}
+  paradox={DOUBLE_SLIT_PARADOX}
   reference={DOUBLE_SLIT_REFERENCE}
   activeTopic={entry.id}
 >
   <DoubleSlitStage />
-  <p slot="toolbar" class="stage-readout" data-slit-readout>
-    Fringe spacing Δy = 3.33 µm
-  </p>
+  <DoubleSlitControls slot="controls" />
 </SimulationLayout>

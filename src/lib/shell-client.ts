@@ -1,5 +1,5 @@
 /** Keys and helpers shared by the inline boot script and the shell controller. */
-export const SIDEBAR_STORAGE_KEY = 'lab-sidebar-collapsed';
+export const SIDEBAR_STORAGE_KEY = 'paradocs-sidebar-collapsed';
 
 /**
  * Shell behaviour:

@@ -6,21 +6,21 @@
     class="double-slit-canvas"
     data-double-slit-canvas
     role="img"
-    aria-label="Double-slit diagram with an electron or photon emitter, a double-slit barrier, a detection screen, and a hit distribution curve."
+    aria-label="Double-slit diagram with a source, double-slit barrier, detection screen, and hit distribution curve."
   >
     Interactive double-slit diagram. Enable JavaScript to run the simulation.
   </canvas>
 </div>
 
 <script>
-  import { mountSimulation } from '../lib/simulation-client';
+  import { mountDoubleSlit } from '../lib/double-slit-client';
   import { mountDoubleSlitStage } from '../sims/double-slit';
 
   const canvas = document.querySelector<HTMLCanvasElement>('[data-double-slit-canvas]');
-  const root = canvas?.closest<HTMLElement>('[data-simulation]');
+  const root = canvas?.closest<HTMLElement>('[data-explorable]');
 
   if (canvas && root) {
-    const controller = mountSimulation(root);
+    const controller = mountDoubleSlit(root);
     const handle = mountDoubleSlitStage(canvas, controller);
     window.addEventListener('pagehide', () => handle.destroy(), { once: true });
   }

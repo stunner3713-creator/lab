@@ -3,6 +3,7 @@ import Base from './Base.astro';
 import BrandMark from '../components/BrandMark.astro';
 import Sidebar from '../components/Sidebar.astro';
 import { relativeBase } from '../lib/routes';
+import { SITE_NAME, SITE_TAGLINE } from '../lib/site';
 
 interface Props {
   title: string;
@@ -43,9 +44,14 @@ const base = relativeBase(Astro.url.pathname);
         </svg>
       </button>
 
-      <a class="app-brand" href={base} aria-label="Lab — Gallery">
+      <a
+        class="app-brand"
+        href={base}
+        aria-label={`${SITE_NAME} — ${SITE_TAGLINE}`}
+      >
         <BrandMark size={24} />
-        <span class="brand-name">Lab</span>
+        <span class="brand-name">{SITE_NAME}</span>
+        <span class="brand-tagline" aria-hidden="true">{SITE_TAGLINE}</span>
       </a>
     </header>
 
@@ -167,6 +173,23 @@ const base = relativeBase(Astro.url.pathname);
 
   .app-brand:hover .brand-name {
     color: var(--color-accent);
+  }
+
+  .brand-tagline {
+    padding-left: 0.65rem;
+    margin-left: 0.15rem;
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    color: var(--color-muted);
+    border-left: 1px solid var(--color-border);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 760px) {
+    .brand-tagline {
+      display: none;
+    }
   }
 
   .app-body {

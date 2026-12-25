@@ -1,33 +1,46 @@
 import type {
   SimulationParameter,
   SimulationReference,
-  SimulationStep,
-} from '../lib/simulation-engine';
-
-export type DoubleSlitMode = 'classical' | 'wave' | 'quantum' | 'which-way';
-
-export type DoubleSlitState = {
-  mode: DoubleSlitMode;
-  detectorOn: boolean;
-};
+} from '../lib/lesson-content';
+import type {
+  DoubleSlitRunState,
+  ObserverToggle,
+  SourceMode,
+} from '../lib/explorable-state';
 
 /** Display-side parameter ranges. Physics functions receive converted SI units. */
 export const DOUBLE_SLIT_CONFIG = {
   screenDistanceM: 1,
   screenHalfHeightUm: 30,
+  /** Fixed de Broglie wavelength for the electron beam. */
+  wavelengthPm: 60,
   slitDistance: {
     minUm: 8,
     maxUm: 24,
     stepUm: 0.5,
     defaultUm: 18,
   },
-  wavelength: {
-    minPm: 40,
-    maxPm: 100,
-    stepPm: 1,
-    defaultPm: 60,
+  rate: {
+    min: 0.5,
+    max: 3,
+    step: 0.5,
+    default: 1,
   },
 } as const;
+
+export const DOUBLE_SLIT_SOURCES: readonly {
+  id: SourceMode;
+  label: string;
+}[] = [
+  { id: 'classical', label: 'Classical Particles' },
+  { id: 'wave', label: 'Continuous Wave' },
+  { id: 'quantum', label: 'Quantum Electrons' },
+];
+
+export const DOUBLE_SLIT_OBSERVER_LABELS: Record<ObserverToggle, string> = {
+  off: 'OFF — Unobserved',
+  on: 'ON — Watching Slits',
+};
 
 export const DOUBLE_SLIT_PARAMETERS: readonly SimulationParameter[] = [
   {
@@ -43,82 +56,44 @@ export const DOUBLE_SLIT_PARAMETERS: readonly SimulationParameter[] = [
     hint: 'Wider distance tightens the fringes.',
   },
   {
-    key: 'lambda',
-    label: 'Wavelength',
-    symbol: 'λ',
-    unit: 'pm',
-    min: DOUBLE_SLIT_CONFIG.wavelength.minPm,
-    max: DOUBLE_SLIT_CONFIG.wavelength.maxPm,
-    step: DOUBLE_SLIT_CONFIG.wavelength.stepPm,
-    value: DOUBLE_SLIT_CONFIG.wavelength.defaultPm,
-    decimals: 0,
-    hint: 'Longer wavelength widens the fringes.',
+    key: 'rate',
+    label: 'Particle fire rate / speed',
+    symbol: 'f',
+    unit: '×',
+    min: DOUBLE_SLIT_CONFIG.rate.min,
+    max: DOUBLE_SLIT_CONFIG.rate.max,
+    step: DOUBLE_SLIT_CONFIG.rate.step,
+    value: DOUBLE_SLIT_CONFIG.rate.default,
+    decimals: 1,
+    hint: 'Scales particle arrivals and wave motion.',
   },
 ];
 
-export const DOUBLE_SLIT_STEPS: SimulationStep<DoubleSlitState>[] = [
-  {
-    id: 'classical-particles',
-    title: 'Classical particles',
-    description:
-      'Treat the projectiles as ordinary particles with no wave behavior. Each one passes through a single slit and lands on the detector screen, so impacts collect into two separate bands aligned with the slits.',
-    takeaways: [
-      'There is no interference term: the probability is the sum of the two single-slit bands.',
-      'In this classical model the wavelength does not affect the pattern.',
-    ],
-    formulas: [],
-    stateConfig: {
-      mode: 'classical',
-      detectorOn: false,
-    },
-  },
-  {
-    id: 'continuous-wave',
-    title: 'Continuous wave',
-    description:
-      'A coherent wave reaches both slits at once. Each slit becomes a source of secondary circular waves by Huygens\u2019 principle, and the two sets of waves overlap and interfere.',
-    takeaways: [
-      'Where crests meet crests, the waves reinforce; crest meeting trough cancels the wave.',
-      'The curve beside the detector plots the calculated interference intensity.',
-    ],
-    formulas: [],
-    stateConfig: {
-      mode: 'wave',
-      detectorOn: false,
-    },
-  },
-  {
-    id: 'quantum-particles',
-    title: 'Quantum particles over time',
-    description:
-      'Fire particles one at a time. Each detection is a single localized point on the screen, but the accumulating points follow the wave interference pattern from the previous step.',
-    takeaways: [
-      'The wave sets a probability density; each particle is recorded at one point.',
-      'Fringe spacing grows with wavelength and screen distance, and shrinks with slit separation.',
-      'Move the sliders to change d and \u03bb and watch the spacing update in real time.',
-    ],
-    formulas: [],
-    stateConfig: {
-      mode: 'quantum',
-      detectorOn: false,
-    },
-  },
-  {
-    id: 'which-way-detector',
-    title: 'Observer effect: which-way detector',
-    description:
-      'Switch on a detector that records which slit each particle traverses. With that path information available, the two routes are no longer indistinguishable: the interference term vanishes and impacts build up in two bands, as in the classical case.',
-    takeaways: [
-      'Interference needs indistinguishable alternatives; a path record makes them distinguishable.',
-      'The detector records which-path information. No conscious observer is involved.',
-    ],
-    formulas: [],
-    stateConfig: {
-      mode: 'which-way',
-      detectorOn: true,
-    },
-  },
-];
+export const DOUBLE_SLIT_PARADOX = {
+  title: 'The Core Paradox',
+  points: [
+    "How does an electron know if the other slit is open if it only passes through one?",
+    "It doesn't pass through just one: unobserved, its probability wave passes through both.",
+    'The moment we measure which slit it took, the wave collapses into a single classical reality.',
+  ],
+} as const;
+
+/** Short status sentence that explains the current source/observer combination. */
+export function doubleSlitHint(state: DoubleSlitRunState): string {
+  if (state.source === 'classical') {
+    return state.observer === 'on'
+      ? 'Marbles still take one slit each; watching them changes nothing.'
+      : 'Marbles pass through one slit each and pile up in two solid bands.';
+  }
+  if (state.source === 'wave') {
+    return state.observer === 'on'
+      ? 'A classical wave still passes both slits; there is no single path to record.'
+      : 'A continuous wave passes both slits and interferes with itself.';
+  }
+  return state.observer === 'on'
+    ? 'Which slit is recorded. The probability wave collapses and the fringes vanish.'
+    : 'Each electron lands as one dot, yet its probability wave passes both slits.';
+}
 
 export const DOUBLE_SLIT_REFERENCE: SimulationReference = {
   kicker: 'Scientific card',
@@ -126,7 +101,7 @@ export const DOUBLE_SLIT_REFERENCE: SimulationReference = {
   formulas: [
     {
       latex: '\\lambda = \\frac{h}{p}',
-      caption: 'de Broglie wavelength: momentum p maps to wavelength \u03bb.',
+      caption: 'de Broglie wavelength: momentum p maps to wavelength λ.',
     },
     {
       latex: '\\Delta y = \\frac{L \\lambda}{d}',
@@ -137,13 +112,13 @@ export const DOUBLE_SLIT_REFERENCE: SimulationReference = {
       latex:
         'I(\\theta) \\propto \\cos^2\\left(\\frac{\\pi d \\sin\\theta}{\\lambda}\\right)',
       caption:
-        'Ideal two-slit interference term; \u03b8 is the angle from the central axis.',
+        'Ideal two-slit interference term; θ is the angle from the central axis.',
     },
   ],
   paragraphs: [
     {
       label: 'Observed',
-      text: 'Each particle is detected at one localized point. Repeated detections follow the wave interference pattern, and changing d or \u03bb changes the fringe spacing. Recording which slit a particle uses removes the fringes.',
+      text: 'Each electron is detected at one localized point. Repeated detections follow the wave interference pattern, and changing d changes the fringe spacing. Recording which slit an electron uses removes the fringes.',
     },
     {
       label: 'Interpretation',
@@ -151,9 +126,9 @@ export const DOUBLE_SLIT_REFERENCE: SimulationReference = {
     },
     {
       label: 'Measurement',
-      text: 'Interference requires indistinguishable paths. A which-path detector makes the paths distinguishable, so the cross term disappears and the probabilities add. The detector records information; consciousness plays no role.',
+      text: 'Interference requires indistinguishable paths. A which-way detector makes the paths distinguishable, so the cross term disappears and the probabilities add. The detector records information; consciousness plays no role.',
     },
   ],
   approximations:
-    'Two-dimensional cross-section with one transverse screen coordinate; monochromatic plane wave; ideal thin slits with the single-slit envelope omitted; far-field intensity and small-angle fringe spacing (sin \u03b8 \u2248 tan \u03b8 \u2248 y/L); classical and which-way bands are schematic Gaussian beams of width \u03c3 = 0.14 d centered at \u00b1d/2. The screen spans \u00b130 \u00b5m at L = 1 m. CODATA constants are used for the de Broglie relation.',
+    'Two-dimensional cross-section with one transverse screen coordinate; monochromatic plane wave at fixed λ = 60 pm; ideal thin slits with the single-slit envelope omitted; far-field intensity and small-angle fringe spacing (sin θ ≈ tan θ ≈ y/L); classical and collapsed bands are schematic Gaussian beams of width σ = 0.14 d centered at ±d/2. The screen spans ±30 µm at L = 1 m. CODATA constants are used for the de Broglie relation.',
 };

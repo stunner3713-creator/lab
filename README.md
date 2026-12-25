@@ -1,6 +1,6 @@
-# Lab
+# ParaDocs
 
-Interactive science explorer. First category: quantum physics.
+Interactive Science Paradoxes. First category: quantum physics.
 
 ## Stack
 
@@ -36,15 +36,17 @@ Interactive science explorer. First category: quantum physics.
   and brand, persistent desktop rail, and backdrop for the mobile drawer.
 - `src/components/Sidebar.astro` — single continuous sidebar tree (field →
   category → topic) that clips to a fixed icon rail when collapsed.
-- `src/layouts/SimulationLayout.astro` — lesson header, stage, playback controls,
-  parameter sliders, step bar, step explanation, and build-time KaTeX reference.
+- `src/layouts/SimulationLayout.astro` — explorable header, stage frame, bespoke
+  controls slot, "The Core Paradox" breakdown, and build-time KaTeX reference.
 - `src/lib/catalog.ts` — pure grouping, ordering, slug, and monogram helpers for
   the three-tier catalog.
 - `src/lib/routes.ts` — relative base and nested topic URL helpers.
-- `src/lib/simulation-engine.ts` — pure step engine for interactive lessons.
-- `src/lib/simulation-client.ts` — DOM wiring for steps, playback, sliders, and
-  URL query state.
-- `src/data/double-slit.ts` — double-slit lesson steps, controls, and reference.
+- `src/lib/explorable-state.ts` — pure SourceMode / ObserverToggle state model
+  and transition rules for the double-slit explorable.
+- `src/lib/double-slit-client.ts` — DOM wiring for source mode, observer switch,
+  precision sliders, transport, collapse callout, and URL query state.
+- `src/lib/site.ts` — ParaDocs brand name, tagline, and title helpers.
+- `src/data/double-slit.ts` — double-slit controls, paradox copy, and reference.
 - `src/physics/` — pure physics core with CODATA constants and analytic tests.
 - `src/sims/` — canvas renderers that import the physics core.
 - `src/styles/tokens.css` — the only place where colors are defined.

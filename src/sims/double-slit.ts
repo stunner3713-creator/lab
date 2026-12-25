@@ -1,9 +1,11 @@
+import { DOUBLE_SLIT_CONFIG } from '../data/double-slit';
+import type { DoubleSlitController } from '../lib/double-slit-client';
 import {
-  DOUBLE_SLIT_CONFIG,
-  type DoubleSlitMode,
-  type DoubleSlitState,
-} from '../data/double-slit';
-import type { SimulationController } from '../lib/simulation-client';
+  detectorIsActive,
+  visualModeFor,
+  type DoubleSlitRunState,
+  type VisualMode,
+} from '../lib/explorable-state';
 import {
   fringeSpacing,
   sampleInterferencePosition,
@@ -19,6 +21,7 @@ const MICROMETRE = 1e-6;
 const PICOMETRE = 1e-12;
 const HALF_SCREEN_M =
   DOUBLE_SLIT_CONFIG.screenHalfHeightUm * MICROMETRE;
+const WAVELENGTH_PM = DOUBLE_SLIT_CONFIG.wavelengthPm;
 const MAX_HITS = 4000;
 const FRAME_INTERVAL = 1000 / 60;
 const CLASSICAL_SPAWN_RATE = 32;
@@ -29,23 +32,22 @@ const WHICH_WAY_SPAWN_RATE = 8;
 const CLASSICAL_SPLIT = 0.42;
 const DETECTOR_FLASH_SECONDS = 0.16;
 
-const MODE_ARIA: Record<DoubleSlitMode, string> = {
+const MODE_ARIA: Record<VisualMode, string> = {
   classical:
     'Classical particles pass through one slit at a time and collect in two separate bands on the detector screen.',
   wave: 'A continuous wave passes through both slits, creating overlapping circular wavefronts and an interference intensity curve.',
   quantum:
-    'Single quantum particles arrive one at a time as discrete dots that build up an interference pattern on the detector screen.',
-  'which-way':
-    'Active which-path detectors at the slits flash as each particle passes, recording its path; interference disappears and two classical bands form.',
+    'Single quantum electrons arrive one at a time as discrete dots that build up an interference pattern on the detector screen.',
+  collapsed:
+    'Active which-path detectors at the slits flash as each electron passes, recording its path; interference disappears and two classical bands form.',
 };
 
 export interface DoubleSlitStageParams {
   slitDistanceUm: number;
-  wavelengthPm: number;
 }
 
 export interface DoubleSlitStats {
-  mode: DoubleSlitMode;
+  mode: VisualMode;
   hits: number;
 }
 
@@ -55,9 +57,7 @@ export interface DoubleSlitStageOptions extends Partial<DoubleSlitStageParams> {
 
 export interface DoubleSlitStageHandle {
   setSlitDistanceUm(value: number): void;
-  setWavelengthPm(value: number): void;
   getSlitDistanceUm(): number;
-  getWavelengthPm(): number;
   destroy(): void;
 }
 
@@ -149,18 +149,9 @@ function noopHandle(options: DoubleSlitStageOptions): DoubleSlitStageHandle {
     DOUBLE_SLIT_CONFIG.slitDistance.stepUm,
     DOUBLE_SLIT_CONFIG.slitDistance.defaultUm,
   );
-  const fallbackLambda = quantize(
-    options.wavelengthPm ?? DOUBLE_SLIT_CONFIG.wavelength.defaultPm,
-    DOUBLE_SLIT_CONFIG.wavelength.minPm,
-    DOUBLE_SLIT_CONFIG.wavelength.maxPm,
-    DOUBLE_SLIT_CONFIG.wavelength.stepPm,
-    DOUBLE_SLIT_CONFIG.wavelength.defaultPm,
-  );
   return {
     setSlitDistanceUm() {},
-    setWavelengthPm() {},
     getSlitDistanceUm: () => fallbackD,
-    getWavelengthPm: () => fallbackLambda,
     destroy() {},
   };
 }
@@ -172,7 +163,7 @@ function noopHandle(options: DoubleSlitStageOptions): DoubleSlitStageHandle {
  */
 export function mountDoubleSlitStage(
   canvas: HTMLCanvasElement,
-  controller: SimulationController,
+  controller: DoubleSlitController,
   options: DoubleSlitStageOptions = {},
 ): DoubleSlitStageHandle {
   const maybeContext = canvas.getContext('2d', { alpha: false });
@@ -204,7 +195,7 @@ export function mountDoubleSlitStage(
     fontSans: styles.fontFamily || 'system-ui, sans-serif',
   };
 
-  let state = controller.engine.state as DoubleSlitState;
+  let runState: DoubleSlitRunState = controller.getRunState();
   let controls = controller.getControls();
   let lastResetToken = controls.resetToken;
 
@@ -215,15 +206,15 @@ export function mountDoubleSlitStage(
     DOUBLE_SLIT_CONFIG.slitDistance.stepUm,
     DOUBLE_SLIT_CONFIG.slitDistance.defaultUm,
   );
-  let wavelengthPm = quantize(
-    controls.params.lambda ?? options.wavelengthPm ?? DOUBLE_SLIT_CONFIG.wavelength.defaultPm,
-    DOUBLE_SLIT_CONFIG.wavelength.minPm,
-    DOUBLE_SLIT_CONFIG.wavelength.maxPm,
-    DOUBLE_SLIT_CONFIG.wavelength.stepPm,
-    DOUBLE_SLIT_CONFIG.wavelength.defaultPm,
+  let rate = quantize(
+    controls.params.rate ?? DOUBLE_SLIT_CONFIG.rate.default,
+    DOUBLE_SLIT_CONFIG.rate.min,
+    DOUBLE_SLIT_CONFIG.rate.max,
+    DOUBLE_SLIT_CONFIG.rate.step,
+    DOUBLE_SLIT_CONFIG.rate.default,
   );
   const readout = canvas
-    .closest<HTMLElement>('[data-simulation]')
+    .closest<HTMLElement>('[data-explorable]')
     ?.querySelector<HTMLElement>('[data-slit-readout]');
 
   let width = 1;
@@ -278,7 +269,7 @@ export function mountDoubleSlitStage(
   function currentParams(): DoubleSlitParams {
     return {
       slitDistance: slitDistanceUm * MICROMETRE,
-      wavelength: wavelengthPm * PICOMETRE,
+      wavelength: WAVELENGTH_PM * PICOMETRE,
       screenDistance: DOUBLE_SLIT_CONFIG.screenDistanceM,
     };
   }
@@ -288,18 +279,18 @@ export function mountDoubleSlitStage(
   }
 
   function emitStats(): void {
-    options.onStats?.({ mode: state.mode, hits: hits.length });
+    options.onStats?.({ mode: visualModeFor(runState), hits: hits.length });
   }
 
   function syncAria(): void {
-    canvas.setAttribute('aria-label', MODE_ARIA[state.mode]);
+    canvas.setAttribute('aria-label', MODE_ARIA[visualModeFor(runState)]);
   }
 
   function updateReadout(): void {
     if (!readout) return;
     const spacing = fringeSpacing(
       DOUBLE_SLIT_CONFIG.screenDistanceM,
-      wavelengthPm * PICOMETRE,
+      WAVELENGTH_PM * PICOMETRE,
       slitDistanceUm * MICROMETRE,
     );
     readout.textContent = `Fringe spacing Δy = ${(spacing * 1e6).toFixed(2)} µm`;
@@ -398,14 +389,15 @@ export function mountDoubleSlitStage(
   }
 
   function updateParticles(dt: number, params: DoubleSlitParams): void {
-    const isQuantum = state.mode === 'quantum';
-    const rate = isQuantum
+    const visual = visualModeFor(runState);
+    const isQuantum = visual === 'quantum';
+    const spawnRate = isQuantum
       ? QUANTUM_SPAWN_RATE
-      : state.mode === 'which-way'
+      : visual === 'collapsed'
         ? WHICH_WAY_SPAWN_RATE
         : CLASSICAL_SPAWN_RATE;
     const maxParticles = isQuantum ? 120 : 180;
-    spawnAccumulator += dt * rate;
+    spawnAccumulator += dt * spawnRate;
     while (spawnAccumulator >= 1 && particles.length < maxParticles) {
       spawnAccumulator -= 1;
       if (isQuantum) spawnQuantumParticle(params);
@@ -415,11 +407,12 @@ export function mountDoubleSlitStage(
       spawnAccumulator = Math.min(spawnAccumulator, 1);
     }
 
+    const detectorsOn = detectorIsActive(runState);
     for (let index = particles.length - 1; index >= 0; index -= 1) {
       const particle = particles[index]!;
       particle.t += dt / particle.travel;
       if (
-        state.mode === 'which-way' &&
+        detectorsOn &&
         'slit' in particle &&
         !particle.recorded &&
         particle.t >= CLASSICAL_SPLIT
@@ -443,7 +436,7 @@ export function mountDoubleSlitStage(
 
   function update(dt: number): void {
     waveTime += dt;
-    if (state.mode === 'wave') return;
+    if (visualModeFor(runState) === 'wave') return;
     updateParticles(dt, currentParams());
   }
 
@@ -703,7 +696,7 @@ export function mountDoubleSlitStage(
     ctx.fillText('Hit Distribution P(y)', width - 8, headerY);
 
     // Detector active state and the most recent path registration.
-    if (state.detectorOn) {
+    if (detectorIsActive(runState)) {
       const pulse = 0.65 + 0.35 * (0.5 + 0.5 * Math.sin(waveTime * 6));
       ctx.fillStyle = palette.accent;
       ctx.globalAlpha = pulse;
@@ -788,14 +781,14 @@ export function mountDoubleSlitStage(
     ctx.restore();
 
     // Physical which-way detector units mounted at the two slits.
-    if (state.detectorOn) drawDetectorHardware(params);
+    if (detectorIsActive(runState)) drawDetectorHardware(params);
   }
 
   function drawWave(): void {
     const params = currentParams();
     const visualSpacing = Math.max(
       12,
-      Math.min(36, wavelengthPm * 0.36),
+      Math.min(36, WAVELENGTH_PM * 0.36),
     );
     const sourcePhase = (waveTime * 46) % visualSpacing;
     const secondaryPhase = (waveTime * 40) % visualSpacing;
@@ -914,7 +907,7 @@ export function mountDoubleSlitStage(
   function drawParticles(): void {
     const params = currentParams();
     ctx.fillStyle = palette.accent;
-    if (state.mode === 'quantum') {
+    if (visualModeFor(runState) === 'quantum') {
       for (const particle of particles as QuantumParticle[]) {
         drawQuantumParticle(particle, params);
       }
@@ -927,13 +920,14 @@ export function mountDoubleSlitStage(
 
   function drawCurve(): void {
     const params = currentParams();
-    const isWave = state.mode === 'wave';
-    const isQuantum = state.mode === 'quantum';
+    const visual = visualModeFor(runState);
+    const isWave = visual === 'wave';
+    const isQuantum = visual === 'quantum';
     const baseX = scene.curveBaseX;
     const radius = scene.curveReach;
 
     const intensityAt = (yM: number): number => {
-      if (state.mode === 'classical' || state.mode === 'which-way') {
+      if (visual === 'classical' || visual === 'collapsed') {
         return Math.min(1, whichWayIntensity(yM, params.slitDistance) * 2);
       }
       return screenInterferenceIntensity(yM, params);
@@ -982,9 +976,9 @@ export function mountDoubleSlitStage(
     ctx.drawImage(hitLayer, 0, 0);
     ctx.restore();
 
-    if (state.mode === 'wave') drawWave();
+    if (visualModeFor(runState) === 'wave') drawWave();
     else drawParticles();
-    if (state.detectorOn) drawDetectorEffects(currentParams());
+    if (detectorIsActive(runState)) drawDetectorEffects(currentParams());
     drawCurve();
     drawApparatusLabels();
   }
@@ -1018,7 +1012,7 @@ export function mountDoubleSlitStage(
 
     const dt = Math.min(Math.max((now - lastFrame) / 1000, 0), 0.05);
     lastFrame = now;
-    update(dt * controls.speed);
+    update(dt * rate);
     draw();
   }
 
@@ -1041,10 +1035,9 @@ export function mountDoubleSlitStage(
     else if (controls.playing) start();
   }
 
-  function setParams(nextD: number, nextLambda: number): void {
-    if (nextD === slitDistanceUm && nextLambda === wavelengthPm) return;
+  function setSlitDistance(nextD: number): void {
+    if (nextD === slitDistanceUm) return;
     slitDistanceUm = nextD;
-    wavelengthPm = nextLambda;
     clearRun();
     updateReadout();
     draw();
@@ -1054,8 +1047,8 @@ export function mountDoubleSlitStage(
   resize();
   syncAria();
 
-  const unsubscribeEngine = controller.engine.subscribe((change) => {
-    state = change.state as DoubleSlitState;
+  const unsubscribeRunState = controller.subscribeRunState((next) => {
+    runState = next;
     syncAria();
     clearRun();
     draw();
@@ -1073,19 +1066,16 @@ export function mountDoubleSlitStage(
       DOUBLE_SLIT_CONFIG.slitDistance.stepUm,
       slitDistanceUm,
     );
-    const nextLambda = quantize(
-      next.params.lambda ?? wavelengthPm,
-      DOUBLE_SLIT_CONFIG.wavelength.minPm,
-      DOUBLE_SLIT_CONFIG.wavelength.maxPm,
-      DOUBLE_SLIT_CONFIG.wavelength.stepPm,
-      wavelengthPm,
+    const nextRate = quantize(
+      next.params.rate ?? rate,
+      DOUBLE_SLIT_CONFIG.rate.min,
+      DOUBLE_SLIT_CONFIG.rate.max,
+      DOUBLE_SLIT_CONFIG.rate.step,
+      rate,
     );
-    if (nextD !== slitDistanceUm || nextLambda !== wavelengthPm) {
-      slitDistanceUm = nextD;
-      wavelengthPm = nextLambda;
-      clearRun();
-      updateReadout();
-      draw();
+    rate = nextRate;
+    if (nextD !== slitDistanceUm) {
+      setSlitDistance(nextD);
     }
 
     if (reset) {
@@ -1120,26 +1110,15 @@ export function mountDoubleSlitStage(
         DOUBLE_SLIT_CONFIG.slitDistance.stepUm,
         slitDistanceUm,
       );
-      setParams(next, wavelengthPm);
-    },
-    setWavelengthPm(value: number) {
-      const next = quantize(
-        value,
-        DOUBLE_SLIT_CONFIG.wavelength.minPm,
-        DOUBLE_SLIT_CONFIG.wavelength.maxPm,
-        DOUBLE_SLIT_CONFIG.wavelength.stepPm,
-        wavelengthPm,
-      );
-      setParams(slitDistanceUm, next);
+      setSlitDistance(next);
     },
     getSlitDistanceUm: () => slitDistanceUm,
-    getWavelengthPm: () => wavelengthPm,
     destroy() {
       stop();
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      unsubscribeEngine();
+      unsubscribeRunState();
       unsubscribeControls();
     },
   };

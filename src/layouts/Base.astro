@@ -1,5 +1,6 @@
 ---
 import '../styles/tokens.css';
+import { SITE_NAME } from '../lib/site';
 
 interface Props {
   title: string;
@@ -15,10 +16,14 @@ const { title, description } = Astro.props;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
+    <meta property="og:site_name" content={SITE_NAME} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script is:inline>
       try {
-        if (localStorage.getItem('lab-sidebar-collapsed') === 'true') {
+        if (localStorage.getItem('paradocs-sidebar-collapsed') === 'true') {
           document.documentElement.dataset.sidebarCollapsed = 'true';
         }
       } catch {}

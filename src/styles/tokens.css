@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark;
 
-  /* Laboratory palette: neutral obsidian/charcoal ramp with one warm amber accent. */
+  /* ParaDocs palette: neutral obsidian/charcoal ramp with one warm amber accent. */
   --color-bg: #0c0d0e;
   --color-surface: #121417;
   --color-surface-raised: #181b20;

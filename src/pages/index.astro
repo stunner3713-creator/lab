@@ -10,6 +10,7 @@ import {
   STATUS_LABELS,
 } from '../lib/catalog';
 import { relativeBase, topicHref } from '../lib/routes';
+import { SITE_DESCRIPTION, SITE_TAGLINE, SITE_TITLE } from '../lib/site';
 
 const topics = await getCollection('topics');
 const fields = groupTopicsByHierarchy(topics);
@@ -24,8 +25,8 @@ const categoryCount = fields.reduce(
 ---
 
 <AppShell
-  title="Lab — Interactive science explorer"
-  description="Interactive science gallery of paradoxes, grouped by field."
+  title={SITE_TITLE}
+  description={SITE_DESCRIPTION}
   active="gallery"
 >
   <main class="landing">
@@ -61,7 +62,7 @@ const categoryCount = fields.reduce(
 
         <div class="hero-grid">
           <div class="hero-copy">
-            <p class="eyebrow">Interactive science lab</p>
+            <p class="eyebrow">{SITE_TAGLINE}</p>
             <h1 id="hero-title">Explore science paradoxes by changing the model.</h1>
             <p class="hero-lead">
               Each lesson pairs a short explanation with a simulation you control.

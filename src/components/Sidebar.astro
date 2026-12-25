@@ -1,0 +1,424 @@
+---
+import { getCollection } from 'astro:content';
+import BrandMark from './BrandMark.astro';
+import { groupTopicsByField, STATUS_LABELS } from '../lib/catalog';
+import { topicHref } from '../lib/routes';
+
+interface Props {
+  base: string;
+  active: 'dashboard' | 'sandbox';
+  activeTopic?: string;
+}
+
+const { base, active, activeTopic } = Astro.props;
+const topics = await getCollection('topics');
+const fields = groupTopicsByField(topics);
+const dashboardHref = base;
+const sandboxHref = `${base}sandbox/`;
+---
+
+<aside id="site-sidebar" class="sidebar" aria-label="Site navigation">
+  <div class="sidebar-inner">
+    <div class="sidebar-head">
+      <a class="brand" href={dashboardHref} aria-label="Lab dashboard">
+        <BrandMark size={34} />
+        <span class="brand-text">
+          <span class="brand-name">Lab</span>
+          <span class="brand-sub">Science simulations</span>
+        </span>
+      </a>
+      <button
+        type="button"
+        class="sidebar-close"
+        data-sidebar-close
+        aria-label="Close navigation"
+      >
+        Close
+      </button>
+    </div>
+
+    <nav class="quick-nav" aria-label="Quick links">
+      <a
+        class:list={['quick-link', { 'is-active': active === 'dashboard' }]}
+        href={dashboardHref}
+        aria-current={active === 'dashboard' ? 'page' : undefined}
+      >
+        <span class="quick-label">Dashboard</span>
+        <span class="quick-note">Overview</span>
+      </a>
+      <a
+        class:list={['quick-link', { 'is-active': active === 'sandbox' }]}
+        href={sandboxHref}
+        aria-current={active === 'sandbox' ? 'page' : undefined}
+      >
+        <span class="quick-label">Sandbox Demo</span>
+        <span class="quick-note">Live demo</span>
+      </a>
+    </nav>
+
+    <div class="tree-head">
+      <span>Disciplines</span>
+      <span>{topics.length} topics</span>
+    </div>
+
+    <nav class="discipline-tree" aria-label="Disciplines and topics">
+      {
+        fields.map((field, fieldIndex) => (
+          <details
+            class="discipline"
+            name="disciplines"
+            open={fieldIndex === 0}
+          >
+            <summary class="discipline-summary">
+              <span class="discipline-index">
+                {String(fieldIndex + 1).padStart(2, '0')}.
+              </span>
+              <span class="discipline-name">{field.field}</span>
+              <span class="discipline-count">{field.topics.length}</span>
+              <span class="chevron" aria-hidden="true" />
+            </summary>
+
+            <ul class="topic-list">
+              {field.topics.map((topic) => {
+                const isReady = topic.data.status === 'available';
+                const content = (
+                  <>
+                    <span class="topic-title">{topic.data.title}</span>
+                    <span class="topic-meta">
+                      <span
+                        class:list={[
+                          'status-badge',
+                          { 'is-ready': isReady },
+                        ]}
+                      >
+                        {STATUS_LABELS[topic.data.status]}
+                      </span>
+                      <span class="topic-time">
+                        {topic.data.estimatedMinutes} min
+                      </span>
+                    </span>
+                  </>
+                );
+
+                return (
+                  <li>
+                    {isReady ? (
+                      <a
+                        class="topic-row topic-link"
+                        href={topicHref(base, topic.id)}
+                        aria-current={activeTopic === topic.id ? 'page' : undefined}
+                      >
+                        {content}
+                      </a>
+                    ) : (
+                      <div class="topic-row">{content}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
+        ))
+      }
+    </nav>
+  </div>
+</aside>
+
+<style>
+  .sidebar {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--color-surface);
+  }
+
+  .sidebar-inner {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow-y: auto;
+    padding: 1.1rem 0.85rem 1.5rem;
+  }
+
+  .sidebar-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 1.1rem;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0.15rem 0.25rem;
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  .brand-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .brand-name {
+    font-size: 1.1rem;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
+  .brand-sub {
+    font-size: 0.66rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+    line-height: 1.4;
+  }
+
+  .sidebar-close {
+    display: none;
+    flex-shrink: 0;
+    min-height: 2rem;
+    padding: 0.25rem 0.55rem;
+    font-size: 0.75rem;
+    color: var(--color-text);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .sidebar-close:hover {
+    border-color: var(--color-accent);
+  }
+
+  .quick-nav {
+    display: grid;
+    gap: 0.25rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .quick-link {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.45rem 0.6rem;
+    font-size: 0.85rem;
+    color: var(--color-text);
+    text-decoration: none;
+    border: 1px solid transparent;
+    border-radius: 8px;
+  }
+
+  .quick-link:hover {
+    background: var(--color-bg);
+    border-color: var(--color-border);
+  }
+
+  .quick-link.is-active {
+    background: var(--color-accent-soft);
+    border-color: color-mix(in srgb, var(--color-accent) 42%, var(--color-border));
+    font-weight: 600;
+  }
+
+  .quick-note {
+    font-size: 0.68rem;
+    font-weight: 400;
+    color: var(--color-muted);
+  }
+
+  .quick-link.is-active .quick-note {
+    color: var(--color-accent);
+  }
+
+  .tree-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.9rem 0.3rem 0.4rem;
+    font-size: 0.65rem;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .discipline-tree {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .discipline {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .discipline:last-child {
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .discipline-summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.62rem 0.3rem;
+    font-size: 0.8rem;
+    color: var(--color-text);
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+  }
+
+  .discipline-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .discipline-summary:hover .discipline-name {
+    color: var(--color-accent);
+  }
+
+  .discipline-index {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--color-accent);
+    letter-spacing: 0.02em;
+  }
+
+  .discipline-name {
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .discipline-count {
+    padding: 0 0.35rem;
+    font-size: 0.66rem;
+    line-height: 1.5;
+    color: var(--color-muted);
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chevron {
+    width: 0.42rem;
+    height: 0.42rem;
+    margin-top: -0.12rem;
+    margin-right: 0.12rem;
+    border-right: 1.5px solid var(--color-muted);
+    border-bottom: 1.5px solid var(--color-muted);
+    transform: rotate(45deg);
+    transition: transform 0.15s ease;
+  }
+
+  .discipline[open] .chevron {
+    margin-top: 0.15rem;
+    transform: rotate(-135deg);
+  }
+
+  .topic-list {
+    display: grid;
+    gap: 0.1rem;
+    margin: 0;
+    margin-bottom: 0.55rem;
+    padding: 0 0 0 0.35rem;
+    list-style: none;
+  }
+
+  .topic-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.4rem 0.5rem 0.4rem 0.8rem;
+    color: var(--color-text);
+    text-decoration: none;
+    border-left: 1px solid var(--color-border);
+    border-radius: 0 6px 6px 0;
+  }
+
+  .topic-link:hover {
+    background: var(--color-bg);
+    border-left-color: var(--color-accent);
+  }
+
+  .topic-link[aria-current='page'] {
+    background: var(--color-accent-soft);
+    border-left-color: var(--color-accent);
+  }
+
+  .topic-title {
+    font-size: 0.8rem;
+    line-height: 1.35;
+  }
+
+  .topic-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    font-size: 0.66rem;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .status-badge {
+    padding: 0.02rem 0.35rem;
+    font-size: 0.6rem;
+    line-height: 1.45;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+  }
+
+  .status-badge.is-ready {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-bg);
+    font-weight: 700;
+  }
+
+  @media (max-width: 960px) {
+    .sidebar {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 40;
+      width: min(20rem, 88vw);
+      height: 100dvh;
+      background: var(--color-surface);
+      border-right: 1px solid var(--color-border);
+      transform: translateX(-100%);
+      visibility: hidden;
+      transition:
+        transform 0.2s ease,
+        visibility 0s linear 0.2s;
+    }
+
+    :global(.app-shell[data-sidebar-open='true']) .sidebar {
+      transform: translateX(0);
+      visibility: visible;
+      transition: transform 0.2s ease;
+    }
+
+    .sidebar-close {
+      display: inline-flex;
+      align-items: center;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chevron,
+    .sidebar {
+      transition: none;
+    }
+  }
+</style>

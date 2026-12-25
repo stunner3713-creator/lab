@@ -12,11 +12,12 @@ export interface CatalogTopic {
     status: TopicStatus;
     difficulty: TopicDifficulty;
     order: number;
+    estimatedMinutes: number;
   };
 }
 
 export const STATUS_LABELS: Record<TopicStatus, string> = {
-  available: 'Available',
+  available: 'Ready',
   'coming-soon': 'Coming Soon',
 };
 
@@ -73,4 +74,21 @@ export function fieldAnchorId(field: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')}`;
+}
+
+export interface FieldProgress {
+  ready: number;
+  total: number;
+  percent: number;
+}
+
+export function fieldProgress(topics: readonly CatalogTopic[]): FieldProgress {
+  const total = topics.length;
+  const ready = topics.filter((topic) => topic.data.status === 'available').length;
+  const percent = total === 0 ? 0 : Math.round((ready / total) * 100);
+  return { ready, total, percent };
+}
+
+export function totalReady(topics: readonly CatalogTopic[]): number {
+  return topics.filter((topic) => topic.data.status === 'available').length;
 }

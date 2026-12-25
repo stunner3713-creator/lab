@@ -13,6 +13,7 @@ const topics = defineCollection({
     status: z.enum(['available', 'coming-soon']).default('coming-soon'),
     difficulty: z.enum(['introductory', 'intermediate', 'advanced']).default('introductory'),
     order: z.number().default(0),
+    estimatedMinutes: z.number().int().min(1).max(180).default(5),
   }),
 });
 

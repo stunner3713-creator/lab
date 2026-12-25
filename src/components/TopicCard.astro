@@ -11,15 +11,17 @@ interface Props {
   summary: string;
   status: TopicStatus;
   difficulty: TopicDifficulty;
+  estimatedMinutes: number;
   href?: string;
 }
 
-const { title, summary, status, difficulty, href } = Astro.props;
+const { title, summary, status, difficulty, estimatedMinutes, href } = Astro.props;
 ---
 
 <article class="topic-card">
   <div class="card-badges">
     <span class:list={['badge', `status-${status}`]}>{STATUS_LABELS[status]}</span>
+    <span class="card-time">{estimatedMinutes} min</span>
     <span class:list={['badge', 'badge-difficulty', `difficulty-${difficulty}`]}>
       {DIFFICULTY_LABELS[difficulty]}
     </span>
@@ -64,6 +66,12 @@ const { title, summary, status, difficulty, href } = Astro.props;
     border-color: var(--color-accent);
     color: var(--color-bg);
     font-weight: 700;
+  }
+
+  .card-time {
+    font-size: 0.7rem;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
   }
 
   .badge-difficulty {

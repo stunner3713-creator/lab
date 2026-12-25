@@ -1,0 +1,221 @@
+const TAU = Math.PI * 2;
+
+/**
+ * Lightweight decorative wave lattice for the dashboard hero.
+ * It has no physical meaning: it only reacts to pointer motion.
+ */
+export function mountHeroField(canvas: HTMLCanvasElement): () => void {
+  const maybeContext = canvas.getContext('2d');
+  if (!maybeContext) return () => {};
+  const ctx: CanvasRenderingContext2D = maybeContext;
+
+  const styles = getComputedStyle(canvas);
+  const accent = styles.getPropertyValue('--color-accent').trim();
+  if (!accent) return () => {};
+
+  const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let reduced = motionQuery.matches;
+
+  let width = 1;
+  let height = 1;
+  let time = 0;
+  let rafId = 0;
+  let last = 0;
+  let running = false;
+  let visible = true;
+
+  const pointer = {
+    x: 0.5,
+    y: 0.5,
+    targetX: 0.5,
+    targetY: 0.5,
+    active: 0,
+    targetActive: 0,
+  };
+
+  function draw(): void {
+    ctx.setTransform(
+      canvas.width / width,
+      0,
+      0,
+      canvas.height / height,
+      0,
+      0,
+    );
+    ctx.clearRect(0, 0, width, height);
+
+    const px = pointer.x * width;
+    const py = pointer.y * height;
+    const sigma = Math.max(72, Math.min(width, height) * 0.28);
+    const spacing = Math.max(22, Math.min(30, width / 22));
+
+    ctx.fillStyle = accent;
+
+    for (let gy = spacing * 0.5; gy < height; gy += spacing) {
+      for (let gx = spacing * 0.5; gx < width; gx += spacing) {
+        const wave =
+          Math.sin(gx * 0.021 + time * 0.75 + gy * 0.006) * 3 +
+          Math.sin(gx * 0.011 - gy * 0.014 - time * 0.5) * 2.1;
+        const baseY = gy + wave;
+
+        const dx = gx - px;
+        const dy = baseY - py;
+        const dist = Math.hypot(dx, dy);
+        const influence =
+          pointer.active * Math.exp(-(dist * dist) / (2 * sigma * sigma));
+        const ripple = Math.sin(dist * 0.055 - time * 3.6) * influence * 11;
+        const nx = dist > 0.001 ? dx / dist : 0;
+        const ny = dist > 0.001 ? dy / dist : 0;
+
+        ctx.globalAlpha = 0.15 + influence * 0.62;
+        ctx.beginPath();
+        ctx.arc(
+          gx + nx * ripple * 0.55,
+          baseY + ny * ripple * 0.55,
+          1.05 + influence * 1.7,
+          0,
+          TAU,
+        );
+        ctx.fill();
+      }
+    }
+
+    // One reference curve through the lattice.
+    ctx.strokeStyle = accent;
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = 1.5;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+
+    const baseLine = height * 0.5;
+    for (let x = -4; x <= width + 4; x += 4) {
+      let y =
+        baseLine +
+        Math.sin(x * 0.017 + time * 0.95) * height * 0.05 +
+        Math.sin(x * 0.0085 - time * 0.6) * height * 0.032;
+
+      const dx = x - px;
+      const dy = y - py;
+      const dist = Math.hypot(dx, dy);
+      const influence =
+        pointer.active * Math.exp(-(dist * dist) / (2 * sigma * sigma));
+      const ripple = Math.sin(dist * 0.055 - time * 3.6) * influence * 11;
+      if (dist > 0.001) y += (dy / dist) * ripple * 0.55;
+
+      if (x === -4) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  function resize(): void {
+    const rect = canvas.getBoundingClientRect();
+    width = Math.max(1, rect.width);
+    height = Math.max(1, rect.height);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.round(width * dpr));
+    canvas.height = Math.max(1, Math.round(height * dpr));
+    draw();
+  }
+
+  function frame(now: number): void {
+    rafId = 0;
+    if (!running) return;
+
+    const delta = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    time += delta;
+
+    const ease = 1 - Math.exp(-delta * 7);
+    pointer.x += (pointer.targetX - pointer.x) * ease;
+    pointer.y += (pointer.targetY - pointer.y) * ease;
+    pointer.active += (pointer.targetActive - pointer.active) * ease;
+
+    draw();
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function start(): void {
+    if (running || reduced || !visible || document.hidden) return;
+    running = true;
+    last = performance.now();
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function stop(): void {
+    running = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+
+  function setPointerFromEvent(event: PointerEvent): void {
+    const rect = canvas.getBoundingClientRect();
+    pointer.targetX = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    pointer.targetY = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+    pointer.targetActive = 1;
+
+    if (reduced) {
+      pointer.x = pointer.targetX;
+      pointer.y = pointer.targetY;
+      pointer.active = 1;
+      draw();
+    }
+  }
+
+  function onPointerLeave(): void {
+    pointer.targetActive = 0;
+    if (reduced) {
+      pointer.active = 0;
+      draw();
+    }
+  }
+
+  function onMotionChange(): void {
+    reduced = motionQuery.matches;
+    if (reduced) {
+      stop();
+      draw();
+    } else {
+      start();
+    }
+  }
+
+  function onVisibilityChange(): void {
+    if (document.hidden) stop();
+    else start();
+  }
+
+  canvas.addEventListener('pointermove', setPointerFromEvent);
+  canvas.addEventListener('pointerleave', onPointerLeave);
+  canvas.addEventListener('pointercancel', onPointerLeave);
+  motionQuery.addEventListener('change', onMotionChange);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+
+  const resizeObserver = new ResizeObserver(resize);
+  resizeObserver.observe(canvas);
+
+  const intersectionObserver = new IntersectionObserver(
+    (entries) => {
+      visible = entries[0]?.isIntersecting ?? true;
+      if (visible) start();
+      else stop();
+    },
+    { threshold: 0.05 },
+  );
+  intersectionObserver.observe(canvas);
+
+  resize();
+  start();
+
+  return () => {
+    stop();
+    resizeObserver.disconnect();
+    intersectionObserver.disconnect();
+    canvas.removeEventListener('pointermove', setPointerFromEvent);
+    canvas.removeEventListener('pointerleave', onPointerLeave);
+    canvas.removeEventListener('pointercancel', onPointerLeave);
+    motionQuery.removeEventListener('change', onMotionChange);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+  };
+}

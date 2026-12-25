@@ -1,11 +1,12 @@
 ---
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import Base from './Base.astro';
+import AppShell from './AppShell.astro';
 import {
   estimateReadingTime,
   type SimulationStep,
 } from '../lib/simulation-engine';
+import { relativeBase } from '../lib/routes';
 
 interface Props {
   title: string;
@@ -33,9 +34,10 @@ const preparedSteps = steps.map((step) => ({
 
 const simulationData = JSON.stringify({ steps }).replace(/</g, '\\u003c');
 const secondStep = steps[1];
+const base = relativeBase(Astro.url.pathname);
 ---
 
-<Base title={`${title} — Lab`} description={description}>
+<AppShell title={`${title} — Lab`} description={description} active="sandbox">
   <div class="lesson" data-simulation>
     <script
       is:inline
@@ -47,7 +49,7 @@ const secondStep = steps[1];
     <header class="lesson-header">
       <div class="lesson-width">
         <div class="lesson-topline">
-          <a class="backlink" href="../">Catalog</a>
+          <a class="backlink" href={`${base}#catalog-title`}>Catalog</a>
           <span class="discipline">{discipline}</span>
         </div>
         <h1>{title}</h1>
@@ -155,7 +157,7 @@ const secondStep = steps[1];
       .querySelectorAll<HTMLElement>('[data-simulation]')
       .forEach((root) => mountSimulation(root));
   </script>
-</Base>
+</AppShell>
 
 <style>
   .lesson {

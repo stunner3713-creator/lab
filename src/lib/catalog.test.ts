@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   fieldAnchorId,
+  fieldProgress,
   groupTopicsByField,
+  totalReady,
   type CatalogTopic,
   type TopicDifficulty,
+  type TopicStatus,
 } from './catalog';
 
 function topic(
@@ -12,6 +15,7 @@ function topic(
   order: number,
   title = id,
   difficulty: TopicDifficulty = 'introductory',
+  status: TopicStatus = 'coming-soon',
 ): CatalogTopic {
   return {
     id,
@@ -21,9 +25,10 @@ function topic(
       tags: [],
       summary: `Summary for ${title}`,
       related: [],
-      status: 'coming-soon',
+      status,
       difficulty,
       order,
+      estimatedMinutes: 5,
     },
   };
 }
@@ -63,5 +68,27 @@ describe('fieldAnchorId', () => {
     expect(fieldAnchorId('Relativity & Astrophysics')).toBe(
       'field-relativity-astrophysics',
     );
+  });
+});
+
+describe('fieldProgress', () => {
+  it('counts ready topics and rounds the percentage', () => {
+    expect(
+      fieldProgress([
+        topic('a', 'Quantum Physics', 1, 'A', 'introductory', 'available'),
+        topic('b', 'Quantum Physics', 2, 'B'),
+        topic('c', 'Quantum Physics', 3, 'C'),
+      ]),
+    ).toEqual({ ready: 1, total: 3, percent: 33 });
+  });
+
+  it('handles empty fields and counts total ready topics', () => {
+    expect(fieldProgress([])).toEqual({ ready: 0, total: 0, percent: 0 });
+    expect(
+      totalReady([
+        topic('a', 'Quantum Physics', 1, 'A', 'introductory', 'available'),
+        topic('b', 'Thermodynamics', 1, 'B'),
+      ]),
+    ).toBe(1);
   });
 });

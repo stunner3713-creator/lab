@@ -25,6 +25,9 @@ const CLASSICAL_SPAWN_RATE = 32;
 const CLASSICAL_TRAVEL_SECONDS = 1.1;
 const QUANTUM_SPAWN_RATE = 24;
 const QUANTUM_TRAVEL_SECONDS = 0.62;
+const WHICH_WAY_SPAWN_RATE = 8;
+const CLASSICAL_SPLIT = 0.42;
+const DETECTOR_FLASH_SECONDS = 0.16;
 
 const MODE_ARIA: Record<DoubleSlitMode, string> = {
   classical:
@@ -33,7 +36,7 @@ const MODE_ARIA: Record<DoubleSlitMode, string> = {
   quantum:
     'Single quantum particles arrive one at a time as discrete dots that build up an interference pattern on the detector screen.',
   'which-way':
-    'Which-path detectors at the slits mark each particle\u2019s path; interference disappears and two classical bands form.',
+    'Active which-path detectors at the slits flash as each particle passes, recording its path; interference disappears and two classical bands form.',
 };
 
 export interface DoubleSlitStageParams {
@@ -66,6 +69,7 @@ interface Palette {
   textSecondary: string;
   muted: string;
   accent: string;
+  surfaceRaised: string;
   fontSans: string;
 }
 
@@ -80,6 +84,7 @@ interface ClassicalParticle {
   travel: number;
   slit: Slit;
   jitter: number;
+  recorded: boolean;
 }
 
 interface QuantumParticle {
@@ -104,6 +109,19 @@ interface Scene {
   halfHeightPx: number;
   labelY: number;
   slitGapPx: number;
+}
+
+interface DetectorModule {
+  slitY: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  lensX: number;
+  lensY: number;
+  lensR: number;
+  flashKey: 'upper' | 'lower';
+  letter: 'A' | 'B';
 }
 
 function quantize(
@@ -181,6 +199,8 @@ export function mountDoubleSlitStage(
       styles.getPropertyValue('--color-text-secondary').trim() || accent,
     muted: styles.getPropertyValue('--color-muted').trim() || accent,
     accent,
+    surfaceRaised:
+      styles.getPropertyValue('--color-surface-raised').trim() || accent,
     fontSans: styles.fontFamily || 'system-ui, sans-serif',
   };
 
@@ -203,7 +223,7 @@ export function mountDoubleSlitStage(
     DOUBLE_SLIT_CONFIG.wavelength.defaultPm,
   );
   const readout = canvas
-    .closest<HTMLElement>('[data-double-slit]')
+    .closest<HTMLElement>('[data-simulation]')
     ?.querySelector<HTMLElement>('[data-slit-readout]');
 
   let width = 1;
@@ -211,6 +231,8 @@ export function mountDoubleSlitStage(
   let dpr = 1;
   let scene: Scene = computeScene();
   let waveTime = 0;
+  let detectorFlash = { upper: -Infinity, lower: -Infinity };
+  let lastRecord: { key: 'upper' | 'lower'; at: number } | null = null;
   let spawnAccumulator = 0;
   let hits: Hit[] = [];
   let particles: AnyParticle[] = [];
@@ -223,8 +245,8 @@ export function mountDoubleSlitStage(
   const rng = Math.random;
 
   function computeScene(): Scene {
-    const top = height * 0.09;
-    const bottom = height * 0.89;
+    const top = height * 0.085;
+    const bottom = height * 0.845;
     const centerY = (top + bottom) / 2;
     const halfHeightPx = (bottom - top) / 2;
     const sourceX = width * 0.09;
@@ -245,7 +267,10 @@ export function mountDoubleSlitStage(
       bottom,
       centerY,
       halfHeightPx,
-      labelY: Math.min(height - 5, bottom + Math.min(15, height * 0.05)),
+      labelY: Math.min(
+        height - 12,
+        bottom + Math.max(13, height * 0.045),
+      ),
       slitGapPx: Math.max(4, Math.min(7, height * 0.014)),
     };
   }
@@ -338,6 +363,8 @@ export function mountDoubleSlitStage(
     particles = [];
     spawnAccumulator = 0;
     waveTime = 0;
+    detectorFlash = { upper: -Infinity, lower: -Infinity };
+    lastRecord = null;
     clearHitLayer();
     emitStats();
   }
@@ -356,6 +383,7 @@ export function mountDoubleSlitStage(
       travel: CLASSICAL_TRAVEL_SECONDS,
       slit,
       jitter: rng(),
+      recorded: false,
     });
   }
 
@@ -371,7 +399,11 @@ export function mountDoubleSlitStage(
 
   function updateParticles(dt: number, params: DoubleSlitParams): void {
     const isQuantum = state.mode === 'quantum';
-    const rate = isQuantum ? QUANTUM_SPAWN_RATE : CLASSICAL_SPAWN_RATE;
+    const rate = isQuantum
+      ? QUANTUM_SPAWN_RATE
+      : state.mode === 'which-way'
+        ? WHICH_WAY_SPAWN_RATE
+        : CLASSICAL_SPAWN_RATE;
     const maxParticles = isQuantum ? 120 : 180;
     spawnAccumulator += dt * rate;
     while (spawnAccumulator >= 1 && particles.length < maxParticles) {
@@ -386,6 +418,21 @@ export function mountDoubleSlitStage(
     for (let index = particles.length - 1; index >= 0; index -= 1) {
       const particle = particles[index]!;
       particle.t += dt / particle.travel;
+      if (
+        state.mode === 'which-way' &&
+        'slit' in particle &&
+        !particle.recorded &&
+        particle.t >= CLASSICAL_SPLIT
+      ) {
+        particle.recorded = true;
+        if (particle.slit < 0) {
+          detectorFlash.upper = waveTime;
+          lastRecord = { key: 'upper', at: waveTime };
+        } else {
+          detectorFlash.lower = waveTime;
+          lastRecord = { key: 'lower', at: waveTime };
+        }
+      }
       if (particle.t >= 1) {
         addHit(particle.targetYM);
         particles[index] = particles[particles.length - 1]!;
@@ -395,11 +442,288 @@ export function mountDoubleSlitStage(
   }
 
   function update(dt: number): void {
-    if (state.mode === 'wave') {
-      waveTime += dt;
-      return;
-    }
+    waveTime += dt;
+    if (state.mode === 'wave') return;
     updateParticles(dt, currentParams());
+  }
+
+  function detectorModules(params: DoubleSlitParams): DetectorModule[] {
+    const compact = width < 430;
+    const moduleWidth = compact ? 15 : 19;
+    const moduleHeight = compact ? 18 : 22;
+    const lensR = compact ? 3.1 : 3.9;
+    const x = scene.barrierX + (compact ? 6 : 8);
+    const upperY = mapY(-params.slitDistance / 2);
+    const lowerY = mapY(params.slitDistance / 2);
+    const make = (
+      slitY: number,
+      flashKey: DetectorModule['flashKey'],
+      letter: DetectorModule['letter'],
+    ): DetectorModule => ({
+      slitY,
+      x,
+      y: slitY - moduleHeight / 2,
+      width: moduleWidth,
+      height: moduleHeight,
+      lensX: x + moduleWidth / 2,
+      lensY: slitY,
+      lensR,
+      flashKey,
+      letter,
+    });
+    return [make(upperY, 'upper', 'A'), make(lowerY, 'lower', 'B')];
+  }
+
+  function roundedRectPath(
+    x: number,
+    y: number,
+    rectWidth: number,
+    rectHeight: number,
+    radius: number,
+  ): void {
+    const r = Math.min(radius, rectWidth / 2, rectHeight / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + rectWidth - r, y);
+    ctx.quadraticCurveTo(x + rectWidth, y, x + rectWidth, y + r);
+    ctx.lineTo(x + rectWidth, y + rectHeight - r);
+    ctx.quadraticCurveTo(
+      x + rectWidth,
+      y + rectHeight,
+      x + rectWidth - r,
+      y + rectHeight,
+    );
+    ctx.lineTo(x + r, y + rectHeight);
+    ctx.quadraticCurveTo(x, y + rectHeight, x, y + rectHeight - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function drawDetectorHardware(params: DoubleSlitParams): void {
+    const compact = width < 430;
+    for (const module of detectorModules(params)) {
+      ctx.save();
+      // Mount bracket from the barrier to the sensor housing.
+      ctx.strokeStyle = palette.borderStrong;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(scene.barrierX, module.lensY);
+      ctx.lineTo(module.x, module.lensY);
+      ctx.stroke();
+
+      // Sensor housing.
+      roundedRectPath(
+        module.x,
+        module.y,
+        module.width,
+        module.height,
+        3.5,
+      );
+      ctx.fillStyle = palette.surfaceRaised;
+      ctx.fill();
+      ctx.strokeStyle = palette.accent;
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      // Stylized sensor eye / lens.
+      ctx.beginPath();
+      ctx.ellipse(
+        module.lensX,
+        module.lensY,
+        module.lensR,
+        module.lensR * 0.72,
+        0,
+        0,
+        TAU,
+      );
+      ctx.strokeStyle = palette.accent;
+      ctx.lineWidth = 1.15;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(
+        module.lensX,
+        module.lensY,
+        Math.max(1.2, module.lensR * 0.36),
+        0,
+        TAU,
+      );
+      ctx.fillStyle = palette.accent;
+      ctx.fill();
+
+      // Path label beside the unit.
+      ctx.font = `600 ${compact ? 8 : 9}px ${palette.fontSans}`;
+      ctx.fillStyle = palette.textSecondary;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(module.letter, module.x + module.width + 4, module.lensY);
+      ctx.restore();
+    }
+  }
+
+  function drawDetectorEffects(params: DoubleSlitParams): void {
+    const modules = detectorModules(params);
+    const gap = scene.slitGapPx;
+    const beamPulse = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(waveTime * 5.5));
+
+    for (const module of modules) {
+      ctx.save();
+      ctx.strokeStyle = palette.accent;
+      ctx.lineCap = 'round';
+
+      // Active detection beam across the open slit aperture.
+      const beamTop = module.slitY - gap - 1;
+      const beamBottom = module.slitY + gap + 1;
+      ctx.globalAlpha = 0.14 + 0.12 * beamPulse;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(scene.barrierX, beamTop);
+      ctx.lineTo(scene.barrierX, beamBottom);
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.55 + 0.35 * beamPulse;
+      ctx.lineWidth = 1.35;
+      ctx.beginPath();
+      ctx.moveTo(scene.barrierX, beamTop);
+      ctx.lineTo(scene.barrierX, beamBottom);
+      ctx.stroke();
+
+      // Pulsing optical sensor ring.
+      const ringPhase =
+        (waveTime * 0.85 + (module.letter === 'B' ? 0.5 : 0)) % 1;
+      ctx.globalAlpha = (1 - ringPhase) * 0.32;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(
+        module.lensX,
+        module.lensY,
+        module.lensR + 3 + ringPhase * 7,
+        0,
+        TAU,
+      );
+      ctx.stroke();
+
+      // Brief optical flash when a particle is recorded at this slit.
+      const flashStart =
+        module.flashKey === 'upper'
+          ? detectorFlash.upper
+          : detectorFlash.lower;
+      const age = waveTime - flashStart;
+      if (age >= 0 && age < DETECTOR_FLASH_SECONDS) {
+        const progress = age / DETECTOR_FLASH_SECONDS;
+        const fade = 1 - progress;
+
+        ctx.globalAlpha = fade * 0.9;
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.arc(
+          module.lensX,
+          module.lensY,
+          module.lensR + 3 + progress * 13,
+          0,
+          TAU,
+        );
+        ctx.stroke();
+
+        ctx.fillStyle = palette.accent;
+        ctx.globalAlpha = fade * 0.32;
+        ctx.beginPath();
+        ctx.arc(module.lensX, module.lensY, module.lensR + 4.5, 0, TAU);
+        ctx.fill();
+
+        ctx.globalAlpha = fade;
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        ctx.moveTo(scene.barrierX, beamTop - 1);
+        ctx.lineTo(scene.barrierX, beamBottom + 1);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(
+          module.lensX,
+          module.lensY,
+          Math.max(1.6, module.lensR * 0.45),
+          0,
+          TAU,
+        );
+        ctx.fill();
+
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawApparatusLabels(): void {
+    const compact = width < 680;
+    const fontSize = width < 430 ? 8 : 9;
+    const lineGap = fontSize + 2.5;
+    const firstLineY = scene.labelY;
+    const headerSize = width < 430 ? 8 : 9;
+
+    ctx.save();
+    ctx.fillStyle = palette.muted;
+    ctx.font = `500 ${fontSize}px ${palette.fontSans}`;
+    ctx.textBaseline = 'middle';
+
+    if (!compact) {
+      ctx.textAlign = 'center';
+      ctx.fillText('Electron / Photon Emitter', scene.sourceX, firstLineY);
+      ctx.fillText('Double-slit Barrier', scene.barrierX, firstLineY);
+      ctx.fillText(
+        'Detection Screen',
+        scene.detectorLeft + scene.detectorWidth / 2,
+        firstLineY,
+      );
+    } else {
+      const sourceX = Math.max(5, scene.sourceX - (width < 430 ? 13 : 20));
+      ctx.textAlign = 'left';
+      ctx.fillText('Electron /', sourceX, firstLineY);
+      ctx.fillText('Photon Emitter', sourceX, firstLineY + lineGap);
+
+      ctx.textAlign = 'center';
+      ctx.fillText('Double-slit', scene.barrierX, firstLineY);
+      ctx.fillText('Barrier', scene.barrierX, firstLineY + lineGap);
+      ctx.fillText(
+        'Detection',
+        scene.detectorLeft + scene.detectorWidth / 2,
+        firstLineY,
+      );
+      ctx.fillText(
+        'Screen',
+        scene.detectorLeft + scene.detectorWidth / 2,
+        firstLineY + lineGap,
+      );
+    }
+
+    // Hit distribution graph header.
+    ctx.font = `600 ${headerSize}px ${palette.fontSans}`;
+    ctx.fillStyle = palette.textSecondary;
+    ctx.textAlign = 'right';
+    const headerY = Math.max(headerSize / 2 + 1, scene.top - 7);
+    ctx.fillText('Hit Distribution P(y)', width - 8, headerY);
+
+    // Detector active state and the most recent path registration.
+    if (state.detectorOn) {
+      const pulse = 0.65 + 0.35 * (0.5 + 0.5 * Math.sin(waveTime * 6));
+      ctx.fillStyle = palette.accent;
+      ctx.globalAlpha = pulse;
+      ctx.beginPath();
+      ctx.arc(12, headerY, 2.6, 0, TAU);
+      ctx.fill();
+      ctx.textAlign = 'left';
+      ctx.fillText('DETECTOR ACTIVE', 19, headerY);
+      const statusWidth = ctx.measureText('DETECTOR ACTIVE').width;
+
+      const recordAge = lastRecord ? waveTime - lastRecord.at : Infinity;
+      if (lastRecord && recordAge >= 0 && recordAge < DETECTOR_FLASH_SECONDS) {
+        const fade = 1 - recordAge / DETECTOR_FLASH_SECONDS;
+        const letter = lastRecord.key === 'upper' ? 'A' : 'B';
+        ctx.globalAlpha = Math.min(1, fade * 1.4);
+        ctx.fillText(`${letter} RECORDED`, 19 + statusWidth + 8, headerY);
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
   }
 
   function drawStructure(): void {
@@ -463,47 +787,8 @@ export function mountDoubleSlitStage(
     ctx.fill();
     ctx.restore();
 
-    // Which-path detector markers around each slit.
-    if (state.detectorOn) {
-      ctx.save();
-      ctx.strokeStyle = palette.accent;
-      ctx.fillStyle = palette.accent;
-      ctx.lineWidth = 1.6;
-      ctx.globalAlpha = 0.9;
-      for (const slitY of [slitUpperY, slitLowerY]) {
-        ctx.beginPath();
-        ctx.arc(scene.barrierX, slitY, gap + 5, 0, TAU);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(scene.barrierX, slitY, 1.8, 0, TAU);
-        ctx.fill();
-      }
-      ctx.font = `600 8px ${palette.fontSans}`;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(
-        'WHICH-PATH DETECTOR: ON',
-        scene.barrierX + 8,
-        scene.top + 2,
-        Math.max(20, scene.detectorLeft - scene.barrierX - 18),
-      );
-      ctx.restore();
-    }
-
-    // Direct labels sit under the schematic.
-    ctx.save();
-    ctx.fillStyle = palette.muted;
-    ctx.font = `500 10px ${palette.fontSans}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('source', scene.sourceX, scene.labelY);
-    ctx.fillText('double slit', scene.barrierX, scene.labelY);
-    ctx.fillText(
-      'detector',
-      scene.detectorLeft + scene.detectorWidth / 2,
-      scene.labelY,
-    );
-    ctx.restore();
+    // Physical which-way detector units mounted at the two slits.
+    if (state.detectorOn) drawDetectorHardware(params);
   }
 
   function drawWave(): void {
@@ -518,7 +803,7 @@ export function mountDoubleSlitStage(
     // Source wavefronts, clipped to the region left of the barrier.
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, 0, scene.barrierX, height);
+    ctx.rect(0, scene.top, scene.barrierX, scene.bottom - scene.top);
     ctx.clip();
     ctx.strokeStyle = palette.accent;
     ctx.lineWidth = 1.4;
@@ -544,9 +829,9 @@ export function mountDoubleSlitStage(
     ctx.beginPath();
     ctx.rect(
       scene.barrierX,
-      0,
+      scene.top,
       scene.detectorLeft - scene.barrierX,
-      height,
+      scene.bottom - scene.top,
     );
     ctx.clip();
     ctx.strokeStyle = palette.accent;
@@ -578,12 +863,12 @@ export function mountDoubleSlitStage(
     const endX = scene.detectorLeft + scene.detectorWidth * 0.5;
     let x: number;
     let yM: number;
-    if (particle.t < 0.42) {
-      const u = particle.t / 0.42;
+    if (particle.t < CLASSICAL_SPLIT) {
+      const u = particle.t / CLASSICAL_SPLIT;
       x = lerp(scene.sourceX, scene.barrierX, u);
       yM = lerp(0, slitYM, u);
     } else {
-      const u = (particle.t - 0.42) / 0.58;
+      const u = (particle.t - CLASSICAL_SPLIT) / (1 - CLASSICAL_SPLIT);
       x = lerp(scene.barrierX, endX, u);
       yM = lerp(slitYM, particle.targetYM, u);
     }
@@ -699,7 +984,9 @@ export function mountDoubleSlitStage(
 
     if (state.mode === 'wave') drawWave();
     else drawParticles();
+    if (state.detectorOn) drawDetectorEffects(currentParams());
     drawCurve();
+    drawApparatusLabels();
   }
 
   function resize(): void {

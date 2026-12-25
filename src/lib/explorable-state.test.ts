@@ -1,58 +1,61 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BARRIER_CONFIGS,
   DECOHERENCE_MESSAGE,
   DEFAULT_RUN_STATE,
   DETECTOR_STATES,
+  SLIT_COUNTS,
+  THREE_SLIT_DECOHERENCE_MESSAGE,
   decoherenceMessageFor,
   densityModelFor,
   detectorIsActive,
   detectorValue,
-  isBarrierConfig,
   isDetectorState,
+  isSlitCount,
   normalizeRunState,
-  parseBarrierConfig,
   parseDetectorState,
+  parseSlitCount,
   patternFor,
   runStateEquals,
-  selectBarrier,
   selectDetector,
+  selectSlits,
   toggleDetector,
   type DoubleSlitRunState,
 } from './explorable-state';
 
 const state = (
-  barrier: DoubleSlitRunState['barrier'],
+  slits: DoubleSlitRunState['slits'],
   detector: DoubleSlitRunState['detector'],
-): DoubleSlitRunState => ({ barrier, detector });
+): DoubleSlitRunState => ({ slits, detector });
 
-describe('BarrierConfig and DetectorState defaults', () => {
-  it('starts with a coherent double slit', () => {
-    expect(DEFAULT_RUN_STATE).toEqual({
-      barrier: 'double',
-      detector: 'coherent',
-    });
-    expect(BARRIER_CONFIGS).toEqual(['single', 'double']);
+describe('SlitCount and DetectorState defaults', () => {
+  it('starts with a coherent two-slit configuration', () => {
+    expect(DEFAULT_RUN_STATE).toEqual({ slits: 2, detector: 'coherent' });
+    expect(SLIT_COUNTS).toEqual([1, 2, 3]);
     expect(DETECTOR_STATES).toEqual(['coherent', 'decoupled']);
   });
 
-  it('recognizes only valid barrier and detector values', () => {
-    expect(isBarrierConfig('single')).toBe(true);
-    expect(isBarrierConfig('double')).toBe(true);
-    expect(isBarrierConfig('triple')).toBe(false);
-    expect(isBarrierConfig(null)).toBe(false);
+  it('recognizes only valid slit counts and detector values', () => {
+    expect(isSlitCount(1)).toBe(true);
+    expect(isSlitCount(2)).toBe(true);
+    expect(isSlitCount(3)).toBe(true);
+    expect(isSlitCount(0)).toBe(false);
+    expect(isSlitCount(4)).toBe(false);
+    expect(isSlitCount('2')).toBe(false);
     expect(isDetectorState('coherent')).toBe(true);
     expect(isDetectorState('decoupled')).toBe(true);
     expect(isDetectorState('on')).toBe(false);
     expect(isDetectorState(undefined)).toBe(false);
   });
 
-  it('parses URL params tolerantly and falls back to defaults', () => {
-    expect(parseBarrierConfig('single')).toBe('single');
-    expect(parseBarrierConfig('double')).toBe('double');
-    expect(parseBarrierConfig('1')).toBe('single');
-    expect(parseBarrierConfig('bogus')).toBe('double');
-    expect(parseBarrierConfig(null)).toBe('double');
+  it('parses URL params tolerantly and accepts legacy single/double values', () => {
+    expect(parseSlitCount('1')).toBe(1);
+    expect(parseSlitCount('2')).toBe(2);
+    expect(parseSlitCount('3')).toBe(3);
+    expect(parseSlitCount('single')).toBe(1);
+    expect(parseSlitCount('double')).toBe(2);
+    expect(parseSlitCount('triple')).toBe(3);
+    expect(parseSlitCount('bogus')).toBe(2);
+    expect(parseSlitCount(null)).toBe(2);
 
     expect(parseDetectorState('1')).toBe('decoupled');
     expect(parseDetectorState('decoupled')).toBe('decoupled');
@@ -64,96 +67,106 @@ describe('BarrierConfig and DetectorState defaults', () => {
   });
 
   it('canonicalizes a single slit to the coherent state', () => {
-    expect(normalizeRunState(state('single', 'decoupled'))).toEqual(
-      state('single', 'coherent'),
+    expect(normalizeRunState(state(1, 'decoupled'))).toEqual(
+      state(1, 'coherent'),
     );
-    expect(normalizeRunState(state('double', 'decoupled'))).toEqual(
-      state('double', 'decoupled'),
+    expect(normalizeRunState(state(3, 'decoupled'))).toEqual(
+      state(3, 'decoupled'),
     );
   });
 });
 
 describe('transition helpers', () => {
   it('returns new state objects and keeps equality by value', () => {
-    const before = state('double', 'coherent');
+    const before = state(2, 'coherent');
     const after = selectDetector(before, 'decoupled');
-    expect(after).toEqual(state('double', 'decoupled'));
-    expect(before).toEqual(state('double', 'coherent'));
-    expect(runStateEquals(after, state('double', 'decoupled'))).toBe(true);
+    expect(after).toEqual(state(2, 'decoupled'));
+    expect(before).toEqual(state(2, 'coherent'));
+    expect(runStateEquals(after, state(2, 'decoupled'))).toBe(true);
     expect(runStateEquals(after, before)).toBe(false);
     expect(selectDetector(before, 'coherent')).toBe(before);
   });
 
-  it('forces coherent when switching to a single slit', () => {
-    expect(selectBarrier(state('double', 'decoupled'), 'single')).toEqual(
-      state('single', 'coherent'),
+  it('forces coherent when switching to one slit', () => {
+    expect(selectSlits(state(2, 'decoupled'), 1)).toEqual(state(1, 'coherent'));
+    expect(selectSlits(state(1, 'coherent'), 3)).toEqual(state(3, 'coherent'));
+    expect(selectSlits(state(2, 'decoupled'), 3)).toEqual(state(3, 'decoupled'));
+    expect(selectDetector(state(1, 'coherent'), 'decoupled')).toEqual(
+      state(1, 'coherent'),
     );
-    expect(selectBarrier(state('double', 'coherent'), 'double')).toEqual(
-      state('double', 'coherent'),
-    );
-    expect(selectDetector(state('single', 'coherent'), 'decoupled')).toEqual(
-      state('single', 'coherent'),
-    );
-    expect(toggleDetector(state('single', 'coherent'))).toEqual(
-      state('single', 'coherent'),
-    );
+    expect(toggleDetector(state(1, 'coherent'))).toEqual(state(1, 'coherent'));
   });
 
-  it('toggles the detector only on a double slit', () => {
-    expect(toggleDetector(state('double', 'coherent'))).toEqual(
-      state('double', 'decoupled'),
-    );
-    expect(toggleDetector(state('double', 'decoupled'))).toEqual(
-      state('double', 'coherent'),
-    );
+  it('toggles the detector for any multi-slit configuration', () => {
+    for (const slits of [2, 3] as const) {
+      expect(toggleDetector(state(slits, 'coherent'))).toEqual(
+        state(slits, 'decoupled'),
+      );
+      expect(toggleDetector(state(slits, 'decoupled'))).toEqual(
+        state(slits, 'coherent'),
+      );
+    }
   });
 });
 
 describe('derived regimes', () => {
-  it('maps D = 1 only to a decoupled double slit', () => {
-    expect(detectorValue(state('double', 'coherent'))).toBe(0);
-    expect(detectorValue(state('double', 'decoupled'))).toBe(1);
-    expect(detectorValue(state('single', 'coherent'))).toBe(0);
-    expect(detectorValue(state('single', 'decoupled'))).toBe(0);
-    expect(detectorIsActive(state('double', 'decoupled'))).toBe(true);
-    expect(detectorIsActive(state('double', 'coherent'))).toBe(false);
-    expect(detectorIsActive(state('single', 'coherent'))).toBe(false);
+  it('maps D = 1 only to a decoupled multi-slit barrier', () => {
+    expect(detectorValue(state(2, 'coherent'))).toBe(0);
+    expect(detectorValue(state(2, 'decoupled'))).toBe(1);
+    expect(detectorValue(state(3, 'decoupled'))).toBe(1);
+    expect(detectorValue(state(1, 'coherent'))).toBe(0);
+    expect(detectorValue(state(1, 'decoupled'))).toBe(0);
+    expect(detectorIsActive(state(2, 'decoupled'))).toBe(true);
+    expect(detectorIsActive(state(3, 'decoupled'))).toBe(true);
+    expect(detectorIsActive(state(2, 'coherent'))).toBe(false);
+    expect(detectorIsActive(state(1, 'coherent'))).toBe(false);
   });
 
   it('selects single, coherent or decoupled densities and patterns', () => {
-    expect(densityModelFor(state('single', 'coherent'))).toBe('single');
-    expect(densityModelFor(state('double', 'coherent'))).toBe('coherent');
-    expect(densityModelFor(state('double', 'decoupled'))).toBe('decoupled');
+    expect(densityModelFor(state(1, 'coherent'))).toBe('single');
+    expect(densityModelFor(state(2, 'coherent'))).toBe('coherent');
+    expect(densityModelFor(state(2, 'decoupled'))).toBe('decoupled');
+    expect(densityModelFor(state(3, 'coherent'))).toBe('coherent');
+    expect(densityModelFor(state(3, 'decoupled'))).toBe('decoupled');
 
-    expect(patternFor(state('single', 'coherent'))).toBe('diffraction');
-    expect(patternFor(state('double', 'coherent'))).toBe('interference');
-    expect(patternFor(state('double', 'decoupled'))).toBe('incoherent');
+    expect(patternFor(state(1, 'coherent'))).toBe('diffraction');
+    expect(patternFor(state(2, 'coherent'))).toBe('interference');
+    expect(patternFor(state(3, 'coherent'))).toBe('interference');
+    expect(patternFor(state(2, 'decoupled'))).toBe('incoherent');
+    expect(patternFor(state(3, 'decoupled'))).toBe('incoherent');
   });
 
-  it('fires the decoherence callout only for double coherent -> decoupled', () => {
+  it('fires a decoherence callout for coherent -> decoupled at fixed slit count', () => {
     expect(
       decoherenceMessageFor(
-        state('double', 'coherent'),
-        state('double', 'decoupled'),
+        state(2, 'coherent'),
+        state(2, 'decoupled'),
       ),
     ).toBe(DECOHERENCE_MESSAGE);
     expect(DECOHERENCE_MESSAGE).toContain('⟨D₁|D₂⟩ = 0');
     expect(
       decoherenceMessageFor(
-        state('double', 'decoupled'),
-        state('double', 'coherent'),
+        state(3, 'coherent'),
+        state(3, 'decoupled'),
+      ),
+    ).toBe(THREE_SLIT_DECOHERENCE_MESSAGE);
+    expect(THREE_SLIT_DECOHERENCE_MESSAGE).toContain('all cross terms vanish');
+    expect(
+      decoherenceMessageFor(
+        state(2, 'decoupled'),
+        state(2, 'coherent'),
       ),
     ).toBeNull();
     expect(
       decoherenceMessageFor(
-        state('single', 'coherent'),
-        state('double', 'decoupled'),
+        state(1, 'coherent'),
+        state(2, 'decoupled'),
       ),
     ).toBeNull();
     expect(
       decoherenceMessageFor(
-        state('double', 'decoupled'),
-        state('double', 'decoupled'),
+        state(2, 'decoupled'),
+        state(2, 'decoupled'),
       ),
     ).toBeNull();
   });

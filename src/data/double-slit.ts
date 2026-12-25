@@ -3,9 +3,9 @@ import type {
   SimulationReference,
 } from '../lib/lesson-content';
 import type {
-  BarrierConfig,
   DetectorState,
   DoubleSlitRunState,
+  SlitCount,
 } from '../lib/explorable-state';
 
 /** Display-side parameter ranges; physics receives converted SI units. */
@@ -34,20 +34,28 @@ export const DOUBLE_SLIT_CONFIG = {
   },
 } as const;
 
-export const DOUBLE_SLIT_BARRIERS: readonly {
-  id: BarrierConfig;
+export const SINGLE_SLIT_DETECTOR_NOTE =
+  'Path already determined (no spatial superposition)';
+
+export const DOUBLE_SLIT_CONFIGURATIONS: readonly {
+  id: SlitCount;
   label: string;
   detail: string;
 }[] = [
   {
-    id: 'single',
-    label: 'Single Slit',
-    detail: 'Diffraction envelope · sinc²(β)',
+    id: 1,
+    label: '1 Slit',
+    detail: 'Control · diffraction',
   },
   {
-    id: 'double',
-    label: 'Double Slit',
-    detail: 'Two-slit geometry · separation d',
+    id: 2,
+    label: '2 Slits',
+    detail: 'Canonical · two-path',
+  },
+  {
+    id: 3,
+    label: '3 Slits',
+    detail: 'Multi-path interference',
   },
 ];
 
@@ -79,7 +87,7 @@ export const DOUBLE_SLIT_PARAMETERS: readonly SimulationParameter[] = [
     step: DOUBLE_SLIT_CONFIG.wavelength.stepPm,
     value: DOUBLE_SLIT_CONFIG.wavelength.defaultPm,
     decimals: 0,
-    hint: 'Sets fringe spacing Δy = Lλ/d.',
+    hint: 'Sets principal fringe spacing Δy = Lλ/d.',
   },
   {
     key: 'd',
@@ -91,7 +99,7 @@ export const DOUBLE_SLIT_PARAMETERS: readonly SimulationParameter[] = [
     step: DOUBLE_SLIT_CONFIG.slitDistance.stepUm,
     value: DOUBLE_SLIT_CONFIG.slitDistance.defaultUm,
     decimals: 1,
-    hint: 'Distance between slit centres (double slit only).',
+    hint: 'Centre-to-centre spacing for 2 or 3 slits.',
   },
   {
     key: 'flux',
@@ -103,7 +111,7 @@ export const DOUBLE_SLIT_PARAMETERS: readonly SimulationParameter[] = [
     step: DOUBLE_SLIT_CONFIG.flux.step,
     value: DOUBLE_SLIT_CONFIG.flux.default,
     decimals: 0,
-    hint: 'Arrival rate only; propagation speed stays fixed.',
+    hint: 'Emission rate only; propagation speed is fixed in every state.',
   },
 ];
 
@@ -111,76 +119,164 @@ export const DOUBLE_SLIT_BRIEF = {
   title: 'The Core Quantum Measurement Problem',
   lead: 'Measurement is not a physical disturbance by a clumsy probe; it is the acquisition of distinguishable which-way information creating entanglement with the environment.',
   points: [
-    'The electron is described by a wavefunction ψ(y, t) that propagates as a coherent spatial wave and is detected only as a localized, probabilistic event.',
-    'Coherent paths add as amplitudes: the probability density P(y) = |ψ(y)|² obeys the Born rule and includes the cross term 2 Re(ψ₁*ψ₂).',
-    'Once D₁ and D₂ record distinguishable paths, tracing over the detector states removes the cross term: P(y) = |ψ₁(y)|² + |ψ₂(y)|².',
+    'The electron is described by a wavefunction ψ(y, t) that propagates as a coherent spatial wave and is detected only as a localized, probabilistic event via the Born rule.',
+    'Unobserved, N open slits add as amplitudes: P(y) = |Σ ψ_n|² includes pairwise cross terms. One slit has only the diffraction envelope; two slits give the canonical fringes; three slits add a secondary maximum between principal maxima.',
+    'Observed, each slit path becomes entangled with an orthogonal detector record. Tracing out the detector states removes every cross term, so P(y) = Σ |ψ_n|² and impacts accumulate behind individual slits.',
   ],
 } as const;
 
-/** Short status sentence that explains the current barrier/detector regime. */
+export function detectorStatusText(state: DoubleSlitRunState): string {
+  if (state.slits === 1) return SINGLE_SLIT_DETECTOR_NOTE;
+  if (state.detector === 'coherent') {
+    return 'Which-way OFF (D = 0): all N paths stay coherent.';
+  }
+  return 'Which-way ON (D = 1): orthogonal records remove all cross terms.';
+}
+
+/** Short status sentence that explains the current slit/detector regime. */
 export function doubleSlitHint(state: DoubleSlitRunState): string {
-  if (state.barrier === 'single') {
-    return 'Single slit: one aperture produces the diffraction envelope I(y) ∝ sinc²(β); there is no which-way alternative.';
+  if (state.slits === 1) {
+    return '1 slit (control): no which-way alternative; the screen shows the single-slit diffraction envelope sinc²(β).';
+  }
+  if (state.slits === 2) {
+    if (state.detector === 'coherent') {
+      return '2 slits, unobserved: the cross term survives; P(y) = |ψ₁ + ψ₂|² = |ψ₁|² + |ψ₂|² + 2 Re(ψ₁*ψ₂) builds fringes.';
+    }
+    return '2 slits, observed: path detection removes the cross term; P(y) = |ψ₁|² + |ψ₂|² leaves two clumps.';
   }
   if (state.detector === 'coherent') {
-    return 'D = 0: the two paths remain coherent; the cross term 2 Re(ψ₁*ψ₂) builds the interference fringes.';
+    return '3 slits, unobserved: P(y) = |ψ₁ + ψ₂ + ψ₃|² adds a secondary maximum between principal fringes.';
   }
-  return 'D = 1: detector records are orthogonal, ⟨D₁|D₂⟩ = 0; the cross term vanishes and P(y) = |ψ₁|² + |ψ₂|².';
+  return '3 slits, observed: all cross terms vanish; P(y) = |ψ₁|² + |ψ₂|² + |ψ₃|² leaves three clumps.';
 }
 
 export const DOUBLE_SLIT_REFERENCE: SimulationReference = {
   kicker: 'Scientific card',
-  heading: 'Derivation: superposition, Born rule, and decoherence',
+  heading: 'Derivation: N-path amplitudes, Born rule, and decoherence',
   formulas: [
     {
-      latex: '|\\psi(y)\\rangle = \\psi_1(y) + \\psi_2(y)',
+      when: { slits: '1' },
+      latex: '|\\psi(y)\\rangle = \\psi_1(y)',
       caption:
-        'Superposition of the two slit amplitudes (the overall 1/√2 normalization is suppressed here).',
+        'One slit, one spatial path: no which-way alternative exists, so the detector stays inactive.',
     },
     {
+      when: { slits: '2', detector: 'coherent' },
       latex:
-        'P(y) = |\\psi_1(y)|^2 + |\\psi_2(y)|^2 + 2\\sqrt{P_1 P_2}\\cos(\\Delta\\phi)',
+        '|\\psi(y)\\rangle = \\frac{1}{\\sqrt{2}}\\left(\\psi_1(y) + \\psi_2(y)\\right)',
       caption:
-        'Born rule with the interference cross term; Δφ = 2π(r₁ − r₂)/λ is the propagation phase difference.',
+        'Two-slit superposition: both path amplitudes are present until a localized detection occurs.',
     },
     {
-      latex:
-        '\\mathrm{Tr}_{\\mathrm{det}}(\\rho) \\implies \\text{Interference Term} \\to 0',
-      caption:
-        'Tracing out orthogonal detector states (⟨D₁|D₂⟩ = 0) removes the off-diagonal coherence terms.',
-    },
-    {
+      when: { slits: '2', detector: 'decoupled' },
       latex:
         '|\\Psi\\rangle = \\frac{1}{\\sqrt{2}}\\left(|\\psi_1\\rangle|D_1\\rangle + |\\psi_2\\rangle|D_2\\rangle\\right)',
       caption:
-        'Entangled state when D₁ and D₂ store distinguishable which-way records.',
+        'Path detection entangles the electron with two distinguishable, orthogonal detector records.',
     },
     {
+      when: { slits: '3', detector: 'coherent' },
+      latex:
+        '|\\psi(y)\\rangle = \\frac{1}{\\sqrt{3}}\\left(\\psi_1(y) + \\psi_2(y) + \\psi_3(y)\\right)',
+      caption:
+        'Three-slit superposition: all three path amplitudes add coherently before detection.',
+    },
+    {
+      when: { slits: '3', detector: 'decoupled' },
+      latex:
+        '|\\Psi\\rangle = \\frac{1}{\\sqrt{3}}\\sum_{n=1}^{3}|\\psi_n\\rangle|D_n\\rangle',
+      caption:
+        'Each of the three paths is tagged by an orthogonal which-way detector state.',
+    },
+    {
+      when: { slits: '1' },
+      latex:
+        'P(y) = |\\psi_1(y)|^2 \\propto \\operatorname{sinc}^2(\\beta)',
+      caption:
+        'Born rule for one path; the finite slit width fixes the diffraction envelope.',
+    },
+    {
+      when: { slits: '2', detector: 'coherent' },
+      latex:
+        'P(y) = |\\psi_1 + \\psi_2|^2 = |\\psi_1|^2 + |\\psi_2|^2 + 2\\operatorname{Re}(\\psi_1^*\\psi_2)',
+      caption:
+        'Born rule with the two-path interference cross term; detection positions follow this density.',
+    },
+    {
+      when: { slits: '2', detector: 'decoupled' },
+      latex: 'P(y) = |\\psi_1|^2 + |\\psi_2|^2',
+      caption:
+        'No cross term survives: the two paths add as independent probabilities, leaving two clumps.',
+    },
+    {
+      when: { slits: '3', detector: 'coherent' },
+      latex:
+        'P(y) = |\\psi_1 + \\psi_2 + \\psi_3|^2 = \\sum_{n=1}^{3}|\\psi_n|^2 + 2\\sum_{m<n}\\operatorname{Re}(\\psi_m^*\\psi_n)',
+      caption:
+        'Three-path Born rule with three pairwise cross terms (m < n).',
+    },
+    {
+      when: { slits: '3', detector: 'decoupled' },
+      latex: 'P(y) = |\\psi_1|^2 + |\\psi_2|^2 + |\\psi_3|^2',
+      caption:
+        'Decohered sum of three independent probabilities: every cross term is zero.',
+    },
+    {
+      when: { slits: ['2', '3'] },
+      latex:
+        '\\operatorname{Tr}_{\\mathrm{det}}(\\rho) \\;\\Longrightarrow\\; \\text{interference terms} \\to 0',
+      caption:
+        'Tracing over orthogonal detector records (⟨Dₘ|Dₙ⟩ = 0) removes all off-diagonal path coherence.',
+    },
+    {
+      when: { detector: 'coherent' },
       latex:
         'I(y) \\propto \\operatorname{sinc}^2(\\beta), \\qquad \\beta = \\frac{\\pi a \\sin\\theta}{\\lambda}',
       caption:
-        'Single-slit diffraction envelope; a is the fixed slit width and θ the angle from the axis.',
+        'Coherent finite-slit diffraction envelope; a is the fixed slit width and θ is the angle from the optical axis.',
     },
     {
-      latex: '\\Delta y = \\frac{L\\lambda}{d}, \\qquad \\lambda = \\frac{h}{p}',
+      when: { detector: 'decoupled' },
+      latex:
+        'P(y) \\propto \\sum_{n=1}^{N}\\exp\\!\\left(-\\frac{(y-x_n)^2}{2\\sigma^2}\\right), \\qquad \\sigma = 0.16\\,d',
       caption:
-        'Small-angle fringe spacing and the de Broglie relation relating momentum p to wavelength λ.',
+        'Schematic localized branch envelopes centred at x_n = (n − (N + 1)/2)d; a visualization of P = Σ|ψ_n|², not the far-field Fraunhofer distribution.',
+    },
+    {
+      when: { slits: '1' },
+      latex: '\\sin\\theta_1 = \\frac{\\lambda}{a}',
+      caption: 'First diffraction minimum for a single slit of width a.',
+    },
+    {
+      when: { slits: '2', detector: 'coherent' },
+      latex: '\\Delta y = \\frac{L\\lambda}{d}',
+      caption: 'Principal fringe spacing for two unobserved slits.',
+    },
+    {
+      when: { slits: '3', detector: 'coherent' },
+      latex: '\\Delta y = \\frac{L\\lambda}{d}',
+      caption:
+        'Principal maxima for three unobserved slits have spacing Lλ/d, with one secondary maximum between adjacent principal maxima.',
+    },
+    {
+      latex: '\\lambda = \\frac{h}{p}',
+      caption: 'de Broglie relation between wavelength λ and momentum p.',
     },
   ],
   paragraphs: [
     {
       label: 'Observed',
-      text: 'Each electron is detected at one localized point. Unobserved double-slit runs accumulate fringes with a central maximum directly opposite the barrier midpoint. Which-way detection removes the fringes and leaves two independent envelopes behind the slits. A single slit produces only the diffraction envelope.',
+      text: 'Each electron is detected at one localized point. With no which-way record, 2 slits build fringes and 3 slits add a secondary maximum between principal fringes. With which-way detection, every cross term vanishes and impacts accumulate in independent clumps behind the slits. A 1-slit control has no which-way alternative and shows only the diffraction envelope. Amber impacts mark unobserved detections; cool gray impacts mark observed detections.',
     },
     {
       label: 'Measurement',
-      text: 'With D = 1 the electron and detectors share an entangled state. Because the records |D₁⟩ and |D₂⟩ are orthogonal, the reduced density matrix for the electron contains no path coherence. Detection statistics therefore add as probabilities, not amplitudes. The loss of interference is caused by distinguishable which-way information and environmental entanglement, not by a conscious observer or a mechanical bump.',
+      text: 'With D = 1 the electron and detectors share an entangled state. Because the records |D_n⟩ are orthogonal, the reduced density matrix for the electron contains no path coherence. Detection statistics therefore add as probabilities, not amplitudes. The loss of interference is caused by distinguishable which-way information and environmental entanglement, not by a conscious observer or a mechanical bump. Toggling the detector changes only the probability law for new arrivals; the emission rate and propagation speed stay identical.',
     },
     {
       label: 'Interpretation',
-      text: 'Quantum mechanics predicts probabilities for localized detections. Interpretations differ on what happens between emission and detection; this simulation reports the measured statistics and does not choose an interpretation.',
+      text: 'Quantum mechanics predicts probabilities for localized detections through the Born rule. Interpretations differ on what happens between emission and detection; this simulation reports the measured statistics and does not choose an interpretation.',
     },
   ],
   approximations:
-    'Paraxial far-field (Fraunhofer) model in one transverse screen coordinate y at L = 1 m; screen spans ±30 µm. Monochromatic scalar electron wave with de Broglie wavelength λ; ideal infinitely thin barrier with fixed slit width a = 5 µm, so a < d always. Single slit: sinc²(β) with β = π a sinθ/λ. Coherent double slit: sinc²(β) cos²(Δφ/2) with Δφ = 2π(r₁ − r₂)/λ and sinθ = y/√(y²+L²). Decohered double slit: the two which-way branches are drawn as independent localized Gaussian envelopes (σ = 0.16 d) at the geometric projections ±d/2; this is a schematic visualization of the incoherent sum rather than the far-field limit, where both branches would share one broad diffraction envelope. Electron propagation is shown at fixed visual speed independent of the measurement setting and flux; barrier and screen are not drawn to scale. Scattering inside a detector, finite coherence length, and detector back-action dynamics are not modeled.',
+    'Paraxial far-field (Fraunhofer) model in one transverse screen coordinate y at L = 1 m; screen spans ±30 µm. Monochromatic scalar electron wave with de Broglie wavelength λ; ideal infinitely thin barrier with 1, 2, or 3 identical rectangular slits of fixed width a = 5 µm, equally spaced by d. Coherent N-slit density: P(y) ∝ sinc²(β) |(1/N) Σ exp(i 2π x_n sinθ / λ)|², with slit centres x_n = (n − (N − 1)/2)d and sinθ = y/√(y² + L²). For N = 2 this reduces to sinc²(β) cos²(Δφ/2); for N = 3 it gives principal maxima separated by Lλ/d with one secondary maximum between them. Measured N-slit density: the incoherent sum P(y) = Σ |ψ_n(y)|² is drawn with each branch as a localized Gaussian envelope (σ = 0.16 d) centred behind its geometric slit projection x_n; this is a schematic visualization of decohered impacts behind each slit, not the far-field Fraunhofer limit, where every branch would share the same broad envelope. Electron propagation is shown at fixed visual speed and the emission cadence depends only on flux, never on detector state; barrier and screen are not drawn to scale. Scattering inside a detector, finite coherence length, and detector back-action dynamics are not modeled.',
 };

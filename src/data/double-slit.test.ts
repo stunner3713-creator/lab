@@ -1,25 +1,47 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DOUBLE_SLIT_BARRIERS,
   DOUBLE_SLIT_BRIEF,
   DOUBLE_SLIT_CONFIG,
+  DOUBLE_SLIT_CONFIGURATIONS,
   DOUBLE_SLIT_DETECTORS,
   DOUBLE_SLIT_PARAMETERS,
   DOUBLE_SLIT_REFERENCE,
+  SINGLE_SLIT_DETECTOR_NOTE,
+  detectorStatusText,
   doubleSlitHint,
 } from './double-slit';
-import { DEFAULT_RUN_STATE } from '../lib/explorable-state';
+import {
+  DEFAULT_RUN_STATE,
+  type DoubleSlitRunState,
+} from '../lib/explorable-state';
 import { fringeSpacing, visibleFringeCount } from '../physics/double-slit';
 
+function activeLatex(state: DoubleSlitRunState): string[] {
+  const values: Record<string, string> = {
+    slits: String(state.slits),
+    detector: state.detector,
+  };
+  return DOUBLE_SLIT_REFERENCE.formulas
+    .filter(
+      (formula) =>
+        !formula.when ||
+        Object.entries(formula.when).every(([key, expected]) => {
+          const actual = values[key] ?? '';
+          return typeof expected === 'string'
+            ? expected === actual
+            : expected.includes(actual);
+        }),
+    )
+    .map((formula) => formula.latex);
+}
+
 describe('double-slit research controls data', () => {
-  it('exposes the single/double barrier and D = 0/D = 1 detector choices', () => {
-    expect(DOUBLE_SLIT_BARRIERS.map((item) => item.id)).toEqual([
-      'single',
-      'double',
-    ]);
-    expect(DOUBLE_SLIT_BARRIERS.map((item) => item.label)).toEqual([
-      'Single Slit',
-      'Double Slit',
+  it('exposes 1/2/3 slit choices and D = 0/D = 1 detector choices', () => {
+    expect(DOUBLE_SLIT_CONFIGURATIONS.map((item) => item.id)).toEqual([1, 2, 3]);
+    expect(DOUBLE_SLIT_CONFIGURATIONS.map((item) => item.label)).toEqual([
+      '1 Slit',
+      '2 Slits',
+      '3 Slits',
     ]);
     expect(DOUBLE_SLIT_DETECTORS.map((item) => item.id)).toEqual([
       'coherent',
@@ -65,49 +87,166 @@ describe('double-slit research controls data', () => {
     ).toBe(5);
   });
 
+  it('disables the which-way detector for one slit with the exact status', () => {
+    expect(SINGLE_SLIT_DETECTOR_NOTE).toBe(
+      'Path already determined (no spatial superposition)',
+    );
+    expect(
+      detectorStatusText({ slits: 1, detector: 'coherent' }),
+    ).toBe(SINGLE_SLIT_DETECTOR_NOTE);
+    // Even a non-canonical decoupled value stays on the single-slit control message.
+    expect(
+      detectorStatusText({ slits: 1, detector: 'decoupled' }),
+    ).toBe(SINGLE_SLIT_DETECTOR_NOTE);
+    expect(detectorStatusText({ slits: 2, detector: 'coherent' })).toMatch(
+      /Which-way OFF \(D = 0\)/,
+    );
+    expect(detectorStatusText({ slits: 2, detector: 'decoupled' })).toMatch(
+      /Which-way ON \(D = 1\)/,
+    );
+    expect(detectorStatusText({ slits: 3, detector: 'decoupled' })).toMatch(
+      /orthogonal records remove all cross terms/,
+    );
+  });
+
   it('explains each rigorous regime without toy language', () => {
-    const single = doubleSlitHint({ barrier: 'single', detector: 'coherent' });
-    const coherent = doubleSlitHint({ barrier: 'double', detector: 'coherent' });
-    const decoupled = doubleSlitHint({
-      barrier: 'double',
-      detector: 'decoupled',
-    });
+    const single = doubleSlitHint({ slits: 1, detector: 'coherent' });
+    const twoCoherent = doubleSlitHint({ slits: 2, detector: 'coherent' });
+    const twoObserved = doubleSlitHint({ slits: 2, detector: 'decoupled' });
+    const threeCoherent = doubleSlitHint({ slits: 3, detector: 'coherent' });
+    const threeObserved = doubleSlitHint({ slits: 3, detector: 'decoupled' });
+
     expect(single).toMatch(/sinc²/);
-    expect(coherent).toMatch(/cross term/);
-    expect(decoupled).toMatch(/⟨D₁\|D₂⟩ = 0/);
-    for (const text of [single, coherent, decoupled]) {
+    expect(single).toMatch(/no which-way alternative/);
+    expect(twoCoherent).toMatch(/cross term/);
+    expect(twoCoherent).toContain('P(y) = |ψ₁ + ψ₂|²');
+    expect(twoObserved).toContain('P(y) = |ψ₁|² + |ψ₂|²');
+    expect(threeCoherent).toMatch(/secondary maximum/);
+    expect(threeObserved).toContain('P(y) = |ψ₁|² + |ψ₂|² + |ψ₃|²');
+    for (const text of [
+      single,
+      twoCoherent,
+      twoObserved,
+      threeCoherent,
+      threeObserved,
+    ]) {
       expect(text).not.toMatch(/marble|billiard|classical particle|toy/i);
     }
   });
 
   it('starts in the coherent double-slit state', () => {
     expect(DEFAULT_RUN_STATE).toEqual({
-      barrier: 'double',
+      slits: 2,
       detector: 'coherent',
     });
   });
 });
 
 describe('scientific card', () => {
-  it('includes the requested superposition, Born rule, and decoherence equations', () => {
-    const latex = DOUBLE_SLIT_REFERENCE.formulas.map((formula) => formula.latex);
-    expect(latex).toContain('|\\psi(y)\\rangle = \\psi_1(y) + \\psi_2(y)');
+  it('includes the requested two-slit coherence and measurement equations', () => {
+    const coherent = activeLatex({ slits: 2, detector: 'coherent' });
+    const observed = activeLatex({ slits: 2, detector: 'decoupled' });
+
+    expect(coherent).toContain(
+      '|\\psi(y)\\rangle = \\frac{1}{\\sqrt{2}}\\left(\\psi_1(y) + \\psi_2(y)\\right)',
+    );
+    expect(coherent).toContain(
+      'P(y) = |\\psi_1 + \\psi_2|^2 = |\\psi_1|^2 + |\\psi_2|^2 + 2\\operatorname{Re}(\\psi_1^*\\psi_2)',
+    );
+    expect(coherent).not.toContain('P(y) = |\\psi_1|^2 + |\\psi_2|^2');
+
+    expect(observed).toContain(
+      'P(y) = |\\psi_1|^2 + |\\psi_2|^2',
+    );
+    expect(observed).not.toContain(
+      'P(y) = |\\psi_1 + \\psi_2|^2 = |\\psi_1|^2 + |\\psi_2|^2 + 2\\operatorname{Re}(\\psi_1^*\\psi_2)',
+    );
+    expect(observed.some((line) => line.includes('|D_1\\rangle'))).toBe(true);
+  });
+
+  it('switches superposition and Born-rule formulas for 1 and 3 slits', () => {
+    const single = activeLatex({ slits: 1, detector: 'coherent' });
+    expect(single).toContain('|\\psi(y)\\rangle = \\psi_1(y)');
     expect(
-      latex.some((line) =>
-        line.includes(
-          'P(y) = |\\psi_1(y)|^2 + |\\psi_2(y)|^2 + 2\\sqrt{P_1 P_2}\\cos(\\Delta\\phi)',
-        ),
+      single.some((line) => line.includes('P(y) = |\\psi_1(y)|^2')),
+    ).toBe(true);
+    expect(single.some((line) => line.includes('|D_1\\rangle'))).toBe(false);
+
+    const threeCoherent = activeLatex({ slits: 3, detector: 'coherent' });
+    expect(
+      threeCoherent.some((line) =>
+        line.includes('|\\psi(y)\\rangle = \\frac{1}{\\sqrt{3}}'),
       ),
     ).toBe(true);
     expect(
-      latex.some(
-        (line) =>
-          line.includes('Tr') && line.includes('Interference Term') && line.includes('to 0'),
+      threeCoherent.some((line) =>
+        line.includes('P(y) = |\\psi_1 + \\psi_2 + \\psi_3|^2'),
       ),
     ).toBe(true);
-    expect(latex.some((line) => line.includes('sinc'))).toBe(true);
-    expect(latex.some((line) => line.includes('\\Delta y = \\frac{L\\lambda}{d}'))).toBe(true);
-    expect(latex.some((line) => line.includes('\\lambda = \\frac{h}{p}'))).toBe(true);
+
+    const threeObserved = activeLatex({ slits: 3, detector: 'decoupled' });
+    expect(
+      threeObserved.some((line) =>
+        line.includes('|\\Psi\\rangle = \\frac{1}{\\sqrt{3}}\\sum_{n=1}^{3}|\\psi_n\\rangle|D_n\\rangle'),
+      ),
+    ).toBe(true);
+    expect(threeObserved).toContain(
+      'P(y) = |\\psi_1|^2 + |\\psi_2|^2 + |\\psi_3|^2',
+    );
+    expect(
+      threeObserved.some((line) =>
+        line.includes('P(y) = |\\psi_1 + \\psi_2 + \\psi_3|^2'),
+      ),
+    ).toBe(false);
+  });
+
+  it('shows the N-slit envelope, decoherence, and de Broglie equations for the active state', () => {
+    for (const slits of [1, 2, 3] as const) {
+      for (const detector of ['coherent', 'decoupled'] as const) {
+        if (slits === 1 && detector === 'decoupled') continue;
+        const latex = activeLatex({ slits, detector });
+        expect(latex.some((line) => line.includes('\\lambda = \\frac{h}{p}'))).toBe(
+          true,
+        );
+        expect(
+          latex.some((line) => line.includes('\\operatorname{sinc}')),
+        ).toBe(detector === 'coherent');
+        expect(
+          latex.some((line) => line.includes('\\exp\\!\\left(')),
+        ).toBe(detector === 'decoupled');
+        expect(
+          latex.some((line) =>
+            line.includes('\\operatorname{Tr}_{\\mathrm{det}}'),
+          ),
+        ).toBe(slits > 1);
+      }
+    }
+  });
+
+  it('describes the three-slit secondary maximum and coherent fringe spacing', () => {
+    const three = DOUBLE_SLIT_REFERENCE.formulas.filter((formula) => {
+      const when = formula.when?.slits;
+      return when === '3' || (Array.isArray(when) && when.includes('3'));
+    });
+    expect(
+      three.some((formula) =>
+        formula.caption?.includes('secondary maximum between adjacent principal maxima'),
+      ),
+    ).toBe(true);
+    expect(
+      three.some((formula) => formula.latex.includes('\\Delta y = \\frac{L\\lambda}{d}')),
+    ).toBe(true);
+
+    for (const slits of [2, 3] as const) {
+      const coherent = activeLatex({ slits, detector: 'coherent' });
+      const observed = activeLatex({ slits, detector: 'decoupled' });
+      expect(
+        coherent.some((line) => line.includes('\\Delta y = \\frac{L\\lambda}{d}')),
+      ).toBe(true);
+      expect(
+        observed.some((line) => line.includes('\\Delta y = \\frac{L\\lambda}{d}')),
+      ).toBe(false);
+    }
   });
 
   it('frames measurement as distinguishable which-way information, not disturbance', () => {
@@ -118,10 +257,13 @@ describe('scientific card', () => {
       /distinguishable which-way information creating entanglement with the environment/,
     );
     expect(DOUBLE_SLIT_BRIEF.points).toHaveLength(3);
+    expect(DOUBLE_SLIT_BRIEF.points.join(' ')).toMatch(/1, 2, or 3|three slits/i);
     const measurement = DOUBLE_SLIT_REFERENCE.paragraphs.find(
       (paragraph) => paragraph.label === 'Measurement',
     );
-    expect(measurement?.text).toMatch(/not by a conscious observer or a mechanical bump/);
+    expect(measurement?.text).toMatch(
+      /not by a conscious observer or a mechanical bump/,
+    );
     expect(DOUBLE_SLIT_REFERENCE.paragraphs.map((p) => p.label)).toContain(
       'Observed',
     );
@@ -133,6 +275,7 @@ describe('scientific card', () => {
   it('states every model approximation on the page', () => {
     expect(DOUBLE_SLIT_REFERENCE.approximations).toMatch(/Fraunhofer/);
     expect(DOUBLE_SLIT_REFERENCE.approximations).toMatch(/schematic/i);
+    expect(DOUBLE_SLIT_REFERENCE.approximations).toMatch(/1, 2, or 3/);
     expect(DOUBLE_SLIT_REFERENCE.approximations).toMatch(/fixed visual speed/);
     expect(DOUBLE_SLIT_REFERENCE.approximations).toMatch(/not drawn to scale/);
   });

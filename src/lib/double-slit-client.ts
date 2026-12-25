@@ -1,22 +1,23 @@
 import {
   DOUBLE_SLIT_CONFIG,
+  detectorStatusText,
   doubleSlitHint,
 } from '../data/double-slit';
 import {
   decoherenceMessageFor,
   densityModelFor,
   detectorValue,
-  isBarrierConfig,
   isDetectorState,
+  isSlitCount,
   normalizeRunState,
-  parseBarrierConfig,
   parseDetectorState,
+  parseSlitCount,
   runStateEquals,
-  selectBarrier,
   selectDetector,
-  type BarrierConfig,
+  selectSlits,
   type DetectorState,
   type DoubleSlitRunState,
+  type SlitCount,
 } from './explorable-state';
 
 export interface DoubleSlitParamValues {
@@ -27,7 +28,7 @@ export interface DoubleSlitParamValues {
 
 export interface DoubleSlitControlState {
   playing: boolean;
-  /** Incremented by Clear Screen so the renderer wipes hits without resetting state. */
+  /** Incremented by Reset Screen so the renderer wipes hits without resetting state. */
   clearToken: number;
   params: Readonly<DoubleSlitParamValues>;
 }
@@ -35,10 +36,10 @@ export interface DoubleSlitControlState {
 export interface DoubleSlitController {
   readonly root: HTMLElement;
   getRunState(): DoubleSlitRunState;
-  /** Subscribe to barrier/detector changes. The listener is called immediately. */
+  /** Subscribe to slit-count/detector changes. The listener is called immediately. */
   subscribeRunState(listener: (state: DoubleSlitRunState) => void): () => void;
   getControls(): DoubleSlitControlState;
-  /** Subscribe to playback, clear, and parameter changes. Called immediately. */
+  /** Subscribe to playback, reset, and parameter changes. Called immediately. */
   subscribeControls(
     listener: (controls: DoubleSlitControlState) => void,
   ): () => void;
@@ -116,7 +117,10 @@ function handleRadioKeydown(
   buttons: HTMLButtonElement[],
   onSelect: (button: HTMLButtonElement) => void,
 ): void {
-  const current = buttons.indexOf(event.currentTarget as HTMLButtonElement);
+  const target = event.target as Element | null;
+  const button = target?.closest<HTMLButtonElement>('button');
+  if (!button) return;
+  const current = buttons.indexOf(button);
   if (current < 0) return;
   const enabled = buttons.filter((button) => !button.disabled);
   const currentEnabled = enabled.indexOf(buttons[current]!);
@@ -139,8 +143,9 @@ function handleRadioKeydown(
 }
 
 /**
- * Wire the double-slit experiment: barrier configuration, which-way detector
- * D = 0/1, physical sliders, transport, Clear Screen, and URL query state.
+ * Wire the N-slit experiment: 1/2/3 slit selector, which-way detector
+ * D = 0/1, physical sliders, transport, Reset Screen, live state-specific
+ * formulas, and URL query state.
  */
 export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
   const existing = controllers.get(root);
@@ -148,19 +153,27 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
 
   const url = new URL(window.location.href);
   let runState: DoubleSlitRunState = normalizeRunState({
-    barrier: parseBarrierConfig(url.searchParams.get('barrier')),
+    slits: parseSlitCount(
+      url.searchParams.get('slits') ??
+        url.searchParams.get('barrier') ??
+        url.searchParams.get('N'),
+    ),
     detector: parseDetectorState(
       url.searchParams.get('detector') ?? url.searchParams.get('D'),
     ),
   });
 
-  const barrierGroup = requireElement<HTMLElement>(root, '[data-barrier-group]');
-  const barrierButtons = Array.from(
-    barrierGroup.querySelectorAll<HTMLButtonElement>('[data-barrier]'),
+  const slitsGroup = requireElement<HTMLElement>(root, '[data-slits-group]');
+  const slitButtons = Array.from(
+    slitsGroup.querySelectorAll<HTMLButtonElement>('[data-slits]'),
   );
   const detectorGroup = requireElement<HTMLElement>(root, '[data-detector-group]');
   const detectorButtons = Array.from(
     detectorGroup.querySelectorAll<HTMLButtonElement>('[data-detector]'),
+  );
+  const detectorStatus = requireElement<HTMLElement>(
+    root,
+    '[data-detector-status]',
   );
   const callout = requireElement<HTMLElement>(root, '[data-callout]');
   const calloutText = requireElement<HTMLElement>(root, '[data-callout-text]');
@@ -214,7 +227,7 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
 
   function syncUrl(): void {
     const next = new URL(window.location.href);
-    next.searchParams.set('barrier', runState.barrier);
+    next.searchParams.set('slits', String(runState.slits));
     next.searchParams.set('detector', String(detectorValue(runState)));
     for (const input of sliderInputs) {
       const key = input.dataset.param;
@@ -222,9 +235,11 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
       next.searchParams.set(key, String(params[key] ?? input.value));
     }
     // Remove legacy lesson parameters so shared URLs stay canonical.
+    next.searchParams.delete('barrier');
     next.searchParams.delete('source');
     next.searchParams.delete('observer');
     next.searchParams.delete('D');
+    next.searchParams.delete('N');
     next.searchParams.delete('rate');
     next.searchParams.delete('step');
     window.history.replaceState(
@@ -239,30 +254,56 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
     playButton.setAttribute('aria-pressed', String(controls.playing));
   }
 
+  function syncFormulaVisibility(): void {
+    const values: Record<string, string> = {
+      slits: String(runState.slits),
+      detector: runState.detector,
+    };
+    for (const formula of root.querySelectorAll<HTMLElement>(
+      '[data-formula-when]',
+    )) {
+      let when: Record<string, string | string[]> = {};
+      try {
+        when = JSON.parse(formula.dataset.formulaWhen ?? '{}') as Record<
+          string,
+          string | string[]
+        >;
+      } catch {
+        when = {};
+      }
+      formula.hidden = !Object.entries(when).every(([key, expected]) => {
+        const actual = values[key];
+        return Array.isArray(expected)
+          ? expected.includes(actual ?? '')
+          : expected === actual;
+      });
+    }
+  }
+
   function syncRunStateUI(): void {
-    for (const button of barrierButtons) {
-      const selected = button.dataset.barrier === runState.barrier;
+    for (const button of slitButtons) {
+      const selected = Number(button.dataset.slits) === runState.slits;
       button.setAttribute('aria-checked', String(selected));
       button.tabIndex = selected ? 0 : -1;
     }
-    const single = runState.barrier === 'single';
+    const single = runState.slits === 1;
     for (const button of detectorButtons) {
-      const id = button.dataset.detector;
-      const disabled = single && id === 'decoupled';
-      const selected = id === runState.detector;
-      button.disabled = disabled;
+      const selected = button.dataset.detector === runState.detector;
+      button.disabled = single;
       button.setAttribute('aria-checked', String(selected));
-      button.setAttribute('aria-disabled', String(disabled));
-      button.tabIndex = selected ? 0 : -1;
+      button.setAttribute('aria-disabled', String(single));
+      button.tabIndex = selected && !single ? 0 : -1;
     }
     if (dInput) dInput.disabled = single;
-    root.dataset.activeBarrier = runState.barrier;
+    root.dataset.activeSlits = String(runState.slits);
     root.dataset.activeDetector = runState.detector;
     root.dataset.detectorValue = String(detectorValue(runState));
     root.dataset.densityModel = densityModelFor(runState);
+    detectorStatus.textContent = detectorStatusText(runState);
     if (!callout.classList.contains('is-callout')) {
       calloutText.textContent = doubleSlitHint(runState);
     }
+    syncFormulaVisibility();
   }
 
   function clearCallout(): void {
@@ -310,21 +351,21 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
     }
   }
 
-  function onBarrierClick(event: MouseEvent): void {
+  function onSlitClick(event: MouseEvent): void {
     const button = (event.target as Element | null)?.closest<HTMLButtonElement>(
-      '[data-barrier]',
+      '[data-slits]',
     );
-    if (!button || !barrierGroup.contains(button)) return;
-    const barrier = button.dataset.barrier;
-    if (!isBarrierConfig(barrier)) return;
-    commitRunState(selectBarrier(runState, barrier as BarrierConfig));
+    if (!button || !slitsGroup.contains(button)) return;
+    const slits = Number(button.dataset.slits);
+    if (!isSlitCount(slits)) return;
+    commitRunState(selectSlits(runState, slits as SlitCount));
   }
 
-  function onBarrierKeydown(event: KeyboardEvent): void {
-    handleRadioKeydown(event, barrierButtons, (button) => {
-      const barrier = button.dataset.barrier;
-      if (isBarrierConfig(barrier)) {
-        commitRunState(selectBarrier(runState, barrier));
+  function onSlitKeydown(event: KeyboardEvent): void {
+    handleRadioKeydown(event, slitButtons, (button) => {
+      const slits = Number(button.dataset.slits);
+      if (isSlitCount(slits)) {
+        commitRunState(selectSlits(runState, slits));
       }
     });
   }
@@ -370,8 +411,8 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
     syncUrl();
   }
 
-  barrierGroup.addEventListener('click', onBarrierClick);
-  barrierGroup.addEventListener('keydown', onBarrierKeydown);
+  slitsGroup.addEventListener('click', onSlitClick);
+  slitsGroup.addEventListener('keydown', onSlitKeydown);
   detectorGroup.addEventListener('click', onDetectorClick);
   detectorGroup.addEventListener('keydown', onDetectorKeydown);
   playButton.addEventListener('click', onPlayClick);
@@ -404,8 +445,8 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
     },
     destroy() {
       if (calloutTimer !== undefined) window.clearTimeout(calloutTimer);
-      barrierGroup.removeEventListener('click', onBarrierClick);
-      barrierGroup.removeEventListener('keydown', onBarrierKeydown);
+      slitsGroup.removeEventListener('click', onSlitClick);
+      slitsGroup.removeEventListener('keydown', onSlitKeydown);
       detectorGroup.removeEventListener('click', onDetectorClick);
       detectorGroup.removeEventListener('keydown', onDetectorKeydown);
       playButton.removeEventListener('click', onPlayClick);

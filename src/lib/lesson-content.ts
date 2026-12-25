@@ -1,6 +1,12 @@
 export interface Formula {
   latex: string;
   caption?: string;
+  /**
+   * Optional simulation state conditions. When present the formula is shown
+   * only while every key matches the simulation's current state value; an array
+   * value matches any listed state value.
+   */
+  when?: Record<string, string | readonly string[]>;
 }
 
 export interface ReferenceParagraph {

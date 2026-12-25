@@ -1,13 +1,16 @@
 ---
 import {
-  DOUBLE_SLIT_BARRIERS,
+  DOUBLE_SLIT_CONFIGURATIONS,
   DOUBLE_SLIT_DETECTORS,
   DOUBLE_SLIT_PARAMETERS,
+  detectorStatusText,
   doubleSlitHint,
 } from '../data/double-slit';
 import { DEFAULT_RUN_STATE } from '../lib/explorable-state';
 
 const initialHint = doubleSlitHint(DEFAULT_RUN_STATE);
+const initialDetectorStatus = detectorStatusText(DEFAULT_RUN_STATE);
+const defaultDetectorDisabled = DEFAULT_RUN_STATE.slits === 1;
 
 function formatParam(
   parameter: (typeof DOUBLE_SLIT_PARAMETERS)[number],
@@ -22,27 +25,27 @@ function formatParam(
 <div class="control-deck" data-control-deck>
   <div class="deck-primary">
     <div class="control-block">
-      <span class="control-label" id="barrier-label">Barrier Configuration</span>
+      <span class="control-label" id="slits-label">Slit Configuration</span>
       <div
-        class="segmented"
+        class="segmented segmented-3"
         role="radiogroup"
-        aria-labelledby="barrier-label"
-        data-barrier-group
+        aria-labelledby="slits-label"
+        data-slits-group
       >
         {
-          DOUBLE_SLIT_BARRIERS.map((barrier) => {
-            const checked = barrier.id === DEFAULT_RUN_STATE.barrier;
+          DOUBLE_SLIT_CONFIGURATIONS.map((configuration) => {
+            const checked = configuration.id === DEFAULT_RUN_STATE.slits;
             return (
               <button
                 type="button"
                 class="seg-btn"
                 role="radio"
                 aria-checked={checked ? 'true' : 'false'}
-                data-barrier={barrier.id}
+                data-slits={String(configuration.id)}
                 tabindex={checked ? 0 : -1}
               >
-                <span class="seg-title">{barrier.label}</span>
-                <span class="seg-detail">{barrier.detail}</span>
+                <span class="seg-title">{configuration.label}</span>
+                <span class="seg-detail">{configuration.detail}</span>
               </button>
             );
           })
@@ -52,7 +55,7 @@ function formatParam(
 
     <div class="control-block">
       <span class="control-label" id="detector-label">
-        Measurement Apparatus · Which-Way Detector D₁, D₂
+        Measurement Apparatus · Which-Way Detector Dₙ
       </span>
       <div
         class="segmented"
@@ -63,19 +66,16 @@ function formatParam(
         {
           DOUBLE_SLIT_DETECTORS.map((detector) => {
             const checked = detector.id === DEFAULT_RUN_STATE.detector;
-            const disabled =
-              detector.id === 'decoupled' &&
-              DEFAULT_RUN_STATE.barrier === 'single';
             return (
               <button
                 type="button"
                 class="seg-btn"
                 role="radio"
                 aria-checked={checked ? 'true' : 'false'}
-                aria-disabled={disabled ? 'true' : 'false'}
+                aria-disabled={defaultDetectorDisabled ? 'true' : 'false'}
                 data-detector={detector.id}
                 tabindex={checked ? 0 : -1}
-                disabled={disabled}
+                disabled={defaultDetectorDisabled}
               >
                 <span class="seg-title">
                   {detector.label} ({detector.notation})
@@ -85,26 +85,40 @@ function formatParam(
           })
         }
       </div>
-      <p class="control-note">
-        D = 0 keeps the paths coherent. D = 1 entangles each path with an
-        orthogonal detector record, ⟨D₁|D₂⟩ = 0.
-      </p>
+      <p class="control-note" data-detector-status>{initialDetectorStatus}</p>
     </div>
   </div>
 
   <div class="deck-secondary">
-    <div class="transport" role="group" aria-label="Simulation transport">
-      <button
-        type="button"
-        class="transport-btn transport-btn-primary"
-        data-control="play"
-        aria-pressed="true"
-      >
-        Pause
-      </button>
-      <button type="button" class="transport-btn" data-control="clear">
-        Clear Screen
-      </button>
+    <div class="transport-wrap">
+      <div class="transport" role="group" aria-label="Simulation transport">
+        <button
+          type="button"
+          class="transport-btn transport-btn-primary"
+          data-control="play"
+          aria-pressed="true"
+        >
+          Pause
+        </button>
+        <button
+          type="button"
+          class="transport-btn"
+          data-control="clear"
+          aria-label="Reset screen and accumulated hits"
+        >
+          Reset Screen
+        </button>
+      </div>
+      <div class="color-key" aria-label="Hit color key">
+        <span class="color-key-item">
+          <span class="key-dot key-dot-coherent" aria-hidden="true"></span>
+          Unobserved (coherent)
+        </span>
+        <span class="color-key-item">
+          <span class="key-dot key-dot-observed" aria-hidden="true"></span>
+          Observed (collapsed)
+        </span>
+      </div>
     </div>
 
     <div class="stage-params" role="group" aria-label="Physical parameters">
@@ -204,6 +218,18 @@ function formatParam(
     border-radius: 10px;
   }
 
+  .segmented-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .segmented-3 .seg-btn {
+    padding-inline: 0.3rem;
+  }
+
+  .segmented-3 .seg-detail {
+    font-size: 0.64rem;
+  }
+
   .seg-btn {
     display: flex;
     flex-direction: column;
@@ -283,11 +309,49 @@ function formatParam(
     border-top: 1px solid var(--color-border);
   }
 
+  .transport-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
   .transport {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 0.375rem;
+  }
+
+  .color-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.75rem;
+    font-size: 0.68rem;
+    line-height: 1.35;
+    color: var(--color-muted);
+  }
+
+  .color-key-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+  }
+
+  .key-dot {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+  }
+
+  .key-dot-coherent {
+    background: var(--color-accent);
+  }
+
+  .key-dot-observed {
+    background: var(--color-text);
   }
 
   .transport-btn {
@@ -464,7 +528,7 @@ function formatParam(
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .transport {
+    .transport-wrap {
       justify-self: start;
     }
   }

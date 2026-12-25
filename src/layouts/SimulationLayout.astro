@@ -23,6 +23,8 @@ interface Props {
   activeTopic?: string;
   brief?: Brief;
   reference?: SimulationReference;
+  /** Initial simulation state used to hide state-specific formulas before hydration. */
+  initialState?: Record<string, string>;
 }
 
 const {
@@ -33,18 +35,39 @@ const {
   activeTopic,
   brief,
   reference,
+  initialState = {},
 } = Astro.props;
 
-function renderFormulas(formulas: readonly Formula[]) {
+function matchesWhen(
+  when: Record<string, string | readonly string[]> | undefined,
+  state: Record<string, string>,
+): boolean {
+  if (!when) return true;
+  return Object.entries(when).every(([key, expected]) => {
+    const actual = state[key];
+    return typeof expected === 'string'
+      ? expected === actual
+      : expected.includes(actual ?? '');
+  });
+}
+
+function renderFormulas(
+  formulas: readonly Formula[],
+  state: Record<string, string>,
+) {
   return formulas.map((formula) => ({
     ...formula,
     // Render at build time so the page ships static math and no client KaTeX bundle.
     html: katex.renderToString(formula.latex, { displayMode: true }),
+    hidden: !matchesWhen(formula.when, state),
   }));
 }
 
 const preparedReference = reference
-  ? { ...reference, formulas: renderFormulas(reference.formulas) }
+  ? {
+      ...reference,
+      formulas: renderFormulas(reference.formulas, initialState),
+    }
   : null;
 const base = relativeBase(Astro.url.pathname);
 ---
@@ -104,7 +127,11 @@ const base = relativeBase(Astro.url.pathname);
 
             <div class="formula-list">
               {preparedReference.formulas.map((formula) => (
-                <div class="formula">
+                <div
+                  class="formula"
+                  hidden={formula.hidden}
+                  data-formula-when={formula.when ? JSON.stringify(formula.when) : undefined}
+                >
                   <div set:html={formula.html} />
                   {formula.caption && <p class="formula-caption">{formula.caption}</p>}
                 </div>

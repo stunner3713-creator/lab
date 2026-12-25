@@ -1,7 +1,7 @@
 import { PLANCK_CONSTANT } from './constants';
 
 /**
- * Idealized 1D far-field electron diffraction model.
+ * Idealized 1D far-field electron diffraction model for N equally spaced slits.
  *
  * All lengths passed to these functions must use the same unit. The UI converts
  * micrometres/picometres to SI before calling the model, then converts derived
@@ -10,18 +10,23 @@ import { PLANCK_CONSTANT } from './constants';
  * Approximations:
  * - scalar monochromatic de Broglie wave, paraxial Fraunhofer (far-field) limit
  * - one transverse screen coordinate y at distance L; sin(theta) = y / hypot(y, L)
- * - ideal infinitely thin barrier with rectangular slits of width a < d
- * - coherent double slit: P(y) ∝ sinc^2(beta) cos^2(Delta phi / 2)
- * - decohered double slit: schematic localized Gaussian envelopes behind each
- *   geometric slit projection y = ±d/2 (no cross term); this is a visualization
- *   of the incoherent sum P = |psi_1|^2 + |psi_2|^2, not the Fraunhofer limit
+ * - ideal infinitely thin barrier with N identical rectangular slits of width
+ *   a < d, equally spaced by d and centred on the optical axis
+ * - coherent N-slit density: P(y) ∝ sinc^2(beta) |(1/N) Σ exp(i φ_n)|^2,
+ *   with φ_n = 2π x_n sin(theta) / λ
+ * - incoherent N-slit density (N >= 2): schematic localized Gaussian envelopes
+ *   behind each geometric slit projection y = x_n with no cross terms; this
+ *   visualizes P = Σ |psi_n|^2 in the detection plane and is not the far-field
+ *   Fraunhofer pattern
  * - no detector back-action dynamics, multiple scattering, or finite coherence
  *   length are modeled
  */
 export interface DoubleSlitParams {
-  /** Slit separation d. */
+  /** Number of identical equally spaced slits N >= 1. */
+  slitCount: number;
+  /** Centre-to-centre slit separation d. */
   slitDistance: number;
-  /** Rectangular slit width a, with a < d. */
+  /** Rectangular slit width a, with a < d when N > 1. */
   slitWidth: number;
   /** de Broglie wavelength lambda. */
   wavelength: number;
@@ -29,8 +34,12 @@ export interface DoubleSlitParams {
   screenDistance: number;
 }
 
-export type Slit = -1 | 1;
 export type DensityModel = 'single' | 'coherent' | 'decoupled';
+
+export interface IncoherentSample {
+  screenY: number;
+  slitIndex: number;
+}
 
 /** Fractional Gaussian sigma / d of each schematic decohered envelope. */
 export const DECOUPLED_ENVELOPE_SIGMA_RATIO = 0.16;
@@ -41,12 +50,19 @@ function requirePositive(name: string, value: number): void {
   }
 }
 
+function requireSlitCount(slitCount: number): void {
+  if (!Number.isInteger(slitCount) || slitCount < 1) {
+    throw new RangeError('slitCount must be a positive integer.');
+  }
+}
+
 function validateParams(params: DoubleSlitParams): void {
+  requireSlitCount(params.slitCount);
   requirePositive('slitDistance', params.slitDistance);
   requirePositive('slitWidth', params.slitWidth);
   requirePositive('wavelength', params.wavelength);
   requirePositive('screenDistance', params.screenDistance);
-  if (params.slitWidth >= params.slitDistance) {
+  if (params.slitCount > 1 && params.slitWidth >= params.slitDistance) {
     throw new RangeError('slitWidth must be smaller than slitDistance.');
   }
 }
@@ -80,6 +96,17 @@ function sinThetaAtScreen(screenY: number, screenDistance: number): number {
   return screenY / Math.hypot(screenY, screenDistance);
 }
 
+/** Slit centre positions on the barrier, symmetric about y = 0. */
+export function slitCenters(slitCount: number, slitDistance: number): number[] {
+  requireSlitCount(slitCount);
+  requirePositive('slitDistance', slitDistance);
+  const offset = ((slitCount - 1) / 2) * slitDistance;
+  return Array.from(
+    { length: slitCount },
+    (_, index) => index * slitDistance - offset,
+  );
+}
+
 /**
  * Single-slit diffraction factor:
  * I(y) ∝ sinc^2(beta), beta = pi a sin(theta) / lambda, peak 1 at y = 0.
@@ -94,69 +121,84 @@ export function singleSlitIntensity(
   return sincSquared(beta);
 }
 
-/** Ideal two-slit phase difference Delta phi = 2 pi (r_1 - r_2) / lambda. */
+/**
+ * Two-slit principal phase difference Delta phi = 2 pi d sin(theta) / lambda.
+ * Defined for the N = 2 geometry; the sign is omitted because only cos(Delta phi)
+ * enters the intensity.
+ */
 export function interferencePhase(
   screenY: number,
   params: DoubleSlitParams,
 ): number {
   validateParams(params);
-  const halfSeparation = params.slitDistance / 2;
-  // Slit at y = -d/2 is labelled upper; at positive screen y it has the longer path.
-  const rUpper = Math.hypot(params.screenDistance, screenY + halfSeparation);
-  const rLower = Math.hypot(params.screenDistance, screenY - halfSeparation);
-  return (2 * Math.PI * (rUpper - rLower)) / params.wavelength;
+  const sinTheta = sinThetaAtScreen(screenY, params.screenDistance);
+  return (2 * Math.PI * params.slitDistance * sinTheta) / params.wavelength;
 }
 
 /**
- * Coherent two-slit probability density with a finite-width envelope:
- * P(y) ∝ sinc^2(beta) cos^2(Delta phi / 2), normalized to peak 1 at y = 0.
- * This is (P_1 + P_2 + 2 sqrt(P_1 P_2) cos(Delta phi)) / 2 for P_1 = P_2 = envelope.
+ * Coherent N-slit probability density, peak normalized to 1 at y = 0:
+ *
+ *   P(y) ∝ sinc^2(beta) * |(1/N) Σ_n exp(i 2π x_n sin(theta) / λ)|^2
+ *
+ * For N = 2 this reduces to sinc^2(beta) cos^2(Delta phi / 2). For N = 3 it
+ * produces principal maxima separated by Lλ/d with one secondary maximum
+ * between adjacent principal maxima.
  */
 export function coherentIntensity(
   screenY: number,
   params: DoubleSlitParams,
 ): number {
+  validateParams(params);
   const envelope = singleSlitIntensity(screenY, params);
-  const halfPhase = interferencePhase(screenY, params) / 2;
-  const amplitude = Math.cos(halfPhase);
-  return envelope * amplitude * amplitude;
+  const sinTheta = sinThetaAtScreen(screenY, params.screenDistance);
+  const centers = slitCenters(params.slitCount, params.slitDistance);
+  let re = 0;
+  let im = 0;
+  for (const center of centers) {
+    const phase = (2 * Math.PI * center * sinTheta) / params.wavelength;
+    re += Math.cos(phase);
+    im += Math.sin(phase);
+  }
+  const amplitudeSquared =
+    (re * re + im * im) / (params.slitCount * params.slitCount);
+  return envelope * amplitudeSquared;
 }
 
 /**
  * Schematic localized branch envelope for one slit after which-way decoherence.
- * Peak 1 at the slit's geometric projection y = slit * d / 2; sigma = 0.16 d.
- * A Gaussian keeps each decohered accumulation confined behind its own slit.
+ * Peak 1 at the slit's geometric projection y = center; sigma = 0.16 d.
  */
 export function localizedSlitIntensity(
   screenY: number,
   slitDistance: number,
-  slit: Slit,
+  center: number,
 ): number {
   requirePositive('slitDistance', slitDistance);
+  if (!Number.isFinite(center)) {
+    throw new RangeError('center must be a finite number.');
+  }
   const sigma = DECOUPLED_ENVELOPE_SIGMA_RATIO * slitDistance;
-  const center = (slit * slitDistance) / 2;
   const z = (screenY - center) / sigma;
   return Math.exp(-0.5 * z * z);
 }
 
-/** Peak of 0.5 * (envelope_1 + envelope_2); the second tail is ~e^-19.5. */
-const DECOUPLED_PEAK_NORMALIZATION = 0.5;
-
 /**
- * Decohered double-slit density: (|psi_1(y)|^2 + |psi_2(y)|^2) / 2
- * with the interference term removed, normalized to peak 1. Two independent
- * envelopes sit behind the two slits; P(0) is strongly suppressed.
+ * Decohered N-slit density: no interference cross terms, P(y) = Σ |psi_n(y)|^2.
+ * Each branch is drawn as a localized Gaussian envelope behind its slit
+ * projection. For N = 1 this returns the ordinary single-slit envelope.
  */
-export function decoupledIntensity(
+export function incoherentIntensity(
   screenY: number,
   params: DoubleSlitParams,
 ): number {
   validateParams(params);
-  const sum =
-    0.5 *
-    (localizedSlitIntensity(screenY, params.slitDistance, -1) +
-      localizedSlitIntensity(screenY, params.slitDistance, 1));
-  return sum / DECOUPLED_PEAK_NORMALIZATION;
+  if (params.slitCount === 1) return singleSlitIntensity(screenY, params);
+  const centers = slitCenters(params.slitCount, params.slitDistance);
+  let sum = 0;
+  for (const center of centers) {
+    sum += localizedSlitIntensity(screenY, params.slitDistance, center);
+  }
+  return sum;
 }
 
 /** Dispatch a probability density normalized to peak 1 for the chosen model. */
@@ -167,10 +209,10 @@ export function densityAt(
 ): number {
   if (model === 'single') return singleSlitIntensity(screenY, params);
   if (model === 'coherent') return coherentIntensity(screenY, params);
-  return decoupledIntensity(screenY, params);
+  return incoherentIntensity(screenY, params);
 }
 
-/** Fringe spacing on the screen: Delta y = L lambda / d (small-angle limit). */
+/** Principal fringe spacing on the screen: Delta y = L lambda / d. */
 export function fringeSpacing(
   screenDistance: number,
   wavelength: number,
@@ -182,7 +224,7 @@ export function fringeSpacing(
   return (screenDistance * wavelength) / slitDistance;
 }
 
-/** Screen position of a small-angle interference maximum of order m. */
+/** Screen position of a small-angle principal maximum of order m. */
 export function fringePosition(
   order: number,
   screenDistance: number,
@@ -193,8 +235,8 @@ export function fringePosition(
 }
 
 /**
- * Number of interference maxima inside [-halfHeight, halfHeight], counting the
- * central m = 0 maximum. Uses the small-angle spacing L lambda / d.
+ * Number of principal interference maxima inside [-halfHeight, halfHeight],
+ * counting the central m = 0 maximum. Uses the small-angle spacing L lambda / d.
  */
 export function visibleFringeCount(
   halfHeight: number,
@@ -254,18 +296,67 @@ export function sampleScreenPosition(
   return (uniform(rng) * 2 - 1) * halfWidth;
 }
 
-/** Sample a localized impact from one chosen slit's decohered envelope. */
+/**
+ * Draw one localized impact for a measured multi-slit configuration, together
+ * with the slit branch that produced it. The screen coordinate follows the
+ * incoherent density Σ |psi_n|^2; the branch is then selected in proportion
+ * to its Gaussian contribution at that coordinate.
+ */
+export function sampleIncoherentPosition(
+  rng: () => number,
+  halfWidth: number,
+  params: DoubleSlitParams,
+): IncoherentSample {
+  requirePositive('halfWidth', halfWidth);
+  validateParams(params);
+  if (params.slitCount === 1) {
+    return {
+      screenY: sampleScreenPosition(rng, halfWidth, params, 'single'),
+      slitIndex: 0,
+    };
+  }
+  const centers = slitCenters(params.slitCount, params.slitDistance);
+  for (let attempt = 0; attempt < 20_000; attempt += 1) {
+    const y = (uniform(rng) * 2 - 1) * halfWidth;
+    if (uniform(rng) * 1.05 > incoherentIntensity(y, params)) continue;
+    const weights = centers.map((center) =>
+      localizedSlitIntensity(y, params.slitDistance, center),
+    );
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    let slitIndex = 0;
+    if (total > 0) {
+      const threshold = uniform(rng) * total;
+      let running = 0;
+      for (let index = 0; index < weights.length; index += 1) {
+        running += weights[index]!;
+        if (threshold <= running) {
+          slitIndex = index;
+          break;
+        }
+      }
+    }
+    return { screenY: y, slitIndex };
+  }
+  return { screenY: (uniform(rng) * 2 - 1) * halfWidth, slitIndex: 0 };
+}
+
+/** Sample a localized impact from one chosen slit's schematic envelope. */
 export function sampleLocalizedSlitPosition(
   rng: () => number,
   halfWidth: number,
   slitDistance: number,
-  slit: Slit,
+  center: number,
 ): number {
   requirePositive('halfWidth', halfWidth);
   requirePositive('slitDistance', slitDistance);
+  if (!Number.isFinite(center)) {
+    throw new RangeError('center must be a finite number.');
+  }
   for (let attempt = 0; attempt < 20_000; attempt += 1) {
     const y = (uniform(rng) * 2 - 1) * halfWidth;
-    if (uniform(rng) <= localizedSlitIntensity(y, slitDistance, slit)) return y;
+    if (uniform(rng) <= localizedSlitIntensity(y, slitDistance, center)) {
+      return y;
+    }
   }
-  return (slit * slitDistance) / 2;
+  return center;
 }

@@ -7,6 +7,7 @@ import {
   DOUBLE_SLIT_BRIEF,
   DOUBLE_SLIT_REFERENCE,
 } from '../../../data/double-slit';
+import { DEFAULT_RUN_STATE } from '../../../lib/explorable-state';
 
 export async function getStaticPaths() {
   const topics = await getCollection(
@@ -37,6 +38,10 @@ if (entry.id !== 'double-slit') {
   summary={entry.data.summary}
   brief={DOUBLE_SLIT_BRIEF}
   reference={DOUBLE_SLIT_REFERENCE}
+  initialState={{
+    slits: String(DEFAULT_RUN_STATE.slits),
+    detector: DEFAULT_RUN_STATE.detector,
+  }}
   activeTopic={entry.id}
 >
   <DoubleSlitStage />

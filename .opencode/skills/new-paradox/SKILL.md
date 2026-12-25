@@ -1,0 +1,147 @@
+# Adding a New Paradox / Explorable
+
+Use this checklist before adding a topic page or making it interactive. Read
+`AGENTS.md` and `.opencode/skills/design-system/SKILL.md` first.
+
+## 1. Create the MDX topic
+
+Create `src/content/topics/<id>.mdx` with frontmatter:
+
+```mdx
+---
+title: Name of paradox
+field: Physics
+category: Quantum Mechanics
+tags: [tag-a, tag-b]
+summary: One or two concrete sentences describing the surprising result.
+related: [other-topic-id]
+status: available
+difficulty: introductory
+order: 1
+---
+```
+
+- `title`, `field`, `category`, `tags`, `summary`, and `related` are required.
+- Optional fields: `status` (`available` | `coming-soon`), `difficulty`
+  (`introductory` | `intermediate` | `advanced`), `order`.
+- Catalog registration is data-driven: adding the MDX file automatically adds
+  the topic under its `field -> category` branch in the sidebar and catalog.
+  Do not edit navigation arrays or sidebar markup to register a topic.
+- The URL is field/category/id, lowercased and slugified
+  (`/physics/quantum-mechanics/<id>/`). URLs are permanent.
+
+## 2. Register an interactive lesson route
+
+- Interactive lessons live under their field/category route. For Physics ->
+  Quantum Mechanics this is `src/pages/physics/quantum-mechanics/[slug].astro`.
+- `getStaticPaths` selects `status === 'available'` topics for that
+  field/category. A lesson must be explicitly mapped to its stage, controls,
+  simulation modules, brief, and reference; unknown slugs throw at build time.
+- Pass the initial simulation state to `SimulationLayout` so state-dependent
+  formulas render correctly at build time before hydration:
+  `initialState={{ key: String(DEFAULT_RUN_STATE.key) }}`.
+- Pass the topic summary as description, the core explanation as `brief`, and
+  the scientific reference as `reference`.
+- If adding a new field/category route or interactive page, add a thin route
+  module that follows the same pattern; do not duplicate layout logic.
+
+## 3. Keep content/reference data separate
+
+- Put display labels, parameter ranges, hints, brief points, detector notes,
+  formulas, and approximations in `src/data/<topic>.ts`.
+- Use `SimulationParameter` for precision sliders, `SimulationReference` for the
+  reference card, and `Formula` for KaTeX lines with optional `caption` and
+  optional state visibility `when`.
+- `when` maps state keys to expected string values or arrays of allowed values
+  (e.g. `{ slits: ['2', '3'] }`), so wording never contradicts the active
+  configuration.
+- Formulas are rendered to KaTeX HTML at build time in `SimulationLayout`; do
+  not add a client-side KaTeX bundle. State-controlled visibility is wired in
+  the client controller through `[data-formula-when]`.
+- State every approximation explicitly in the approximations note.
+
+## 4. Implement the pure physics core
+
+- Place all physics in `src/physics/<topic>.ts` (plus tests).
+- Pure TypeScript only: no DOM, no UI, no imports from `src/sims/` or
+  `src/lib/*-client*`.
+- All physical constants belong in `src/physics/constants.ts` (CODATA). Compute
+  in consistent units and convert for display only.
+- Use explicit state and rigorous models: wavefunctions/amplitudes, exact or
+  clearly stated approximate probability laws, real units. Avoid oversimplified
+  "billiard ball"/"marble" metaphors.
+- Never invent physics. If a modeling choice is ambiguous, stop and ask.
+- Separate what experiments show from interpretations; never imply consciousness
+  causes collapse.
+- Never fake physics for UI: measurement/detector toggles may change the
+  probability law, visuals, and copy, but must not alter propagation speed,
+  emission cadence, frame delta-time, or the clock.
+- Keep accumulated experimental data stable on detector toggles; clear only on
+  explicit Reset or a geometry change.
+
+## 5. Add the pure state model
+
+- Put canonical run state, defaults, normalization, URL parsing/serialization,
+  transitions, derived physics model selection, and callout/hint text in
+  `src/lib/<topic>-state.ts` (pure TypeScript, no DOM).
+- Simulation state is encoded in URL query params so shared links restore the
+  experiment. Normalize legacy, missing, or invalid values to canonical form.
+- DOM wiring lives in `src/lib/<topic>-client.ts`. It owns controls, keyboard
+  navigation, URL sync, status/callout updates, formula visibility, and reset;
+  it must never import the renderer.
+- Canvas rendering lives in `src/sims/<topic>.ts`; it imports physics and shared
+  state but is never imported by them.
+- Keep canvas mounting in a thin component (`src/components/<Topic>Stage.astro`)
+  and controls/markup in a separate component; stop animation and listeners when
+  hidden, off-screen, or on `pagehide`.
+- Read colors from `src/styles/tokens.css` via computed styles; do not invent
+  colors in the renderer.
+
+## 6. Build the hardware instrument UI
+
+- Follow `.opencode/skills/design-system/SKILL.md`.
+- The stage is a deep obsidian viewport (`#050607`) recessed behind a crisp 1px
+  bezel. The control deck uses matte obsidian surfaces, 1px borders, tactile
+  segmented switches/toggles with LED state, precision sliders with monospace
+  numeric readouts and units, and a transport row including `Reset Screen`.
+- Physical annotations are tied to the apparatus (source, slits, detector,
+  screen, distribution curve, axes). Hit regimes are visually distinct and
+  keyed.
+- Cause-and-effect: controls update the physics, canvas, callout, and readout
+  immediately. No decorative chrome, no gradients/glassmorphism, no stock icons
+  or emoji.
+- Mobile first and accessible: semantic roles/aria states, roving tabindex and
+  arrow keys for radio groups, status live region, canvas `role="img"` and
+  aria label, reduced-motion handling, no overflow at 360px.
+
+## 7. Write tests, including analytic physics checks
+
+- `src/physics/<topic>.test.ts`:
+  - compare coherent/incoherent probability laws with known analytic results
+    (maxima/minima positions, normalization, limits, identities);
+  - test sampling helpers statistically (seeded RNG, tolerance-based) and edge
+    cases;
+  - test every mode/slit count/detector regime.
+- `src/lib/<topic>-state.test.ts`:
+  - canonical state normalization, URL parsing/serialization, legacy aliases,
+    invalid values, transitions, callouts/hints.
+- `src/data/<topic>.test.ts`:
+  - labels, detector status strings, active formulas for each state, formula
+    visibility `when` rules, approximations, and dynamic copy.
+- Do not mark a task done if tests fail.
+
+## 8. Verify in browser and finalize
+
+- Run the full checks before finishing:
+  - `npm run check` (0 errors, warnings, hints)
+  - `npm run test` (all pass)
+  - `npm run build` (all routes build)
+- Browser-verify with a localStorage-free/clean load:
+  - each configuration and regime switch, preserved vs. reset accumulated data,
+    URL restore/share links, legacy URL normalization;
+  - keyboard navigation, mobile/narrow width, no layout overflow;
+  - zero console errors.
+- Stop any temporary dev server.
+- Update `AGENTS.md` and the relevant skill if architecture or design decisions
+  changed.
+- Commit small and focused, then push to `origin main`.

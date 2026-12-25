@@ -180,9 +180,11 @@ export function mountDoubleSlitStage(
   const accent = styles.getPropertyValue('--color-accent').trim();
   const bg = styles.getPropertyValue('--color-bg').trim();
   if (!accent || !bg) return noopHandle();
+  const viewport =
+    styles.getPropertyValue('--color-viewport').trim() || bg;
 
   const palette: Palette = {
-    bg,
+    bg: viewport,
     surface: styles.getPropertyValue('--color-surface').trim() || bg,
     surfaceRaised: styles.getPropertyValue('--color-surface-raised').trim() || bg,
     border: styles.getPropertyValue('--color-border').trim() || accent,

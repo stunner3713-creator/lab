@@ -1,0 +1,124 @@
+# ParaDocs Design System
+
+Use this skill before any UI, control deck, reference card, or simulation renderer
+work.
+
+## Brand and hierarchy
+
+- **ParaDocs** — Interactive Science Paradoxes.
+- One paradox = one standalone page = one permanent URL.
+- Hierarchy is always `Field -> Category -> Paradox` in the catalog, hero panels,
+  the sidebar tree, and routes.
+- No course framing: no lessons sequence, no next-step rail, no completion state.
+- No time tracking anywhere: no "X min read", duration badges, or remaining-time
+  hints.
+- No progress chrome: no progress bars, steppers ("Step 1 of 4"), checklists,
+  streaks, or "End of lesson" banners.
+
+## Palette and tokens
+
+All colors, fonts, radii, and layout tokens live only in
+`src/styles/tokens.css`. Never hardcode colors or font families in components,
+canvas renderers, or inline styles; read tokens with `var(--token)` in CSS and
+`getComputedStyle(canvas)` in canvas code.
+
+Core tokens:
+
+| Token                   | Value     | Role                                         |
+| ----------------------- | --------- | -------------------------------------------- |
+| `--color-viewport`      | `#050607` | Deep obsidian instrument viewport            |
+| `--color-bg`            | `#0c0d0e` | Matte obsidian page background               |
+| `--color-surface`       | `#121417` | Control deck / panel surface                 |
+| `--color-surface-raised`| `#181b20` | Raised hardware control wells                |
+| `--color-border`        | `#22262c` | Default crisp 1px borders                    |
+| `--color-border-strong` | `#2f343c` | Active / hover borders, slider rails         |
+| `--color-text`          | `#ededed` | Primary cool light text and measured hits    |
+| `--color-text-secondary`| `#9da3ae` | Supporting copy and labels                   |
+| `--color-muted`         | `#636a75` | Overlines, units, caption metadata           |
+| `--color-accent`        | `#e5a93c` | The single amber accent: highlights, focus, unobserved/coherent hits |
+
+Rules:
+
+- 3–4 colors max in use on any screen: obsidian surfaces, neutral charcoal
+  borders, cool light text, and one amber accent (`#e5a93c`).
+- NO gradients on UI surfaces. NO glassmorphism/blur/translucency panels.
+- NO stock icons, NO emoji in UI, NO three-card feature grids, NO marketing
+  cards, NO dashboard/chart chrome.
+- Focus ring is `2px solid var(--color-accent)` with `2px` offset.
+- Hit regimes must be visually distinct: amber for coherent/unobserved
+  (including measured hits recorded while coherent), cool light gray (`--color-text`)
+  for observed/decoupled hits.
+
+## Hardware Instrument / Optical Bench
+
+Simulations must never look like generic website cards. They are an instrument on
+a bench, inspired by Teenage Engineering hardware and Bartosz Ciechanowski's
+explorables.
+
+- **Viewport:** recessed deep obsidian panel (`--color-viewport`) framed by a
+  crisp `1px solid var(--color-border)` bezel and a small radius (12px in the
+  current layout). The canvas fills the bezel; the simulation scene background
+  uses `--color-viewport`.
+- **Control deck:** matte obsidian surface (`--color-surface`) with 1px border,
+  grouped into primary configuration and secondary transport/parameters.
+- **Tactile controls:**
+  - Segmented switches for discrete modes (radio groups with roving tabindex,
+    arrow-key navigation, `aria-checked`; disabled options use `disabled` and
+    `aria-disabled`).
+  - Hardware toggles with LED-style state indicators; active state uses the
+    amber accent and crisp border, inactive state stays charcoal.
+  - Transport buttons for Play/Pause and `Reset Screen`.
+- **Precision sliders:** visible symbol, label, numeric output with unit and
+  fixed decimals, custom range input, hairline rail, square/tactile thumb,
+  immediate cause-and-effect output.
+- **Readouts and physical annotations:**
+  - Monospace dials, units, and tabular numerals; monospace stack is
+    `'Geist Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace`
+    via `--font-mono`. Measurements/readouts use monospace and tabular numerals.
+  - Canvas annotations must be tied to the actual apparatus: source, barrier and
+    open slits, which-way detector hardware at each active slit, phosphor
+    screen, probability curve, axis ticks, and unit-bearing labels.
+  - Legends/keys must map colors to the physical regime they represent.
+- **Cause-and-effect:** every control must visibly change something physical in
+  the viewport and in the readout/callout immediately. No decorative controls,
+  no decoration that neither explains nor controls.
+
+## Typography and copy
+
+- Body copy is short, concrete, and peer-level. No fluff.
+- Banned words: fascinating, revolutionary, unlock, journey, delve, dive into.
+- Labels state the physical model precisely: coherent/unobserved (D = 0) vs.
+  measured/decoupled (D = 1), slit count and separable probability law.
+- Separate "what experiments show" from "interpretations". Never imply
+  consciousness causes collapse.
+- Describe wavefunctions and Born-rule probabilities, never marbles or
+  billiard-ball metaphors.
+- Use monospace/tabular readouts for measurements, units, formulas references,
+  and metadata.
+- State every approximation in plain language on the page (1D model, ideal
+  slits, far-field/Fraunhofer limits, schematic envelopes, fixed-propagation
+  assumptions, etc.).
+
+## Content and reference layout
+
+- Lesson header: relative "Gallery" backlink, discipline breadcrumb, H1,
+  summary.
+- Stage first: canvas viewport bezel, then control deck directly beneath it.
+- Explanation section: core paradox brief with numbered points.
+- Reference card: state-aware KaTeX formulas rendered at build time with
+  captions, reference paragraphs, and an explicit approximations note.
+- Every page keeps the same hierarchy and stable URL.
+
+## Accessibility and responsiveness
+
+- Mobile first. Controls and text render before any canvas simulation; canvas
+  mounting is progressive and pauses when hidden or off-screen.
+- Canvas has `role="img"` and a descriptive `aria-label` naming the apparatus.
+- Segmented controls use proper `role="radiogroup"` / `role="radio"` semantics,
+  arrow-key navigation, and focus management.
+- Status/callout text uses `role="status"` and `aria-live="polite"`.
+- Decorative elements are `aria-hidden="true"`.
+- Respect `prefers-reduced-motion` for UI transitions; never fake physics timing
+  changes for visual effect.
+- Avoid horizontal overflow at narrow widths; labels may wrap but controls must
+  remain usable at 360px-wide content columns.

@@ -52,7 +52,7 @@ export function mountSimulation(root: HTMLElement): SimulationController {
   const data = JSON.parse(dataElement.textContent ?? '') as SimulationData;
   const engine = new SimulationEngine<SimulationState>(data.steps);
 
-  const progress = requireElement<HTMLElement>(root, '[data-step-progress]');
+  const stepPosition = requireElement<HTMLElement>(root, '[data-step-position]');
   const stepper = requireElement<HTMLElement>(root, '[data-stepper]');
   const dots = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-step-index]'));
   const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-step-panel]'));
@@ -87,7 +87,7 @@ export function mountSimulation(root: HTMLElement): SimulationController {
   function renderStep(change: StepChange<SimulationState>): void {
     const { index, canGoBack, canGoForward } = change;
 
-    progress.textContent = `Step ${index + 1} of ${engine.stepCount}`;
+    stepPosition.textContent = `Step ${index + 1} of ${engine.stepCount}`;
 
     panels.forEach((panel, panelIndex) => {
       panel.hidden = panelIndex !== index;
@@ -95,7 +95,6 @@ export function mountSimulation(root: HTMLElement): SimulationController {
 
     dots.forEach((dot, dotIndex) => {
       dot.classList.toggle('is-current', dotIndex === index);
-      dot.classList.toggle('is-done', dotIndex < index);
       if (dotIndex === index) {
         dot.setAttribute('aria-current', 'step');
       } else {

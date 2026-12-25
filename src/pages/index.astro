@@ -1,18 +1,22 @@
 ---
 import { getCollection } from 'astro:content';
 import AppShell from '../layouts/AppShell.astro';
-import HeroField from '../components/HeroField.astro';
-import TopicCard from '../components/TopicCard.astro';
 import {
-  fieldAnchorId,
-  fieldProgress,
-  groupTopicsByField,
-  totalReady,
+  fieldMonogram,
+  fieldSlug,
+  fieldTagline,
+  groupTopicsByHierarchy,
+  STATUS_LABELS,
 } from '../lib/catalog';
+import { relativeBase, topicHref } from '../lib/routes';
 
 const topics = await getCollection('topics');
-const fields = groupTopicsByField(topics);
-const readyTopics = totalReady(topics);
+const fields = groupTopicsByHierarchy(topics);
+const base = relativeBase(Astro.url.pathname);
+const categoryCount = fields.reduce(
+  (sum, field) => sum + field.categories.length,
+  0,
+);
 ---
 
 <AppShell
@@ -20,144 +24,150 @@ const readyTopics = totalReady(topics);
   description="Interactive simulations of science paradoxes, grouped by field."
   active="dashboard"
 >
-  <main class="dashboard">
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <p class="section-label">Interactive science lab</p>
-        <h1 id="hero-title">Explore science paradoxes by changing the model.</h1>
-        <p class="hero-lead">
-          Each lesson pairs a short explanation with a simulation you control.
-          Assumptions are stated on the page, and experimental results stay
-          separate from interpretations.
-        </p>
-        <p class="hero-stats">
-          {fields.length} fields · {topics.length} topics planned · 1 demo live
-        </p>
-      </div>
-      <HeroField />
-    </section>
-
-    <section class="quick-start" aria-labelledby="quick-start-title">
-      <div class="quick-copy">
-        <p class="section-label">Quick start</p>
-        <h2 id="quick-start-title">Step Engine Sandbox</h2>
-        <p>
-          The active interactive lesson shows the step layout and canvas controls
-          with placeholder motion. No physics model is included yet.
-        </p>
-        <ul class="quick-meta" aria-label="Lesson details">
-          <li class="pill pill-ready">Ready</li>
-          <li class="pill">Foundation demo</li>
-          <li class="pill">1 min</li>
-        </ul>
-      </div>
-      <a class="quick-action" href="sandbox/">Open sandbox demo</a>
-    </section>
-
-    <section class="overview" aria-labelledby="overview-title">
-      <div class="section-head">
-        <div>
-          <p class="section-label">Catalog progress</p>
-          <h2 id="overview-title">Fields</h2>
-        </div>
-        <p class="section-note">{readyTopics} of {topics.length} topics ready</p>
+  <main class="landing">
+    <section class="hero" aria-labelledby="hero-title" data-field-tabs>
+      <div class="hero-backdrop" aria-hidden="true">
+        <canvas class="hero-canvas" data-hero-field></canvas>
       </div>
 
-      {
-        fields.length === 0 ? (
-          <p>No fields yet. Add an MDX topic to the content collection.</p>
-        ) : (
-          <ul class="field-overview">
-            {fields.map(({ field, topics: fieldTopics }, index) => {
-              const progress = fieldProgress(fieldTopics);
-              const anchor = fieldAnchorId(field);
-              return (
-                <li>
-                  <a
-                    class="field-row"
-                    href={`#${anchor}`}
-                    aria-label={`${field}: ${progress.ready} of ${progress.total} topics ready. Jump to topics.`}
+      <div class="hero-inner">
+        {
+          fields.length > 0 && (
+            <div class="field-tabs" role="tablist" aria-label="Fields">
+              {fields.map((field, index) => {
+                const slug = fieldSlug(field.field);
+                return (
+                  <button
+                    type="button"
+                    role="tab"
+                    class="field-tab"
+                    id={`field-tab-${slug}`}
+                    data-field-tab
+                    aria-controls={`field-panel-${slug}`}
+                    aria-selected={index === 0 ? 'true' : 'false'}
+                    tabindex={index === 0 ? 0 : -1}
                   >
-                    <span class="field-index">
-                      {String(index + 1).padStart(2, '0')}
-                    </span>
-                    <span class="field-main">
-                      <span class="field-name">{field}</span>
-                      <span class="field-counts">
-                        {progress.total} {progress.total === 1 ? 'topic' : 'topics'} ·{' '}
-                        {progress.ready} ready
-                      </span>
-                    </span>
-                    <span class="progress-track" aria-hidden="true">
-                      <span
-                        class="progress-fill"
-                        style={`width:${progress.percent}%`}
-                      />
-                    </span>
-                    <span class="field-percent">{progress.percent}%</span>
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-        )
-      }
+                    {field.field}
+                  </button>
+                );
+              })}
+            </div>
+          )
+        }
+
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow">Interactive science lab</p>
+            <h1 id="hero-title">Explore science paradoxes by changing the model.</h1>
+            <p class="hero-lead">
+              Each lesson pairs a short explanation with a simulation you control.
+              Assumptions are stated on the page, and experimental results stay
+              separate from interpretations.
+            </p>
+            <p class="hero-meta">
+              {fields.length} fields · {categoryCount} categories · {topics.length} paradoxes
+            </p>
+          </div>
+
+          <div class="field-panels">
+            {
+              fields.map((field, index) => {
+                const slug = fieldSlug(field.field);
+                return (
+                  <div
+                    class="field-panel"
+                    role="tabpanel"
+                    id={`field-panel-${slug}`}
+                    aria-labelledby={`field-tab-${slug}`}
+                    tabindex="0"
+                    hidden={index !== 0}
+                    data-field-panel={slug}
+                  >
+                    <p class="panel-kicker">
+                      {fieldMonogram(field.field)} · {field.categories.length}{' '}
+                      {field.categories.length === 1 ? 'category' : 'categories'}
+                    </p>
+                    <h2>{field.field}</h2>
+                    <p class="panel-tagline">{fieldTagline(field.field)}</p>
+
+                    <div class="panel-categories">
+                      {field.categories.map((category) => (
+                        <div class="panel-category">
+                          <h3>{category.category}</h3>
+                          <ul>
+                            {category.topics.map((topic) => (
+                              <li class="panel-topic">
+                                {topic.data.status === 'available' ? (
+                                  <a href={topicHref(base, topic.id)}>
+                                    {topic.data.title}
+                                  </a>
+                                ) : (
+                                  <span class="topic-title">
+                                    {topic.data.title}
+                                    <span class="soon-tag">
+                                      {STATUS_LABELS[topic.data.status]}
+                                    </span>
+                                  </span>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })
+            }
+          </div>
+        </div>
+      </div>
     </section>
 
-    <section class="catalog" aria-labelledby="catalog-title">
-      <div class="section-head">
-        <div>
-          <p class="section-label">Topic catalog</p>
-          <h2 id="catalog-title">All topics</h2>
+    <section class="landing-body" aria-labelledby="quick-start-title">
+      <div class="quick-start">
+        <div class="quick-copy">
+          <p class="eyebrow">Quick start</p>
+          <h2 id="quick-start-title">Step Engine Sandbox</h2>
+          <p>
+            The active interactive lesson shows the step layout and canvas controls
+            with placeholder motion. No physics model is included yet.
+          </p>
+          <ul class="quick-meta" aria-label="Lesson details">
+            <li class="pill pill-ready">Ready</li>
+            <li class="pill">Foundation demo</li>
+            <li class="pill">1 min</li>
+          </ul>
         </div>
-        <p class="section-note">
-          {topics.length} planned. Items marked Coming Soon are not published yet.
-        </p>
+        <a class="button-primary" href="sandbox/">Open sandbox demo</a>
       </div>
-
-      {
-        fields.length === 0 ? (
-          <p>No topics yet.</p>
-        ) : (
-          fields.map(({ field, topics: fieldTopics }) => {
-            const headingId = fieldAnchorId(field);
-            return (
-              <section class="field" aria-labelledby={headingId}>
-                <div class="field-head">
-                  <h3 id={headingId}>{field}</h3>
-                  <span class="field-count">
-                    {fieldTopics.length} {fieldTopics.length === 1 ? 'topic' : 'topics'}
-                  </span>
-                </div>
-                <div class="topic-grid">
-                  {fieldTopics.map((topic) => (
-                    <TopicCard
-                      title={topic.data.title}
-                      summary={topic.data.summary}
-                      status={topic.data.status}
-                      difficulty={topic.data.difficulty}
-                      estimatedMinutes={topic.data.estimatedMinutes}
-                    />
-                  ))}
-                </div>
-              </section>
-            );
-          })
-        )
-      }
     </section>
   </main>
+
+  <script>
+    import { mountFieldTabs } from '../lib/field-tabs';
+    import { mountHeroField } from '../sims/hero-field';
+
+    document
+      .querySelectorAll<HTMLElement>('[data-field-tabs]')
+      .forEach((root) => mountFieldTabs(root));
+
+    document
+      .querySelectorAll<HTMLCanvasElement>('[data-hero-field]')
+      .forEach((canvas) => mountHeroField(canvas));
+  </script>
 </AppShell>
 
 <style>
-  .dashboard {
-    width: min(100% - 2rem, 72rem);
-    margin-inline: auto;
-    padding-block: clamp(1.5rem, 4vw, 3rem) 4rem;
+  .landing {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
   }
 
-  .section-label {
-    margin: 0 0 0.3rem;
+  .eyebrow {
+    margin: 0 0 0.45rem;
     font-size: 0.68rem;
     font-weight: 600;
     letter-spacing: 0.1em;
@@ -166,41 +176,208 @@ const readyTopics = totalReady(topics);
   }
 
   .hero {
+    position: relative;
+    display: flex;
+    overflow: hidden;
+    min-height: clamp(38rem, 100dvh, 58rem);
+    padding-block: clamp(1.5rem, 4vh, 2.75rem) clamp(4rem, 11vh, 7rem);
+  }
+
+  .hero-backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .hero-canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Fade the animation into the page background as the hero scrolls away. */
+  .hero-backdrop::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, transparent 55%, var(--color-bg) 100%);
+  }
+
+  .hero-inner {
+    position: relative;
+    z-index: 1;
+    width: min(100% - 2.5rem, 72rem);
+    margin-inline: auto;
+  }
+
+  .field-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .field-tab {
+    min-height: 2.1rem;
+    padding: 0.35rem 0.85rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .field-tab:hover {
+    border-color: var(--color-accent);
+  }
+
+  .field-tab[aria-selected='true'] {
+    color: var(--color-bg);
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+  }
+
+  .hero-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(18rem, 0.95fr);
-    gap: clamp(1.5rem, 4vw, 3rem);
-    align-items: stretch;
+    grid-template-columns: minmax(0, 1.08fr) minmax(18rem, 0.92fr);
+    gap: clamp(2rem, 5vw, 4.5rem);
+    align-items: start;
+    margin-top: clamp(1.75rem, 5vh, 3.25rem);
   }
 
   .hero-copy {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
     min-width: 0;
   }
 
   .hero h1 {
-    margin: 0 0 1rem;
-    font-size: clamp(2.15rem, 4.6vw, 3.5rem);
-    line-height: 1.05;
-    letter-spacing: -0.03em;
+    max-width: 13ch;
+    margin: 0 0 1.1rem;
+    font-size: clamp(2.4rem, 5vw, 4.1rem);
+    line-height: 1.02;
+    letter-spacing: -0.035em;
   }
 
   .hero-lead {
-    max-width: 52ch;
+    max-width: 46ch;
     margin: 0;
     font-size: 1rem;
     line-height: 1.65;
     color: var(--color-muted);
   }
 
-  .hero-stats {
-    margin: 1.4rem 0 0;
-    font-size: 0.72rem;
-    letter-spacing: 0.05em;
+  .hero-meta {
+    margin: 1.35rem 0 0;
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--color-muted);
     font-variant-numeric: tabular-nums;
+  }
+
+  .field-panel {
+    min-width: 0;
+    padding-left: clamp(1.25rem, 2.6vw, 2.25rem);
+    border-left: 1px solid var(--color-border);
+  }
+
+  .field-panel[hidden] {
+    display: none;
+  }
+
+  .field-panel:focus-visible {
+    outline-offset: 6px;
+  }
+
+  .panel-kicker {
+    margin: 0 0 0.3rem;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+  }
+
+  .field-panel h2 {
+    margin: 0 0 0.35rem;
+    font-size: clamp(1.4rem, 2.2vw, 1.8rem);
+    letter-spacing: -0.02em;
+  }
+
+  .panel-tagline {
+    max-width: 42ch;
+    margin: 0 0 1.05rem;
+    font-size: 0.88rem;
+    line-height: 1.55;
+    color: var(--color-muted);
+  }
+
+  .panel-categories {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .panel-category h3 {
+    margin: 0 0 0.15rem;
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  .panel-category ul {
+    display: grid;
+    gap: 0.12rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .panel-topic {
+    font-size: 0.88rem;
+    line-height: 1.45;
+  }
+
+  .panel-topic a {
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  .panel-topic a:hover {
+    color: var(--color-accent);
+    text-decoration: underline;
+  }
+
+  .topic-title {
+    display: inline-flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    color: var(--color-text);
+  }
+
+  .soon-tag {
+    padding: 0.02rem 0.35rem;
+    font-size: 0.56rem;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+  }
+
+  .landing-body {
+    width: min(100% - 2rem, 72rem);
+    margin-inline: auto;
+    padding-block: clamp(0.5rem, 2vw, 1.25rem) clamp(2.5rem, 6vw, 4.5rem);
   }
 
   .quick-start {
@@ -209,7 +386,6 @@ const readyTopics = totalReady(topics);
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 1rem 2rem;
-    margin-top: clamp(1.75rem, 4vw, 2.75rem);
     padding: 1.15rem 1.25rem;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -228,7 +404,7 @@ const readyTopics = totalReady(topics);
     letter-spacing: -0.015em;
   }
 
-  .quick-copy p {
+  .quick-copy p:not(.eyebrow) {
     max-width: 62ch;
     margin: 0;
     font-size: 0.9rem;
@@ -262,12 +438,13 @@ const readyTopics = totalReady(topics);
     border-color: var(--color-accent);
   }
 
-  .quick-action {
+  .button-primary {
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     min-height: 2.5rem;
-    padding: 0.5rem 0.9rem;
+    padding: 0.5rem 0.95rem;
     font-size: 0.85rem;
     font-weight: 600;
     color: var(--color-bg);
@@ -277,170 +454,50 @@ const readyTopics = totalReady(topics);
     text-decoration: none;
   }
 
-  .quick-action:hover {
+  .button-primary:hover {
     border-color: var(--color-text);
   }
 
-  .overview,
-  .catalog {
-    margin-top: clamp(2rem, 5vw, 3rem);
-  }
-
-  .section-head {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.4rem 1rem;
-    margin-bottom: 0.85rem;
-  }
-
-  .section-head h2 {
-    margin: 0;
-    font-size: 1.35rem;
-    letter-spacing: -0.015em;
-  }
-
-  .section-note {
-    margin: 0;
-    font-size: 0.8rem;
-    color: var(--color-muted);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .field-overview {
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    list-style: none;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 12px;
-  }
-
-  .field-overview li + li .field-row {
-    border-top: 1px solid var(--color-border);
-  }
-
-  .field-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) minmax(5rem, 10rem) 2.75rem;
-    align-items: center;
-    gap: 0.35rem 1rem;
-    padding: 0.85rem 1rem;
-    color: var(--color-text);
-    text-decoration: none;
-  }
-
-  .field-row:hover {
-    background: var(--color-bg);
-  }
-
-  .field-index {
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    color: var(--color-accent);
-  }
-
-  .field-main {
-    display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
-    min-width: 0;
-  }
-
-  .field-name {
-    font-size: 0.95rem;
-    font-weight: 600;
-    line-height: 1.3;
-  }
-
-  .field-counts {
-    font-size: 0.74rem;
-    color: var(--color-muted);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .progress-track {
-    display: block;
-    height: 0.4rem;
-    overflow: hidden;
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: 999px;
-  }
-
-  .progress-fill {
-    display: block;
-    height: 100%;
-    background: var(--color-accent);
-    border-radius: 999px;
-  }
-
-  .field-percent {
-    font-size: 0.74rem;
-    color: var(--color-muted);
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .field {
-    margin-top: 1.5rem;
-  }
-
-  .field-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 0.8rem;
-    padding-bottom: 0.55rem;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .field-head h3 {
-    margin: 0;
-    font-size: 1.05rem;
-    letter-spacing: -0.01em;
-  }
-
-  .field-count {
-    flex-shrink: 0;
-    font-size: 0.78rem;
-    color: var(--color-muted);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .topic-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
-    gap: 0.875rem;
-  }
-
   @media (max-width: 1120px) {
-    .hero {
-      grid-template-columns: 1fr;
+    .hero-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2rem;
+      align-items: start;
     }
 
     .hero h1 {
       max-width: 16ch;
     }
+
+    .field-panel {
+      padding-left: 0;
+      padding-top: 1.25rem;
+      border-left: 0;
+      border-top: 1px solid var(--color-border);
+    }
+
+    .panel-categories {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+      gap: 0.85rem 1.5rem;
+    }
   }
 
   @media (max-width: 600px) {
-    .field-row {
-      grid-template-columns: auto minmax(0, 1fr) 2.75rem;
-      gap: 0.35rem 0.65rem;
+    .hero {
+      min-height: 0;
+      padding-block: 1.25rem 3.5rem;
     }
 
-    .progress-track {
-      grid-column: 2 / 4;
-      grid-row: 2;
+    .hero-grid {
+      margin-top: 1.5rem;
     }
 
-    .quick-action {
+    .hero h1 {
+      font-size: clamp(2.15rem, 10vw, 2.9rem);
+    }
+
+    .button-primary {
       width: 100%;
-      justify-content: center;
     }
   }
 </style>

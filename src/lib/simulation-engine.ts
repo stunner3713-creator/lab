@@ -101,7 +101,7 @@ export class SimulationEngine<TState extends SimulationState = SimulationState> 
     return this.#index < this.steps.length - 1;
   }
 
-  get progress(): { current: number; total: number } {
+  get position(): { current: number; total: number } {
     return { current: this.#index + 1, total: this.steps.length };
   }
 

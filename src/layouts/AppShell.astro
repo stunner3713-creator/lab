@@ -85,6 +85,22 @@ const base = relativeBase(Astro.url.pathname);
     min-height: 100dvh;
   }
 
+  @media (min-width: 961px) {
+    .app-shell {
+      transition: grid-template-columns 0.2s ease;
+    }
+
+    :global(html[data-sidebar-collapsed='true']) .app-shell {
+      grid-template-columns: 4.5rem minmax(0, 1fr);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .app-shell {
+      transition: none;
+    }
+  }
+
   .app-column {
     min-width: 0;
   }

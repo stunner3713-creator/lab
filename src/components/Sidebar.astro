@@ -1,7 +1,12 @@
 ---
 import { getCollection } from 'astro:content';
 import BrandMark from './BrandMark.astro';
-import { groupTopicsByField, STATUS_LABELS } from '../lib/catalog';
+import {
+  fieldMonogram,
+  fieldSlug,
+  groupTopicsByHierarchy,
+  STATUS_LABELS,
+} from '../lib/catalog';
 import { topicHref } from '../lib/routes';
 
 interface Props {
@@ -12,115 +17,221 @@ interface Props {
 
 const { base, active, activeTopic } = Astro.props;
 const topics = await getCollection('topics');
-const fields = groupTopicsByField(topics);
+const fields = groupTopicsByHierarchy(topics);
 const dashboardHref = base;
 const sandboxHref = `${base}sandbox/`;
+const totalCategories = fields.reduce(
+  (sum, field) => sum + field.categories.length,
+  0,
+);
 ---
 
 <aside id="site-sidebar" class="sidebar" aria-label="Site navigation">
   <div class="sidebar-inner">
-    <div class="sidebar-head">
-      <a class="brand" href={dashboardHref} aria-label="Lab dashboard">
-        <BrandMark size={34} />
-        <span class="brand-text">
-          <span class="brand-name">Lab</span>
-          <span class="brand-sub">Science simulations</span>
-        </span>
+    <div class="sidebar-full">
+      <div class="sidebar-head">
+        <a class="brand" href={dashboardHref} aria-label="Lab dashboard">
+          <BrandMark size={32} />
+          <span class="brand-text">
+            <span class="brand-name">Lab</span>
+            <span class="brand-sub">Science simulations</span>
+          </span>
+        </a>
+        <div class="sidebar-head-actions">
+          <button
+            type="button"
+            class="collapse-button"
+            data-sidebar-collapse
+            aria-controls="site-sidebar"
+            aria-expanded="true"
+            aria-label="Collapse sidebar"
+            title="Collapse sidebar"
+          >
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="3" width="15" height="14" rx="2" />
+              <path d="M7.5 3v14" />
+              <path d="m13.5 8-2 2 2 2" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="sidebar-close"
+            data-sidebar-close
+            aria-label="Close navigation"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+
+      <nav class="quick-nav" aria-label="Quick links">
+        <a
+          class:list={['quick-link', { 'is-active': active === 'dashboard' }]}
+          href={dashboardHref}
+          aria-current={active === 'dashboard' ? 'page' : undefined}
+        >
+          <span class="quick-label">Dashboard</span>
+          <span class="quick-note">Overview</span>
+        </a>
+        <a
+          class:list={['quick-link', { 'is-active': active === 'sandbox' }]}
+          href={sandboxHref}
+          aria-current={active === 'sandbox' ? 'page' : undefined}
+        >
+          <span class="quick-label">Sandbox Demo</span>
+          <span class="quick-note">Live demo</span>
+        </a>
+      </nav>
+
+      <div class="tree-head">
+        <span>Fields</span>
+        <span>{fields.length} fields · {totalCategories} categories</span>
+      </div>
+
+      <nav class="field-tree" aria-label="Fields, categories, and paradoxes">
+        {
+          fields.map((field, fieldIndex) => (
+            <details
+              class="field-group"
+              name="fields"
+              open={fieldIndex === 0}
+              data-field={fieldSlug(field.field)}
+            >
+              <summary class="field-summary">
+                <span class="field-mark" aria-hidden="true">
+                  {fieldMonogram(field.field)}
+                </span>
+                <span class="field-name">{field.field}</span>
+                <span class="field-count">{field.topics.length}</span>
+                <span class="chevron" aria-hidden="true" />
+              </summary>
+
+              <div class="category-list">
+                {field.categories.map((category) => (
+                  <div class="category">
+                    <p class="category-name">{category.category}</p>
+                    <ul class="topic-list">
+                      {category.topics.map((topic) => {
+                        const isReady = topic.data.status === 'available';
+                        const content = (
+                          <>
+                            <span class="topic-title">{topic.data.title}</span>
+                            <span class="topic-meta">
+                              <span
+                                class:list={[
+                                  'status-badge',
+                                  { 'is-ready': isReady },
+                                ]}
+                              >
+                                {STATUS_LABELS[topic.data.status]}
+                              </span>
+                              <span class="topic-time">
+                                {topic.data.estimatedMinutes} min
+                              </span>
+                            </span>
+                          </>
+                        );
+
+                        return (
+                          <li>
+                            {isReady ? (
+                              <a
+                                class="topic-row topic-link"
+                                href={topicHref(base, topic.id)}
+                                aria-current={
+                                  activeTopic === topic.id ? 'page' : undefined
+                                }
+                              >
+                                {content}
+                              </a>
+                            ) : (
+                              <div class="topic-row">{content}</div>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </details>
+          ))
+        }
+      </nav>
+    </div>
+
+    <div class="sidebar-compact">
+      <a
+        class="rail-brand"
+        href={dashboardHref}
+        aria-label="Lab dashboard"
+        title="Lab dashboard"
+      >
+        <BrandMark size={28} />
       </a>
       <button
         type="button"
-        class="sidebar-close"
-        data-sidebar-close
-        aria-label="Close navigation"
+        class="rail-button rail-toggle"
+        data-sidebar-collapse
+        aria-controls="site-sidebar"
+        aria-expanded="false"
+        aria-label="Expand sidebar"
+        title="Expand sidebar"
       >
-        Close
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2.5" y="3" width="15" height="14" rx="2" />
+          <path d="M7.5 3v14" />
+          <path d="m11.5 8 2 2-2 2" />
+        </svg>
       </button>
+
+      <nav class="rail-nav" aria-label="Quick links">
+        <a
+          class:list={['rail-link', { 'is-active': active === 'dashboard' }]}
+          href={dashboardHref}
+          aria-label="Dashboard"
+          title="Dashboard"
+          aria-current={active === 'dashboard' ? 'page' : undefined}
+        >
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.5" y="2.5" width="6" height="6" rx="1.2" />
+            <rect x="11.5" y="2.5" width="6" height="6" rx="1.2" />
+            <rect x="2.5" y="11.5" width="6" height="6" rx="1.2" />
+            <rect x="11.5" y="11.5" width="6" height="6" rx="1.2" />
+          </svg>
+        </a>
+        <a
+          class:list={['rail-link', { 'is-active': active === 'sandbox' }]}
+          href={sandboxHref}
+          aria-label="Sandbox Demo"
+          title="Sandbox Demo"
+          aria-current={active === 'sandbox' ? 'page' : undefined}
+        >
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.5" y="3.5" width="15" height="13" rx="2" />
+            <path d="M8.4 7.2 12.8 10l-4.4 2.8Z" fill="currentColor" stroke="none" />
+          </svg>
+        </a>
+      </nav>
+
+      <span class="rail-divider" aria-hidden="true"></span>
+
+      <nav class="rail-fields" aria-label="Fields">
+        {
+          fields.map((field) => (
+            <button
+              type="button"
+              class="rail-field"
+              data-rail-field={fieldSlug(field.field)}
+              title={field.field}
+              aria-label={`Expand sidebar and open ${field.field}`}
+            >
+              {fieldMonogram(field.field)}
+            </button>
+          ))
+        }
+      </nav>
     </div>
-
-    <nav class="quick-nav" aria-label="Quick links">
-      <a
-        class:list={['quick-link', { 'is-active': active === 'dashboard' }]}
-        href={dashboardHref}
-        aria-current={active === 'dashboard' ? 'page' : undefined}
-      >
-        <span class="quick-label">Dashboard</span>
-        <span class="quick-note">Overview</span>
-      </a>
-      <a
-        class:list={['quick-link', { 'is-active': active === 'sandbox' }]}
-        href={sandboxHref}
-        aria-current={active === 'sandbox' ? 'page' : undefined}
-      >
-        <span class="quick-label">Sandbox Demo</span>
-        <span class="quick-note">Live demo</span>
-      </a>
-    </nav>
-
-    <div class="tree-head">
-      <span>Disciplines</span>
-      <span>{topics.length} topics</span>
-    </div>
-
-    <nav class="discipline-tree" aria-label="Disciplines and topics">
-      {
-        fields.map((field, fieldIndex) => (
-          <details
-            class="discipline"
-            name="disciplines"
-            open={fieldIndex === 0}
-          >
-            <summary class="discipline-summary">
-              <span class="discipline-index">
-                {String(fieldIndex + 1).padStart(2, '0')}.
-              </span>
-              <span class="discipline-name">{field.field}</span>
-              <span class="discipline-count">{field.topics.length}</span>
-              <span class="chevron" aria-hidden="true" />
-            </summary>
-
-            <ul class="topic-list">
-              {field.topics.map((topic) => {
-                const isReady = topic.data.status === 'available';
-                const content = (
-                  <>
-                    <span class="topic-title">{topic.data.title}</span>
-                    <span class="topic-meta">
-                      <span
-                        class:list={[
-                          'status-badge',
-                          { 'is-ready': isReady },
-                        ]}
-                      >
-                        {STATUS_LABELS[topic.data.status]}
-                      </span>
-                      <span class="topic-time">
-                        {topic.data.estimatedMinutes} min
-                      </span>
-                    </span>
-                  </>
-                );
-
-                return (
-                  <li>
-                    {isReady ? (
-                      <a
-                        class="topic-row topic-link"
-                        href={topicHref(base, topic.id)}
-                        aria-current={activeTopic === topic.id ? 'page' : undefined}
-                      >
-                        {content}
-                      </a>
-                    ) : (
-                      <div class="topic-row">{content}</div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </details>
-        ))
-      }
-    </nav>
   </div>
 </aside>
 
@@ -134,11 +245,19 @@ const sandboxHref = `${base}sandbox/`;
   }
 
   .sidebar-inner {
-    display: flex;
-    flex-direction: column;
     height: 100%;
     overflow-y: auto;
-    padding: 1.1rem 0.85rem 1.5rem;
+  }
+
+  .sidebar-full {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+    padding: 1.05rem 0.85rem 1.5rem;
+  }
+
+  .sidebar-compact {
+    display: none;
   }
 
   .sidebar-head {
@@ -146,7 +265,7 @@ const sandboxHref = `${base}sandbox/`;
     align-items: flex-start;
     justify-content: space-between;
     gap: 0.5rem;
-    margin-bottom: 1.1rem;
+    margin-bottom: 1rem;
   }
 
   .brand {
@@ -179,6 +298,36 @@ const sandboxHref = `${base}sandbox/`;
     line-height: 1.4;
   }
 
+  .sidebar-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+  }
+
+  .collapse-button {
+    display: inline-grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    color: var(--color-muted);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .collapse-button svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .collapse-button:hover {
+    color: var(--color-text);
+    border-color: var(--color-accent);
+  }
+
   .sidebar-close {
     display: none;
     flex-shrink: 0;
@@ -199,7 +348,7 @@ const sandboxHref = `${base}sandbox/`;
   .quick-nav {
     display: grid;
     gap: 0.25rem;
-    padding-bottom: 1rem;
+    padding-bottom: 0.95rem;
     border-bottom: 1px solid var(--color-border);
   }
 
@@ -242,64 +391,72 @@ const sandboxHref = `${base}sandbox/`;
     align-items: baseline;
     justify-content: space-between;
     gap: 0.5rem;
-    padding: 0.9rem 0.3rem 0.4rem;
-    font-size: 0.65rem;
-    letter-spacing: 0.09em;
+    padding: 0.85rem 0.3rem 0.4rem;
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--color-muted);
     font-variant-numeric: tabular-nums;
   }
 
-  .discipline-tree {
+  .field-tree {
     display: flex;
     flex-direction: column;
   }
 
-  .discipline {
+  .field-group {
     border-top: 1px solid var(--color-border);
   }
 
-  .discipline:last-child {
+  .field-group:last-child {
     border-bottom: 1px solid var(--color-border);
   }
 
-  .discipline-summary {
+  .field-summary {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     align-items: center;
-    gap: 0.45rem;
-    padding: 0.62rem 0.3rem;
-    font-size: 0.8rem;
+    gap: 0.5rem;
+    padding: 0.6rem 0.3rem;
+    font-size: 0.83rem;
     color: var(--color-text);
     cursor: pointer;
     list-style: none;
     user-select: none;
   }
 
-  .discipline-summary::-webkit-details-marker {
+  .field-summary::-webkit-details-marker {
     display: none;
   }
 
-  .discipline-summary:hover .discipline-name {
+  .field-summary:hover .field-name {
     color: var(--color-accent);
   }
 
-  .discipline-index {
+  .field-mark {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.65rem;
+    padding: 0.05rem 0.22rem;
     font-family: var(--font-mono);
-    font-size: 0.68rem;
+    font-size: 0.6rem;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: 0.04em;
     color: var(--color-accent);
-    letter-spacing: 0.02em;
+    border: 1px solid color-mix(in srgb, var(--color-accent) 38%, var(--color-border));
+    border-radius: 4px;
   }
 
-  .discipline-name {
+  .field-name {
     font-weight: 600;
     line-height: 1.3;
     overflow-wrap: anywhere;
   }
 
-  .discipline-count {
+  .field-count {
     padding: 0 0.35rem;
-    font-size: 0.66rem;
+    font-size: 0.64rem;
     line-height: 1.5;
     color: var(--color-muted);
     border: 1px solid var(--color-border);
@@ -318,17 +475,36 @@ const sandboxHref = `${base}sandbox/`;
     transition: transform 0.15s ease;
   }
 
-  .discipline[open] .chevron {
+  .field-group[open] .chevron {
     margin-top: 0.15rem;
     transform: rotate(-135deg);
+  }
+
+  .category-list {
+    padding: 0.05rem 0 0.6rem 0.3rem;
+  }
+
+  .category + .category {
+    margin-top: 0.55rem;
+  }
+
+  .category-name {
+    margin: 0 0 0.1rem;
+    padding: 0.3rem 0.5rem 0.1rem 0.85rem;
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-muted);
   }
 
   .topic-list {
     display: grid;
     gap: 0.1rem;
     margin: 0;
-    margin-bottom: 0.55rem;
-    padding: 0 0 0 0.35rem;
+    padding: 0 0 0 0.4rem;
     list-style: none;
   }
 
@@ -336,7 +512,7 @@ const sandboxHref = `${base}sandbox/`;
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
-    padding: 0.4rem 0.5rem 0.4rem 0.8rem;
+    padding: 0.38rem 0.5rem 0.38rem 0.8rem;
     color: var(--color-text);
     text-decoration: none;
     border-left: 1px solid var(--color-border);
@@ -385,6 +561,94 @@ const sandboxHref = `${base}sandbox/`;
     font-weight: 700;
   }
 
+  /* Collapsed icon rail: desktop only. */
+  @media (min-width: 961px) {
+    :global(html[data-sidebar-collapsed='true']) .sidebar-full {
+      display: none;
+    }
+
+    :global(html[data-sidebar-collapsed='true']) .sidebar-compact {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.3rem;
+      min-height: 100%;
+      padding: 0.9rem 0.45rem 1.25rem;
+    }
+
+    :global(html[data-sidebar-collapsed='true']) .rail-brand {
+      display: grid;
+      place-items: center;
+      width: 2.75rem;
+      height: 2.75rem;
+      margin-bottom: 0.15rem;
+      text-decoration: none;
+    }
+
+    .rail-button,
+    .rail-link,
+    .rail-field {
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      width: 2.75rem;
+      height: 2.75rem;
+      padding: 0;
+      color: var(--color-muted);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .rail-button svg,
+    .rail-link svg {
+      width: 1.15rem;
+      height: 1.15rem;
+    }
+
+    .rail-button:hover,
+    .rail-link:hover,
+    .rail-field:hover {
+      color: var(--color-text);
+      background: var(--color-bg);
+      border-color: var(--color-border);
+    }
+
+    .rail-button:hover {
+      border-color: var(--color-accent);
+    }
+
+    .rail-link.is-active {
+      color: var(--color-accent);
+      background: var(--color-accent-soft);
+      border-color: color-mix(in srgb, var(--color-accent) 42%, var(--color-border));
+    }
+
+    .rail-nav,
+    .rail-fields {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .rail-divider {
+      width: 1.5rem;
+      height: 1px;
+      margin: 0.3rem 0;
+      background: var(--color-border);
+    }
+
+    .rail-field {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+  }
+
   @media (max-width: 960px) {
     .sidebar {
       position: fixed;
@@ -407,6 +671,10 @@ const sandboxHref = `${base}sandbox/`;
       transform: translateX(0);
       visibility: visible;
       transition: transform 0.2s ease;
+    }
+
+    .collapse-button {
+      display: none;
     }
 
     .sidebar-close {

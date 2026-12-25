@@ -45,7 +45,7 @@ describe('SimulationEngine navigation', () => {
     expect(engine.index).toBe(0);
     expect(engine.currentStep.id).toBe('first');
     expect(engine.state).toEqual({ x: 0, label: 'start' });
-    expect(engine.progress).toEqual({ current: 1, total: 3 });
+    expect(engine.position).toEqual({ current: 1, total: 3 });
     expect(engine.canGoBack).toBe(false);
     expect(engine.canGoForward).toBe(true);
     expect(listener).toHaveBeenCalledTimes(1);

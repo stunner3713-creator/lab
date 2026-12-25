@@ -55,7 +55,7 @@ const base = relativeBase(Astro.url.pathname);
         <h1>{title}</h1>
         {summary && <p class="lesson-summary">{summary}</p>}
         <p class="lesson-meta">
-          <span data-step-progress>Step 1 of {steps.length}</span>
+          <span data-step-position>Step 1 of {steps.length}</span>
           <span aria-hidden="true">·</span>
           <span>{readingMinutes} min read</span>
         </p>
@@ -313,11 +313,6 @@ const base = relativeBase(Astro.url.pathname);
   .dot:hover {
     border-color: var(--color-accent);
     color: var(--color-text);
-  }
-
-  .dot.is-done {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
   }
 
   .dot.is-current {

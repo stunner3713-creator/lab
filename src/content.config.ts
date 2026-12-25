@@ -6,6 +6,9 @@ const topics = defineCollection({
   loader: glob({ pattern: '**/*.mdx', base: './src/content/topics' }),
   schema: z.object({
     title: z.string(),
+    /** Tier 1: broad field of science, e.g. Physics. */
+    field: z.string(),
+    /** Tier 2: category inside the field, e.g. Quantum Mechanics. */
     category: z.string(),
     tags: z.array(z.string()),
     summary: z.string(),

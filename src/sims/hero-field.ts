@@ -67,7 +67,7 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
         const nx = dist > 0.001 ? dx / dist : 0;
         const ny = dist > 0.001 ? dy / dist : 0;
 
-        ctx.globalAlpha = 0.15 + influence * 0.62;
+        ctx.globalAlpha = 0.18 + influence * 0.62;
         ctx.beginPath();
         ctx.arc(
           gx + nx * ripple * 0.55,
@@ -82,7 +82,7 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
 
     // One reference curve through the lattice.
     ctx.strokeStyle = accent;
-    ctx.globalAlpha = 0.5;
+    ctx.globalAlpha = 0.55;
     ctx.lineWidth = 1.5;
     ctx.lineJoin = 'round';
     ctx.beginPath();
@@ -149,15 +149,26 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
     rafId = 0;
   }
 
+  // The canvas sits behind the hero content, so track the pointer on the window
+  // and map it into canvas coordinates.
   function setPointerFromEvent(event: PointerEvent): void {
     const rect = canvas.getBoundingClientRect();
-    pointer.targetX = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-    pointer.targetY = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+    if (rect.width === 0 || rect.height === 0) return;
+
+    const x = (event.clientX - rect.left) / rect.width;
+    const y = (event.clientY - rect.top) / rect.height;
+    if (x < 0 || x > 1 || y < 0 || y > 1) {
+      onPointerLeave();
+      return;
+    }
+
+    pointer.targetX = x;
+    pointer.targetY = y;
     pointer.targetActive = 1;
 
     if (reduced) {
-      pointer.x = pointer.targetX;
-      pointer.y = pointer.targetY;
+      pointer.x = x;
+      pointer.y = y;
       pointer.active = 1;
       draw();
     }
@@ -186,9 +197,9 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
     else start();
   }
 
-  canvas.addEventListener('pointermove', setPointerFromEvent);
-  canvas.addEventListener('pointerleave', onPointerLeave);
-  canvas.addEventListener('pointercancel', onPointerLeave);
+  window.addEventListener('pointermove', setPointerFromEvent, { passive: true });
+  window.addEventListener('pointercancel', onPointerLeave);
+  window.addEventListener('blur', onPointerLeave);
   motionQuery.addEventListener('change', onMotionChange);
   document.addEventListener('visibilitychange', onVisibilityChange);
 
@@ -212,9 +223,9 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
     stop();
     resizeObserver.disconnect();
     intersectionObserver.disconnect();
-    canvas.removeEventListener('pointermove', setPointerFromEvent);
-    canvas.removeEventListener('pointerleave', onPointerLeave);
-    canvas.removeEventListener('pointercancel', onPointerLeave);
+    window.removeEventListener('pointermove', setPointerFromEvent);
+    window.removeEventListener('pointercancel', onPointerLeave);
+    window.removeEventListener('blur', onPointerLeave);
     motionQuery.removeEventListener('change', onMotionChange);
     document.removeEventListener('visibilitychange', onVisibilityChange);
   };

@@ -1,38 +1,44 @@
 import {
   DOUBLE_SLIT_CONFIG,
-  DOUBLE_SLIT_OBSERVER_LABELS,
   doubleSlitHint,
 } from '../data/double-slit';
 import {
-  collapseMessageFor,
-  isSourceMode,
-  nextObserverToggle,
-  parseObserverToggle,
-  parseSourceMode,
+  decoherenceMessageFor,
+  densityModelFor,
+  detectorValue,
+  isBarrierConfig,
+  isDetectorState,
+  normalizeRunState,
+  parseBarrierConfig,
+  parseDetectorState,
   runStateEquals,
-  visualModeFor,
+  selectBarrier,
+  selectDetector,
+  type BarrierConfig,
+  type DetectorState,
   type DoubleSlitRunState,
 } from './explorable-state';
 
 export interface DoubleSlitParamValues {
+  lambda: number;
   d: number;
-  rate: number;
+  flux: number;
 }
 
 export interface DoubleSlitControlState {
   playing: boolean;
-  /** Incremented by Reset so the renderer can restart without subscribing to clicks. */
-  resetToken: number;
+  /** Incremented by Clear Screen so the renderer wipes hits without resetting state. */
+  clearToken: number;
   params: Readonly<DoubleSlitParamValues>;
 }
 
 export interface DoubleSlitController {
   readonly root: HTMLElement;
   getRunState(): DoubleSlitRunState;
-  /** Subscribe to source/observer changes. The listener is called immediately. */
+  /** Subscribe to barrier/detector changes. The listener is called immediately. */
   subscribeRunState(listener: (state: DoubleSlitRunState) => void): () => void;
   getControls(): DoubleSlitControlState;
-  /** Subscribe to playback, reset, and parameter changes. Called immediately. */
+  /** Subscribe to playback, clear, and parameter changes. Called immediately. */
   subscribeControls(
     listener: (controls: DoubleSlitControlState) => void,
   ): () => void;
@@ -82,7 +88,7 @@ function formatParamValue(
 ): string {
   const fixed = value.toFixed(decimals);
   if (!unit) return fixed;
-  return unit === '×' ? `${fixed}×` : `${fixed} ${unit}`;
+  return `${fixed} ${unit}`;
 }
 
 function syncParamOutput(
@@ -104,32 +110,57 @@ function syncParamOutput(
   );
 }
 
+/** Wire radio-style arrow keys, skipping disabled buttons. */
+function handleRadioKeydown(
+  event: KeyboardEvent,
+  buttons: HTMLButtonElement[],
+  onSelect: (button: HTMLButtonElement) => void,
+): void {
+  const current = buttons.indexOf(event.currentTarget as HTMLButtonElement);
+  if (current < 0) return;
+  const enabled = buttons.filter((button) => !button.disabled);
+  const currentEnabled = enabled.indexOf(buttons[current]!);
+  if (currentEnabled < 0) return;
+  let nextIndex: number | null = null;
+  if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+    nextIndex = (currentEnabled + 1) % enabled.length;
+  } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+    nextIndex = (currentEnabled - 1 + enabled.length) % enabled.length;
+  } else if (event.key === 'Home') {
+    nextIndex = 0;
+  } else if (event.key === 'End') {
+    nextIndex = enabled.length - 1;
+  }
+  if (nextIndex === null) return;
+  event.preventDefault();
+  const next = enabled[nextIndex]!;
+  onSelect(next);
+  next.focus();
+}
+
 /**
- * Wire the double-slit explorable: source-mode segmented control, observer
- * switch, precision sliders, transport, collapse callout, and URL query state.
- * Calling it again for the same root returns the existing controller.
+ * Wire the double-slit experiment: barrier configuration, which-way detector
+ * D = 0/1, physical sliders, transport, Clear Screen, and URL query state.
  */
 export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
   const existing = controllers.get(root);
   if (existing) return existing;
 
   const url = new URL(window.location.href);
-  let runState: DoubleSlitRunState = {
-    source: parseSourceMode(url.searchParams.get('source')),
-    observer: parseObserverToggle(url.searchParams.get('observer')),
-  };
+  let runState: DoubleSlitRunState = normalizeRunState({
+    barrier: parseBarrierConfig(url.searchParams.get('barrier')),
+    detector: parseDetectorState(
+      url.searchParams.get('detector') ?? url.searchParams.get('D'),
+    ),
+  });
 
-  const sourceGroup = requireElement<HTMLElement>(root, '[data-source-group]');
-  const sourceButtons = Array.from(
-    sourceGroup.querySelectorAll<HTMLButtonElement>('[data-source-mode]'),
+  const barrierGroup = requireElement<HTMLElement>(root, '[data-barrier-group]');
+  const barrierButtons = Array.from(
+    barrierGroup.querySelectorAll<HTMLButtonElement>('[data-barrier]'),
   );
-  const observerSwitch = requireElement<HTMLButtonElement>(
-    root,
-    '[data-observer-toggle]',
-  );
-  const observerStatus = requireElement<HTMLElement>(
-    root,
-    '[data-observer-status]',
+  const detectorGroup = requireElement<HTMLElement>(root, '[data-detector-group]');
+  const detectorButtons = Array.from(
+    detectorGroup.querySelectorAll<HTMLButtonElement>('[data-detector]'),
   );
   const callout = requireElement<HTMLElement>(root, '[data-callout]');
   const calloutText = requireElement<HTMLElement>(root, '[data-callout-text]');
@@ -137,12 +168,15 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
     root,
     '[data-control="play"]',
   );
-  const resetButton = requireElement<HTMLButtonElement>(
+  const clearButton = requireElement<HTMLButtonElement>(
     root,
-    '[data-control="reset"]',
+    '[data-control="clear"]',
   );
   const sliderInputs = Array.from(
     root.querySelectorAll<HTMLInputElement>('input[type="range"][data-param]'),
+  );
+  const dInput = root.querySelector<HTMLInputElement>(
+    'input[type="range"][data-param="d"]',
   );
 
   const params: Record<string, number> = {};
@@ -162,14 +196,15 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
   ).matches;
   function currentParamValues(): DoubleSlitParamValues {
     return {
+      lambda: params.lambda ?? DOUBLE_SLIT_CONFIG.wavelength.defaultPm,
       d: params.d ?? DOUBLE_SLIT_CONFIG.slitDistance.defaultUm,
-      rate: params.rate ?? DOUBLE_SLIT_CONFIG.rate.default,
+      flux: params.flux ?? DOUBLE_SLIT_CONFIG.flux.default,
     };
   }
 
   let controls: DoubleSlitControlState = {
     playing: !reducedMotion,
-    resetToken: 0,
+    clearToken: 0,
     params: currentParamValues(),
   };
 
@@ -179,15 +214,19 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
 
   function syncUrl(): void {
     const next = new URL(window.location.href);
-    next.searchParams.set('source', runState.source);
-    next.searchParams.set('observer', runState.observer);
-    next.searchParams.delete('step');
-    next.searchParams.delete('lambda');
+    next.searchParams.set('barrier', runState.barrier);
+    next.searchParams.set('detector', String(detectorValue(runState)));
     for (const input of sliderInputs) {
       const key = input.dataset.param;
       if (!key) continue;
       next.searchParams.set(key, String(params[key] ?? input.value));
     }
+    // Remove legacy lesson parameters so shared URLs stay canonical.
+    next.searchParams.delete('source');
+    next.searchParams.delete('observer');
+    next.searchParams.delete('D');
+    next.searchParams.delete('rate');
+    next.searchParams.delete('step');
     window.history.replaceState(
       window.history.state,
       '',
@@ -196,22 +235,31 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
   }
 
   function syncTransport(): void {
-    playButton.textContent = controls.playing ? 'Pause' : 'Play';
+    playButton.textContent = controls.playing ? 'Pause' : 'Run';
     playButton.setAttribute('aria-pressed', String(controls.playing));
   }
 
   function syncRunStateUI(): void {
-    for (const button of sourceButtons) {
-      const selected = button.dataset.sourceMode === runState.source;
+    for (const button of barrierButtons) {
+      const selected = button.dataset.barrier === runState.barrier;
       button.setAttribute('aria-checked', String(selected));
       button.tabIndex = selected ? 0 : -1;
     }
-    const watching = runState.observer === 'on';
-    observerSwitch.setAttribute('aria-checked', String(watching));
-    observerStatus.textContent = DOUBLE_SLIT_OBSERVER_LABELS[runState.observer];
-    root.dataset.source = runState.source;
-    root.dataset.observer = runState.observer;
-    root.dataset.visualMode = visualModeFor(runState);
+    const single = runState.barrier === 'single';
+    for (const button of detectorButtons) {
+      const id = button.dataset.detector;
+      const disabled = single && id === 'decoupled';
+      const selected = id === runState.detector;
+      button.disabled = disabled;
+      button.setAttribute('aria-checked', String(selected));
+      button.setAttribute('aria-disabled', String(disabled));
+      button.tabIndex = selected ? 0 : -1;
+    }
+    if (dInput) dInput.disabled = single;
+    root.dataset.activeBarrier = runState.barrier;
+    root.dataset.activeDetector = runState.detector;
+    root.dataset.detectorValue = String(detectorValue(runState));
+    root.dataset.densityModel = densityModelFor(runState);
     if (!callout.classList.contains('is-callout')) {
       calloutText.textContent = doubleSlitHint(runState);
     }
@@ -252,7 +300,7 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
     if (runStateEquals(runState, next)) return;
     const previous = runState;
     runState = next;
-    const message = collapseMessageFor(previous, next);
+    const message = decoherenceMessageFor(previous, next);
     if (message) showCallout(message);
     else clearCallout();
     syncRunStateUI();
@@ -262,45 +310,42 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
     }
   }
 
-  function onSourceClick(event: MouseEvent): void {
+  function onBarrierClick(event: MouseEvent): void {
     const button = (event.target as Element | null)?.closest<HTMLButtonElement>(
-      '[data-source-mode]',
+      '[data-barrier]',
     );
-    if (!button || !sourceGroup.contains(button)) return;
-    const source = button.dataset.sourceMode;
-    if (!isSourceMode(source) || source === runState.source) return;
-    commitRunState({ ...runState, source });
+    if (!button || !barrierGroup.contains(button)) return;
+    const barrier = button.dataset.barrier;
+    if (!isBarrierConfig(barrier)) return;
+    commitRunState(selectBarrier(runState, barrier as BarrierConfig));
   }
 
-  function onSourceKeydown(event: KeyboardEvent): void {
-    const button = (event.target as Element | null)?.closest<HTMLButtonElement>(
-      '[data-source-mode]',
-    );
-    if (!button) return;
-    const current = sourceButtons.indexOf(button);
-    if (current < 0) return;
-    let nextIndex: number | null = null;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-      nextIndex = (current + 1) % sourceButtons.length;
-    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-      nextIndex = (current - 1 + sourceButtons.length) % sourceButtons.length;
-    } else if (event.key === 'Home') {
-      nextIndex = 0;
-    } else if (event.key === 'End') {
-      nextIndex = sourceButtons.length - 1;
-    }
-    if (nextIndex === null) return;
-    event.preventDefault();
-    const nextButton = sourceButtons[nextIndex]!;
-    const source = nextButton.dataset.sourceMode;
-    if (isSourceMode(source)) commitRunState({ ...runState, source });
-    nextButton.focus();
+  function onBarrierKeydown(event: KeyboardEvent): void {
+    handleRadioKeydown(event, barrierButtons, (button) => {
+      const barrier = button.dataset.barrier;
+      if (isBarrierConfig(barrier)) {
+        commitRunState(selectBarrier(runState, barrier));
+      }
+    });
   }
 
-  function onObserverClick(): void {
-    commitRunState({
-      ...runState,
-      observer: nextObserverToggle(runState.observer),
+  function onDetectorClick(event: MouseEvent): void {
+    const button = (event.target as Element | null)?.closest<HTMLButtonElement>(
+      '[data-detector]',
+    );
+    if (!button || !detectorGroup.contains(button) || button.disabled) return;
+    const detector = button.dataset.detector;
+    if (!isDetectorState(detector)) return;
+    commitRunState(selectDetector(runState, detector as DetectorState));
+  }
+
+  function onDetectorKeydown(event: KeyboardEvent): void {
+    handleRadioKeydown(event, detectorButtons, (button) => {
+      if (button.disabled) return;
+      const detector = button.dataset.detector;
+      if (isDetectorState(detector)) {
+        commitRunState(selectDetector(runState, detector));
+      }
     });
   }
 
@@ -308,8 +353,8 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
     updateControls({ playing: !controls.playing });
   }
 
-  function onResetClick(): void {
-    updateControls({ resetToken: controls.resetToken + 1 });
+  function onClearClick(): void {
+    updateControls({ clearToken: controls.clearToken + 1 });
   }
 
   function onParamInput(event: Event): void {
@@ -325,11 +370,12 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
     syncUrl();
   }
 
-  sourceGroup.addEventListener('click', onSourceClick);
-  sourceGroup.addEventListener('keydown', onSourceKeydown);
-  observerSwitch.addEventListener('click', onObserverClick);
+  barrierGroup.addEventListener('click', onBarrierClick);
+  barrierGroup.addEventListener('keydown', onBarrierKeydown);
+  detectorGroup.addEventListener('click', onDetectorClick);
+  detectorGroup.addEventListener('keydown', onDetectorKeydown);
   playButton.addEventListener('click', onPlayClick);
-  resetButton.addEventListener('click', onResetClick);
+  clearButton.addEventListener('click', onClearClick);
   for (const input of sliderInputs) {
     input.addEventListener('input', onParamInput);
   }
@@ -358,11 +404,12 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
     },
     destroy() {
       if (calloutTimer !== undefined) window.clearTimeout(calloutTimer);
-      sourceGroup.removeEventListener('click', onSourceClick);
-      sourceGroup.removeEventListener('keydown', onSourceKeydown);
-      observerSwitch.removeEventListener('click', onObserverClick);
+      barrierGroup.removeEventListener('click', onBarrierClick);
+      barrierGroup.removeEventListener('keydown', onBarrierKeydown);
+      detectorGroup.removeEventListener('click', onDetectorClick);
+      detectorGroup.removeEventListener('keydown', onDetectorKeydown);
       playButton.removeEventListener('click', onPlayClick);
-      resetButton.removeEventListener('click', onResetClick);
+      clearButton.removeEventListener('click', onClearClick);
       for (const input of sliderInputs) {
         input.removeEventListener('input', onParamInput);
       }

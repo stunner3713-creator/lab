@@ -1,17 +1,18 @@
 import { DOUBLE_SLIT_CONFIG } from '../data/double-slit';
 import type { DoubleSlitController } from '../lib/double-slit-client';
 import {
+  densityModelFor,
   detectorIsActive,
-  visualModeFor,
+  type DensityModel,
   type DoubleSlitRunState,
-  type VisualMode,
 } from '../lib/explorable-state';
 import {
+  densityAt,
   fringeSpacing,
-  sampleInterferencePosition,
-  sampleWhichWayPosition,
-  screenInterferenceIntensity,
-  whichWayIntensity,
+  sampleLocalizedSlitPosition,
+  sampleScreenPosition,
+  screenDensityIntegral,
+  visibleFringeCount,
   type DoubleSlitParams,
   type Slit,
 } from '../physics/double-slit';
@@ -19,96 +20,61 @@ import {
 const TAU = Math.PI * 2;
 const MICROMETRE = 1e-6;
 const PICOMETRE = 1e-12;
-const HALF_SCREEN_M =
-  DOUBLE_SLIT_CONFIG.screenHalfHeightUm * MICROMETRE;
-const WAVELENGTH_PM = DOUBLE_SLIT_CONFIG.wavelengthPm;
-const MAX_HITS = 4000;
+const HALF_SCREEN_M = DOUBLE_SLIT_CONFIG.screenHalfHeightUm * MICROMETRE;
+const SLIT_WIDTH_M = DOUBLE_SLIT_CONFIG.slitWidthUm * MICROMETRE;
 const FRAME_INTERVAL = 1000 / 60;
-const CLASSICAL_SPAWN_RATE = 32;
-const CLASSICAL_TRAVEL_SECONDS = 1.1;
-const QUANTUM_SPAWN_RATE = 24;
-const QUANTUM_TRAVEL_SECONDS = 0.62;
-const WHICH_WAY_SPAWN_RATE = 8;
-const CLASSICAL_SPLIT = 0.42;
+
+/**
+ * All visual propagation uses these fixed values in every regime. Neither the
+ * barrier/detector setting nor emission flux changes them: flux only scales
+ * how often a wavepacket is emitted, never how fast it moves.
+ */
+const FIXED_TRAVEL_SECONDS = 1.08;
+const PHASE_SPEED_PX_PER_S = 34;
+const MAX_ACTIVE_PACKETS = 256;
+const MAX_HITS = 6000;
+const HISTOGRAM_BINS = 72;
+const MAX_FLASHES = 48;
+const FLASH_SECONDS = 0.22;
 const DETECTOR_FLASH_SECONDS = 0.16;
-
-const MODE_ARIA: Record<VisualMode, string> = {
-  classical:
-    'Classical particles pass through one slit at a time and collect in two separate bands on the detector screen.',
-  wave: 'A continuous wave passes through both slits, creating overlapping circular wavefronts and an interference intensity curve.',
-  quantum:
-    'Single quantum electrons arrive one at a time as discrete dots that build up an interference pattern on the detector screen.',
-  collapsed:
-    'Active which-path detectors at the slits flash as each electron passes, recording its path; interference disappears and two classical bands form.',
-};
-
-export interface DoubleSlitStageParams {
-  slitDistanceUm: number;
-}
-
-export interface DoubleSlitStats {
-  mode: VisualMode;
-  hits: number;
-}
-
-export interface DoubleSlitStageOptions extends Partial<DoubleSlitStageParams> {
-  onStats?: (stats: DoubleSlitStats) => void;
-}
-
-export interface DoubleSlitStageHandle {
-  setSlitDistanceUm(value: number): void;
-  getSlitDistanceUm(): number;
-  destroy(): void;
-}
+const SLIT_GAP_PX = 5;
 
 interface Palette {
   bg: string;
   surface: string;
+  surfaceRaised: string;
   border: string;
   borderStrong: string;
   textSecondary: string;
   muted: string;
   accent: string;
-  surfaceRaised: string;
   fontSans: string;
 }
 
-interface Hit {
-  yM: number;
-  jitter: number;
-}
-
-interface ClassicalParticle {
+interface Wavepacket {
   targetYM: number;
+  /** Fraction of the fixed travel time, 0..1. */
   t: number;
-  travel: number;
-  slit: Slit;
   jitter: number;
+  /** Slit label for a measured which-way event; null for coherent/single paths. */
+  slit: Slit | null;
   recorded: boolean;
 }
-
-interface QuantumParticle {
-  targetYM: number;
-  t: number;
-  travel: number;
-  jitter: number;
-}
-
-type AnyParticle = ClassicalParticle | QuantumParticle;
 
 interface Scene {
   sourceX: number;
   barrierX: number;
-  detectorLeft: number;
-  detectorWidth: number;
-  curveBaseX: number;
-  curveReach: number;
+  plateX: number;
+  plateWidth: number;
+  plotBaseX: number;
+  plotReach: number;
   top: number;
   bottom: number;
   centerY: number;
   halfHeightPx: number;
   labelY: number;
-  slitGapPx: number;
+  headerY: number;
+  splitT: number;
 }
 
 interface DetectorModule {
@@ -121,7 +87,20 @@ interface DetectorModule {
   lensY: number;
   lensR: number;
   flashKey: 'upper' | 'lower';
-  letter: 'A' | 'B';
+  label: 'D₁' | 'D₂';
+}
+
+export interface DoubleSlitStats {
+  model: DensityModel;
+  hits: number;
+}
+
+export interface DoubleSlitStageOptions {
+  onStats?: (stats: DoubleSlitStats) => void;
+}
+
+export interface DoubleSlitStageHandle {
+  destroy(): void;
 }
 
 function quantize(
@@ -141,25 +120,37 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-function noopHandle(options: DoubleSlitStageOptions): DoubleSlitStageHandle {
-  const fallbackD = quantize(
-    options.slitDistanceUm ?? DOUBLE_SLIT_CONFIG.slitDistance.defaultUm,
-    DOUBLE_SLIT_CONFIG.slitDistance.minUm,
-    DOUBLE_SLIT_CONFIG.slitDistance.maxUm,
-    DOUBLE_SLIT_CONFIG.slitDistance.stepUm,
-    DOUBLE_SLIT_CONFIG.slitDistance.defaultUm,
-  );
-  return {
-    setSlitDistanceUm() {},
-    getSlitDistanceUm: () => fallbackD,
-    destroy() {},
-  };
+function noopHandle(): DoubleSlitStageHandle {
+  return { destroy() {} };
+}
+
+function roundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  rectWidth: number,
+  rectHeight: number,
+  radius: number,
+): void {
+  const r = Math.min(radius, rectWidth / 2, rectHeight / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + rectWidth - r, y);
+  ctx.quadraticCurveTo(x + rectWidth, y, x + rectWidth, y + r);
+  ctx.lineTo(x + rectWidth, y + rectHeight - r);
+  ctx.quadraticCurveTo(x + rectWidth, y + rectHeight, x + rectWidth - r, y + rectHeight);
+  ctx.lineTo(x + r, y + rectHeight);
+  ctx.quadraticCurveTo(x, y + rectHeight, x, y + rectHeight - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
 }
 
 /**
- * Canvas renderer for the double-slit lesson. Physics comes from
- * src/physics/double-slit.ts; this file only maps model positions to pixels
- * and runs the animation loop.
+ * Canvas renderer for the double-slit experiment. Physics lives in
+ * src/physics/double-slit.ts; this file maps densities to pixels, animates a
+ * fixed-speed electron wavefunction, accumulates localized phosphor impacts in
+ * typed arrays, and draws the theoretical P(y) curve over the hit histogram.
  */
 export function mountDoubleSlitStage(
   canvas: HTMLCanvasElement,
@@ -167,52 +158,57 @@ export function mountDoubleSlitStage(
   options: DoubleSlitStageOptions = {},
 ): DoubleSlitStageHandle {
   const maybeContext = canvas.getContext('2d', { alpha: false });
-  if (!maybeContext) return noopHandle(options);
+  if (!maybeContext) return noopHandle();
   const ctx: CanvasRenderingContext2D = maybeContext;
 
   const hitLayer = document.createElement('canvas');
   const maybeHitCtx = hitLayer.getContext('2d');
-  if (!maybeHitCtx) return noopHandle(options);
+  if (!maybeHitCtx) return noopHandle();
   const hitCtx: CanvasRenderingContext2D = maybeHitCtx;
 
   const styles = getComputedStyle(canvas);
   const accent = styles.getPropertyValue('--color-accent').trim();
   const bg = styles.getPropertyValue('--color-bg').trim();
-  if (!accent || !bg) return noopHandle(options);
+  if (!accent || !bg) return noopHandle();
 
   const palette: Palette = {
     bg,
     surface: styles.getPropertyValue('--color-surface').trim() || bg,
+    surfaceRaised: styles.getPropertyValue('--color-surface-raised').trim() || bg,
     border: styles.getPropertyValue('--color-border').trim() || accent,
-    borderStrong:
-      styles.getPropertyValue('--color-border-strong').trim() || accent,
-    textSecondary:
-      styles.getPropertyValue('--color-text-secondary').trim() || accent,
+    borderStrong: styles.getPropertyValue('--color-border-strong').trim() || accent,
+    textSecondary: styles.getPropertyValue('--color-text-secondary').trim() || accent,
     muted: styles.getPropertyValue('--color-muted').trim() || accent,
     accent,
-    surfaceRaised:
-      styles.getPropertyValue('--color-surface-raised').trim() || accent,
     fontSans: styles.fontFamily || 'system-ui, sans-serif',
   };
 
   let runState: DoubleSlitRunState = controller.getRunState();
   let controls = controller.getControls();
-  let lastResetToken = controls.resetToken;
+  let lastClearToken = controls.clearToken;
 
   let slitDistanceUm = quantize(
-    controls.params.d ?? options.slitDistanceUm ?? DOUBLE_SLIT_CONFIG.slitDistance.defaultUm,
+    controls.params.d ?? DOUBLE_SLIT_CONFIG.slitDistance.defaultUm,
     DOUBLE_SLIT_CONFIG.slitDistance.minUm,
     DOUBLE_SLIT_CONFIG.slitDistance.maxUm,
     DOUBLE_SLIT_CONFIG.slitDistance.stepUm,
     DOUBLE_SLIT_CONFIG.slitDistance.defaultUm,
   );
-  let rate = quantize(
-    controls.params.rate ?? DOUBLE_SLIT_CONFIG.rate.default,
-    DOUBLE_SLIT_CONFIG.rate.min,
-    DOUBLE_SLIT_CONFIG.rate.max,
-    DOUBLE_SLIT_CONFIG.rate.step,
-    DOUBLE_SLIT_CONFIG.rate.default,
+  let wavelengthPm = quantize(
+    controls.params.lambda ?? DOUBLE_SLIT_CONFIG.wavelength.defaultPm,
+    DOUBLE_SLIT_CONFIG.wavelength.minPm,
+    DOUBLE_SLIT_CONFIG.wavelength.maxPm,
+    DOUBLE_SLIT_CONFIG.wavelength.stepPm,
+    DOUBLE_SLIT_CONFIG.wavelength.defaultPm,
   );
+  let flux = quantize(
+    controls.params.flux ?? DOUBLE_SLIT_CONFIG.flux.default,
+    DOUBLE_SLIT_CONFIG.flux.min,
+    DOUBLE_SLIT_CONFIG.flux.max,
+    DOUBLE_SLIT_CONFIG.flux.step,
+    DOUBLE_SLIT_CONFIG.flux.default,
+  );
+
   const readout = canvas
     .closest<HTMLElement>('[data-explorable]')
     ?.querySelector<HTMLElement>('[data-slit-readout]');
@@ -223,54 +219,86 @@ export function mountDoubleSlitStage(
   let scene: Scene = computeScene();
   let waveTime = 0;
   let detectorFlash = { upper: -Infinity, lower: -Infinity };
-  let lastRecord: { key: 'upper' | 'lower'; at: number } | null = null;
   let spawnAccumulator = 0;
-  let hits: Hit[] = [];
-  let particles: AnyParticle[] = [];
   let rafId = 0;
   let running = false;
   let lastFrame = 0;
   let nextFrameAt = 0;
   let visible = true;
 
-  const rng = Math.random;
+  // Fixed-capacity particle pool: no per-emission object allocation.
+  const packets: Wavepacket[] = Array.from({ length: MAX_ACTIVE_PACKETS }, () => ({
+    targetYM: 0,
+    t: 0,
+    jitter: 0,
+    slit: null,
+    recorded: false,
+  }));
+  let activeCount = 0;
 
-  function computeScene(): Scene {
-    const top = height * 0.085;
-    const bottom = height * 0.845;
-    const centerY = (top + bottom) / 2;
-    const halfHeightPx = (bottom - top) / 2;
-    const sourceX = width * 0.09;
-    const barrierX = width * 0.34;
-    const detectorLeft = width * 0.74;
-    const detectorWidth = Math.max(16, Math.min(52, width * 0.055));
-    const curveBaseX = detectorLeft + detectorWidth + 4;
-    const available = Math.max(18, width - curveBaseX - width * 0.025);
-    const curveReach = Math.min(available, Math.max(30, width * 0.14));
-    return {
-      sourceX,
-      barrierX,
-      detectorLeft,
-      detectorWidth,
-      curveBaseX,
-      curveReach,
-      top,
-      bottom,
-      centerY,
-      halfHeightPx,
-      labelY: Math.min(
-        height - 12,
-        bottom + Math.max(13, height * 0.045),
-      ),
-      slitGapPx: Math.max(4, Math.min(7, height * 0.014)),
-    };
-  }
+  // Cumulative hits live in typed arrays, never an unbounded JS array.
+  const hitY = new Float32Array(MAX_HITS);
+  const hitJitter = new Float32Array(MAX_HITS);
+  const histogram = new Uint32Array(HISTOGRAM_BINS);
+  let hitCount = 0;
+
+  // Short-lived phosphor flashes in a fixed ring buffer.
+  const flashY = new Float32Array(MAX_FLASHES);
+  const flashJitter = new Float32Array(MAX_FLASHES);
+  const flashAt = new Float32Array(MAX_FLASHES);
+  let flashCount = 0;
+  let flashCursor = 0;
+
+  // Cached theoretical curve for the current geometry/state.
+  let curvePoints = new Float32Array(2);
+  let theoryIntegral = 1;
+  let curveTop = 0;
+  let curveBottom = 1;
+
+  const rng = Math.random;
 
   function currentParams(): DoubleSlitParams {
     return {
       slitDistance: slitDistanceUm * MICROMETRE,
-      wavelength: WAVELENGTH_PM * PICOMETRE,
+      slitWidth: SLIT_WIDTH_M,
+      wavelength: wavelengthPm * PICOMETRE,
       screenDistance: DOUBLE_SLIT_CONFIG.screenDistanceM,
+    };
+  }
+
+  function currentModel(): DensityModel {
+    return densityModelFor(runState);
+  }
+
+  function computeScene(): Scene {
+    const top = height * 0.115;
+    const bottom = height * 0.86;
+    const centerY = (top + bottom) / 2;
+    const halfHeightPx = (bottom - top) / 2;
+    const sourceX = width * 0.085;
+    const barrierX = width * 0.3;
+    const plateX = width * 0.63;
+    const plateWidth = Math.max(18, Math.min(54, width * 0.058));
+    const plotBaseX = plateX + plateWidth + Math.max(8, width * 0.018);
+    const plotReach = Math.max(28, width * 0.965 - plotBaseX);
+    const labelY = Math.min(height - 10, bottom + Math.max(14, height * 0.055));
+    return {
+      sourceX,
+      barrierX,
+      plateX,
+      plateWidth,
+      plotBaseX,
+      plotReach,
+      top,
+      bottom,
+      centerY,
+      halfHeightPx,
+      labelY,
+      headerY: Math.max(10, top * 0.42),
+      splitT: Math.max(
+        0.15,
+        Math.min(0.9, (barrierX - sourceX) / (plateX - sourceX)),
+      ),
     };
   }
 
@@ -278,22 +306,51 @@ export function mountDoubleSlitStage(
     return scene.centerY + (yM / HALF_SCREEN_M) * scene.halfHeightPx;
   }
 
+  function plateXForJitter(jitter: number): number {
+    const inset = Math.min(4, scene.plateWidth * 0.2);
+    return scene.plateX + inset + jitter * Math.max(1, scene.plateWidth - inset * 2);
+  }
+
   function emitStats(): void {
-    options.onStats?.({ mode: visualModeFor(runState), hits: hits.length });
+    options.onStats?.({ model: currentModel(), hits: hitCount });
   }
 
   function syncAria(): void {
-    canvas.setAttribute('aria-label', MODE_ARIA[visualModeFor(runState)]);
+    const model = currentModel();
+    let label: string;
+    if (model === 'single') {
+      label =
+        'Electron wavefunction passing through a single slit: a coherent spatial wave diffracts into a single-slit sinc-squared probability envelope on the phosphor plate, with localized detection flashes and accumulating hits.';
+    } else if (model === 'coherent') {
+      label =
+        'Electron wavefunction incident on a double slit with no which-way record (D = 0): coherent waves from both slits interfere, producing a central maximum and multiple fringes in the accumulated phosphor hits and the theoretical P(y) curve.';
+    } else {
+      label =
+        'Electron wavefunction incident on a double slit with active which-way detectors D1 and D2 (D = 1): orthogonal detector records remove the interference cross term and hits accumulate in two independent envelopes behind the slits.';
+    }
+    canvas.setAttribute('aria-label', label);
   }
 
   function updateReadout(): void {
     if (!readout) return;
+    if (runState.barrier === 'single') {
+      readout.textContent = `Single-slit width a = ${DOUBLE_SLIT_CONFIG.slitWidthUm.toFixed(1)} µm`;
+      readout.title = 'Single slit: diffraction envelope I(y) ∝ sinc²(β)';
+      return;
+    }
     const spacing = fringeSpacing(
       DOUBLE_SLIT_CONFIG.screenDistanceM,
-      WAVELENGTH_PM * PICOMETRE,
+      wavelengthPm * PICOMETRE,
+      slitDistanceUm * MICROMETRE,
+    );
+    const count = visibleFringeCount(
+      HALF_SCREEN_M,
+      DOUBLE_SLIT_CONFIG.screenDistanceM,
+      wavelengthPm * PICOMETRE,
       slitDistanceUm * MICROMETRE,
     );
     readout.textContent = `Fringe spacing Δy = ${(spacing * 1e6).toFixed(2)} µm`;
+    readout.title = `${count} fringe maxima for L = 1 m, λ = ${wavelengthPm} pm, d = ${slitDistanceUm} µm; Δy = ${(spacing * 1e6).toFixed(2)} µm`;
   }
 
   function clearHitLayer(): void {
@@ -304,28 +361,19 @@ export function mountDoubleSlitStage(
   }
 
   function hitRadius(): number {
-    return width < 500 ? 1.45 : 1.7;
-  }
-
-  function hitX(hit: Hit): number {
-    const inset = Math.min(5, scene.detectorWidth * 0.2);
-    return (
-      scene.detectorLeft +
-      inset +
-      hit.jitter * Math.max(1, scene.detectorWidth - inset * 2)
-    );
+    return width < 500 ? 1.15 : 1.35;
   }
 
   function redrawHitLayer(): void {
     clearHitLayer();
-    if (hits.length === 0) return;
+    if (hitCount === 0) return;
     const radius = hitRadius();
     hitCtx.fillStyle = palette.accent;
-    hitCtx.globalAlpha = 0.78;
+    hitCtx.globalAlpha = 0.64;
     hitCtx.beginPath();
-    for (const hit of hits) {
-      const x = hitX(hit);
-      const y = mapY(hit.yM);
+    for (let i = 0; i < hitCount; i += 1) {
+      const x = plateXForJitter(hitJitter[i]!);
+      const y = mapY(hitY[i]!);
       hitCtx.moveTo(x + radius, y);
       hitCtx.arc(x, y, radius, 0, TAU);
     }
@@ -333,125 +381,161 @@ export function mountDoubleSlitStage(
     hitCtx.globalAlpha = 1;
   }
 
-  function addHit(yM: number): void {
-    if (hits.length >= MAX_HITS) return;
-    const hit: Hit = { yM, jitter: rng() };
-    hits.push(hit);
-    const x = hitX(hit);
-    const y = mapY(hit.yM);
+  function histogramBin(yM: number): number {
+    const normalized = yM / HALF_SCREEN_M;
+    const index = Math.floor(((normalized + 1) / 2) * HISTOGRAM_BINS);
+    return Math.max(0, Math.min(HISTOGRAM_BINS - 1, index));
+  }
+
+  function addFlash(yM: number, jitter: number): void {
+    const index = flashCursor;
+    flashY[index] = yM;
+    flashJitter[index] = jitter;
+    flashAt[index] = waveTime;
+    flashCursor = (flashCursor + 1) % MAX_FLASHES;
+    flashCount = Math.min(MAX_FLASHES, flashCount + 1);
+  }
+
+  function addHit(yM: number, jitter: number): void {
+    if (hitCount >= MAX_HITS) return;
+    hitY[hitCount] = yM;
+    hitJitter[hitCount] = jitter;
+    histogram[histogramBin(yM)]! += 1;
+    hitCount += 1;
+
+    const x = plateXForJitter(jitter);
+    const y = mapY(yM);
     const radius = hitRadius();
     hitCtx.fillStyle = palette.accent;
-    hitCtx.globalAlpha = 0.78;
+    hitCtx.globalAlpha = 0.68;
     hitCtx.beginPath();
     hitCtx.arc(x, y, radius, 0, TAU);
     hitCtx.fill();
     hitCtx.globalAlpha = 1;
+    addFlash(yM, jitter);
     emitStats();
   }
 
-  function clearRun(): void {
-    hits = [];
-    particles = [];
-    spawnAccumulator = 0;
-    waveTime = 0;
+  /** Wipe accumulated impacts without changing parameters or emission state. */
+  function clearAccumulator(): void {
+    hitCount = 0;
+    histogram.fill(0);
+    flashCount = 0;
+    flashCursor = 0;
     detectorFlash = { upper: -Infinity, lower: -Infinity };
-    lastRecord = null;
     clearHitLayer();
     emitStats();
   }
 
-  function spawnClassicalParticle(params: DoubleSlitParams): void {
-    const slit: Slit = rng() < 0.5 ? -1 : 1;
-    const targetYM = sampleWhichWayPosition(
-      rng,
-      HALF_SCREEN_M,
-      params.slitDistance,
-      slit,
-    );
-    particles.push({
-      targetYM,
-      t: 0,
-      travel: CLASSICAL_TRAVEL_SECONDS,
-      slit,
-      jitter: rng(),
-      recorded: false,
-    });
+  /** Clear screen and in-flight wavepackets after a state or geometry change. */
+  function resetRun(): void {
+    clearAccumulator();
+    activeCount = 0;
+    spawnAccumulator = 0;
+    waveTime = 0;
   }
 
-  function spawnQuantumParticle(params: DoubleSlitParams): void {
-    const targetYM = sampleInterferencePosition(rng, HALF_SCREEN_M, params);
-    particles.push({
-      targetYM,
-      t: 0,
-      travel: QUANTUM_TRAVEL_SECONDS,
-      jitter: rng(),
-    });
-  }
-
-  function updateParticles(dt: number, params: DoubleSlitParams): void {
-    const visual = visualModeFor(runState);
-    const isQuantum = visual === 'quantum';
-    const spawnRate = isQuantum
-      ? QUANTUM_SPAWN_RATE
-      : visual === 'collapsed'
-        ? WHICH_WAY_SPAWN_RATE
-        : CLASSICAL_SPAWN_RATE;
-    const maxParticles = isQuantum ? 120 : 180;
-    spawnAccumulator += dt * spawnRate;
-    while (spawnAccumulator >= 1 && particles.length < maxParticles) {
-      spawnAccumulator -= 1;
-      if (isQuantum) spawnQuantumParticle(params);
-      else spawnClassicalParticle(params);
+  function rebuildTheory(): void {
+    const params = currentParams();
+    const model = currentModel();
+    theoryIntegral = screenDensityIntegral(model, HALF_SCREEN_M, params);
+    curveTop = scene.top;
+    curveBottom = scene.bottom;
+    const pointCount = Math.max(48, Math.ceil(curveBottom - curveTop));
+    curvePoints = new Float32Array(pointCount);
+    for (let i = 0; i < pointCount; i += 1) {
+      const py = lerp(curveTop, curveBottom, i / (pointCount - 1));
+      const yM = ((py - scene.centerY) / scene.halfHeightPx) * HALF_SCREEN_M;
+      const density = Math.max(0, Math.min(1, densityAt(yM, params, model)));
+      curvePoints[i] = density;
     }
-    if (particles.length >= maxParticles) {
+  }
+
+  function spawnPacket(params: DoubleSlitParams): void {
+    if (activeCount >= MAX_ACTIVE_PACKETS) return;
+    const packet = packets[activeCount]!;
+    const model = currentModel();
+    let slit: Slit | null = null;
+    let targetYM: number;
+    if (model === 'decoupled') {
+      slit = rng() < 0.5 ? -1 : 1;
+      targetYM = sampleLocalizedSlitPosition(
+        rng,
+        HALF_SCREEN_M,
+        params.slitDistance,
+        slit,
+      );
+    } else {
+      targetYM = sampleScreenPosition(rng, HALF_SCREEN_M, params, model);
+    }
+    packet.targetYM = targetYM;
+    packet.t = 0;
+    packet.jitter = rng();
+    packet.slit = slit;
+    packet.recorded = false;
+    activeCount += 1;
+  }
+
+  function update(dt: number): void {
+    // Wave phase advances at a fixed rate in every state and flux setting.
+    waveTime += dt;
+    const params = currentParams();
+
+    // Flux controls only the emission rate, never propagation speed.
+    spawnAccumulator += dt * flux;
+    while (spawnAccumulator >= 1 && activeCount < MAX_ACTIVE_PACKETS) {
+      spawnAccumulator -= 1;
+      spawnPacket(params);
+    }
+    if (activeCount >= MAX_ACTIVE_PACKETS) {
       spawnAccumulator = Math.min(spawnAccumulator, 1);
     }
 
     const detectorsOn = detectorIsActive(runState);
-    for (let index = particles.length - 1; index >= 0; index -= 1) {
-      const particle = particles[index]!;
-      particle.t += dt / particle.travel;
+    const splitT = scene.splitT;
+    for (let index = activeCount - 1; index >= 0; index -= 1) {
+      const packet = packets[index]!;
+      packet.t += dt / FIXED_TRAVEL_SECONDS;
+
       if (
         detectorsOn &&
-        'slit' in particle &&
-        !particle.recorded &&
-        particle.t >= CLASSICAL_SPLIT
+        !packet.recorded &&
+        packet.slit !== null &&
+        packet.t >= splitT
       ) {
-        particle.recorded = true;
-        if (particle.slit < 0) {
+        packet.recorded = true;
+        if (packet.slit < 0) {
           detectorFlash.upper = waveTime;
-          lastRecord = { key: 'upper', at: waveTime };
         } else {
           detectorFlash.lower = waveTime;
-          lastRecord = { key: 'lower', at: waveTime };
         }
       }
-      if (particle.t >= 1) {
-        addHit(particle.targetYM);
-        particles[index] = particles[particles.length - 1]!;
-        particles.pop();
+
+      if (packet.t >= 1) {
+        addHit(packet.targetYM, packet.jitter);
+        // Swap-remove keeps the pool bounded with no array growth.
+        activeCount -= 1;
+        if (index !== activeCount) {
+          const last = packets[activeCount]!;
+          packets[activeCount] = packet;
+          packets[index] = last;
+        }
       }
     }
   }
 
-  function update(dt: number): void {
-    waveTime += dt;
-    if (visualModeFor(runState) === 'wave') return;
-    updateParticles(dt, currentParams());
-  }
-
   function detectorModules(params: DoubleSlitParams): DetectorModule[] {
     const compact = width < 430;
-    const moduleWidth = compact ? 15 : 19;
-    const moduleHeight = compact ? 18 : 22;
-    const lensR = compact ? 3.1 : 3.9;
-    const x = scene.barrierX + (compact ? 6 : 8);
+    const moduleWidth = compact ? 13 : 17;
+    const moduleHeight = compact ? 17 : 21;
+    const lensR = compact ? 2.9 : 3.6;
+    const x = scene.barrierX + (compact ? 4 : 6);
     const upperY = mapY(-params.slitDistance / 2);
     const lowerY = mapY(params.slitDistance / 2);
     const make = (
       slitY: number,
       flashKey: DetectorModule['flashKey'],
-      letter: DetectorModule['letter'],
+      label: DetectorModule['label'],
     ): DetectorModule => ({
       slitY,
       x,
@@ -462,130 +546,90 @@ export function mountDoubleSlitStage(
       lensY: slitY,
       lensR,
       flashKey,
-      letter,
+      label,
     });
-    return [make(upperY, 'upper', 'A'), make(lowerY, 'lower', 'B')];
-  }
-
-  function roundedRectPath(
-    x: number,
-    y: number,
-    rectWidth: number,
-    rectHeight: number,
-    radius: number,
-  ): void {
-    const r = Math.min(radius, rectWidth / 2, rectHeight / 2);
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + rectWidth - r, y);
-    ctx.quadraticCurveTo(x + rectWidth, y, x + rectWidth, y + r);
-    ctx.lineTo(x + rectWidth, y + rectHeight - r);
-    ctx.quadraticCurveTo(
-      x + rectWidth,
-      y + rectHeight,
-      x + rectWidth - r,
-      y + rectHeight,
-    );
-    ctx.lineTo(x + r, y + rectHeight);
-    ctx.quadraticCurveTo(x, y + rectHeight, x, y + rectHeight - r);
-    ctx.lineTo(x, y + r);
-    ctx.quadraticCurveTo(x, y, x + r, y);
-    ctx.closePath();
+    return [make(upperY, 'upper', 'D₁'), make(lowerY, 'lower', 'D₂')];
   }
 
   function drawDetectorHardware(params: DoubleSlitParams): void {
+    if (runState.barrier !== 'double') return;
+    const active = detectorIsActive(runState);
     const compact = width < 430;
+    ctx.save();
     for (const module of detectorModules(params)) {
-      ctx.save();
-      // Mount bracket from the barrier to the sensor housing.
-      ctx.strokeStyle = palette.borderStrong;
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = active ? palette.accent : palette.borderStrong;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(scene.barrierX, module.lensY);
       ctx.lineTo(module.x, module.lensY);
       ctx.stroke();
 
-      // Sensor housing.
       roundedRectPath(
+        ctx,
         module.x,
         module.y,
         module.width,
         module.height,
-        3.5,
+        3,
       );
       ctx.fillStyle = palette.surfaceRaised;
       ctx.fill();
-      ctx.strokeStyle = palette.accent;
+      ctx.strokeStyle = active ? palette.accent : palette.borderStrong;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(module.lensX, module.lensY, module.lensR, 0, TAU);
+      ctx.strokeStyle = active ? palette.accent : palette.muted;
       ctx.lineWidth = 1.1;
       ctx.stroke();
 
-      // Stylized sensor eye / lens.
-      ctx.beginPath();
-      ctx.ellipse(
-        module.lensX,
-        module.lensY,
-        module.lensR,
-        module.lensR * 0.72,
-        0,
-        0,
-        TAU,
-      );
-      ctx.strokeStyle = palette.accent;
-      ctx.lineWidth = 1.15;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(
-        module.lensX,
-        module.lensY,
-        Math.max(1.2, module.lensR * 0.36),
-        0,
-        TAU,
-      );
-      ctx.fillStyle = palette.accent;
-      ctx.fill();
+      if (active) {
+        ctx.beginPath();
+        ctx.arc(module.lensX, module.lensY, Math.max(1.1, module.lensR * 0.42), 0, TAU);
+        ctx.fillStyle = palette.accent;
+        ctx.fill();
+      }
 
-      // Path label beside the unit.
-      ctx.font = `600 ${compact ? 8 : 9}px ${palette.fontSans}`;
-      ctx.fillStyle = palette.textSecondary;
+      ctx.font = `600 ${compact ? 7.5 : 8.5}px ${palette.fontSans}`;
+      ctx.fillStyle = active ? palette.accent : palette.muted;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(module.letter, module.x + module.width + 4, module.lensY);
-      ctx.restore();
+      ctx.fillText(module.label, module.x + module.width + 3, module.lensY);
     }
+    ctx.restore();
   }
 
   function drawDetectorEffects(params: DoubleSlitParams): void {
+    if (!detectorIsActive(runState)) return;
     const modules = detectorModules(params);
-    const gap = scene.slitGapPx;
-    const beamPulse = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(waveTime * 5.5));
-
+    const gap = SLIT_GAP_PX;
+    const pulse = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(waveTime * 5.5));
+    ctx.save();
     for (const module of modules) {
-      ctx.save();
       ctx.strokeStyle = palette.accent;
       ctx.lineCap = 'round';
-
-      // Active detection beam across the open slit aperture.
       const beamTop = module.slitY - gap - 1;
       const beamBottom = module.slitY + gap + 1;
-      ctx.globalAlpha = 0.14 + 0.12 * beamPulse;
+
+      ctx.globalAlpha = 0.12 + 0.12 * pulse;
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(scene.barrierX, beamTop);
       ctx.lineTo(scene.barrierX, beamBottom);
       ctx.stroke();
 
-      ctx.globalAlpha = 0.55 + 0.35 * beamPulse;
-      ctx.lineWidth = 1.35;
+      ctx.globalAlpha = 0.55 + 0.35 * pulse;
+      ctx.lineWidth = 1.3;
       ctx.beginPath();
       ctx.moveTo(scene.barrierX, beamTop);
       ctx.lineTo(scene.barrierX, beamBottom);
       ctx.stroke();
 
-      // Pulsing optical sensor ring.
       const ringPhase =
-        (waveTime * 0.85 + (module.letter === 'B' ? 0.5 : 0)) % 1;
-      ctx.globalAlpha = (1 - ringPhase) * 0.32;
-      ctx.lineWidth = 1.1;
+        (waveTime * 0.85 + (module.flashKey === 'lower' ? 0.5 : 0)) % 1;
+      ctx.globalAlpha = (1 - ringPhase) * 0.3;
+      ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc(
         module.lensX,
@@ -596,215 +640,131 @@ export function mountDoubleSlitStage(
       );
       ctx.stroke();
 
-      // Brief optical flash when a particle is recorded at this slit.
       const flashStart =
-        module.flashKey === 'upper'
-          ? detectorFlash.upper
-          : detectorFlash.lower;
+        module.flashKey === 'upper' ? detectorFlash.upper : detectorFlash.lower;
       const age = waveTime - flashStart;
       if (age >= 0 && age < DETECTOR_FLASH_SECONDS) {
         const progress = age / DETECTOR_FLASH_SECONDS;
         const fade = 1 - progress;
-
         ctx.globalAlpha = fade * 0.9;
-        ctx.lineWidth = 1.7;
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.arc(
           module.lensX,
           module.lensY,
-          module.lensR + 3 + progress * 13,
+          module.lensR + 3 + progress * 12,
           0,
           TAU,
         );
         ctx.stroke();
 
         ctx.fillStyle = palette.accent;
-        ctx.globalAlpha = fade * 0.32;
-        ctx.beginPath();
-        ctx.arc(module.lensX, module.lensY, module.lensR + 4.5, 0, TAU);
-        ctx.fill();
-
         ctx.globalAlpha = fade;
-        ctx.lineWidth = 2.3;
         ctx.beginPath();
-        ctx.moveTo(scene.barrierX, beamTop - 1);
-        ctx.lineTo(scene.barrierX, beamBottom + 1);
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(
-          module.lensX,
-          module.lensY,
-          Math.max(1.6, module.lensR * 0.45),
-          0,
-          TAU,
-        );
+        ctx.arc(module.lensX, module.lensY, Math.max(1.5, module.lensR * 0.5), 0, TAU);
         ctx.fill();
-
       }
-      ctx.restore();
-    }
-  }
-
-  function drawApparatusLabels(): void {
-    const compact = width < 680;
-    const fontSize = width < 430 ? 8 : 9;
-    const lineGap = fontSize + 2.5;
-    const firstLineY = scene.labelY;
-    const headerSize = width < 430 ? 8 : 9;
-
-    ctx.save();
-    ctx.fillStyle = palette.muted;
-    ctx.font = `500 ${fontSize}px ${palette.fontSans}`;
-    ctx.textBaseline = 'middle';
-
-    if (!compact) {
-      ctx.textAlign = 'center';
-      ctx.fillText('Electron / Photon Emitter', scene.sourceX, firstLineY);
-      ctx.fillText('Double-slit Barrier', scene.barrierX, firstLineY);
-      ctx.fillText(
-        'Detection Screen',
-        scene.detectorLeft + scene.detectorWidth / 2,
-        firstLineY,
-      );
-    } else {
-      const sourceX = Math.max(5, scene.sourceX - (width < 430 ? 13 : 20));
-      ctx.textAlign = 'left';
-      ctx.fillText('Electron /', sourceX, firstLineY);
-      ctx.fillText('Photon Emitter', sourceX, firstLineY + lineGap);
-
-      ctx.textAlign = 'center';
-      ctx.fillText('Double-slit', scene.barrierX, firstLineY);
-      ctx.fillText('Barrier', scene.barrierX, firstLineY + lineGap);
-      ctx.fillText(
-        'Detection',
-        scene.detectorLeft + scene.detectorWidth / 2,
-        firstLineY,
-      );
-      ctx.fillText(
-        'Screen',
-        scene.detectorLeft + scene.detectorWidth / 2,
-        firstLineY + lineGap,
-      );
-    }
-
-    // Hit distribution graph header.
-    ctx.font = `600 ${headerSize}px ${palette.fontSans}`;
-    ctx.fillStyle = palette.textSecondary;
-    ctx.textAlign = 'right';
-    const headerY = Math.max(headerSize / 2 + 1, scene.top - 7);
-    ctx.fillText('Hit Distribution P(y)', width - 8, headerY);
-
-    // Detector active state and the most recent path registration.
-    if (detectorIsActive(runState)) {
-      const pulse = 0.65 + 0.35 * (0.5 + 0.5 * Math.sin(waveTime * 6));
-      ctx.fillStyle = palette.accent;
-      ctx.globalAlpha = pulse;
-      ctx.beginPath();
-      ctx.arc(12, headerY, 2.6, 0, TAU);
-      ctx.fill();
-      ctx.textAlign = 'left';
-      ctx.fillText('DETECTOR ACTIVE', 19, headerY);
-      const statusWidth = ctx.measureText('DETECTOR ACTIVE').width;
-
-      const recordAge = lastRecord ? waveTime - lastRecord.at : Infinity;
-      if (lastRecord && recordAge >= 0 && recordAge < DETECTOR_FLASH_SECONDS) {
-        const fade = 1 - recordAge / DETECTOR_FLASH_SECONDS;
-        const letter = lastRecord.key === 'upper' ? 'A' : 'B';
-        ctx.globalAlpha = Math.min(1, fade * 1.4);
-        ctx.fillText(`${letter} RECORDED`, 19 + statusWidth + 8, headerY);
-      }
-      ctx.globalAlpha = 1;
     }
     ctx.restore();
   }
 
-  function drawStructure(): void {
+  function drawStructure(params: DoubleSlitParams): void {
     ctx.fillStyle = palette.bg;
     ctx.fillRect(0, 0, width, height);
 
-    const params = currentParams();
-    const slitUpperY = mapY(-params.slitDistance / 2);
-    const slitLowerY = mapY(params.slitDistance / 2);
-    const gap = scene.slitGapPx;
-
-    // Detector strip and its outline.
+    // Phosphor plate surface.
     ctx.fillStyle = palette.surface;
-    ctx.fillRect(
-      scene.detectorLeft,
-      scene.top,
-      scene.detectorWidth,
-      scene.bottom - scene.top,
-    );
-    ctx.strokeStyle = palette.border;
+    ctx.fillRect(scene.plateX, scene.top, scene.plateWidth, scene.bottom - scene.top);
+    ctx.strokeStyle = palette.borderStrong;
     ctx.lineWidth = 1;
     ctx.strokeRect(
-      scene.detectorLeft + 0.5,
+      scene.plateX + 0.5,
       scene.top + 0.5,
-      scene.detectorWidth - 1,
+      scene.plateWidth - 1,
       scene.bottom - scene.top - 1,
     );
 
-    // Intensity curve baseline.
-    ctx.save();
-    ctx.globalAlpha = 0.45;
+    // Plot baseline.
+    ctx.strokeStyle = palette.border;
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(scene.curveBaseX + 0.5, scene.top);
-    ctx.lineTo(scene.curveBaseX + 0.5, scene.bottom);
+    ctx.moveTo(scene.plotBaseX + 0.5, scene.top);
+    ctx.lineTo(scene.plotBaseX + 0.5, scene.bottom);
+    ctx.stroke();
+
+    // Central-axis reference tick behind the plate and plot.
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = palette.borderStrong;
+    ctx.setLineDash([2, 4]);
+    ctx.beginPath();
+    ctx.moveTo(scene.plateX + scene.plateWidth, scene.centerY);
+    ctx.lineTo(scene.plotBaseX + scene.plotReach, scene.centerY);
     ctx.stroke();
     ctx.restore();
 
-    // Barrier with two open slits.
+    // Barrier segments around the open aperture(s).
+    const gap = SLIT_GAP_PX;
+    const gapCenters =
+      runState.barrier === 'single'
+        ? [scene.centerY]
+        : [mapY(-params.slitDistance / 2), mapY(params.slitDistance / 2)];
     ctx.strokeStyle = palette.borderStrong;
     ctx.lineWidth = 3;
     ctx.lineCap = 'butt';
     ctx.beginPath();
-    ctx.moveTo(scene.barrierX, scene.top);
-    ctx.lineTo(scene.barrierX, Math.max(scene.top, slitUpperY - gap));
-    ctx.moveTo(scene.barrierX, Math.min(scene.bottom, slitUpperY + gap));
-    ctx.lineTo(scene.barrierX, Math.max(scene.top, slitLowerY - gap));
-    ctx.moveTo(scene.barrierX, Math.min(scene.bottom, slitLowerY + gap));
-    ctx.lineTo(scene.barrierX, scene.bottom);
+    let cursor = scene.top;
+    for (const gapY of gapCenters) {
+      const gapTop = Math.max(scene.top, gapY - gap);
+      const gapBottom = Math.min(scene.bottom, gapY + gap);
+      if (gapTop > cursor + 0.5) {
+        ctx.moveTo(scene.barrierX, cursor);
+        ctx.lineTo(scene.barrierX, gapTop);
+      }
+      cursor = Math.max(cursor, gapBottom);
+    }
+    if (cursor < scene.bottom - 0.5) {
+      ctx.moveTo(scene.barrierX, cursor);
+      ctx.lineTo(scene.barrierX, scene.bottom);
+    }
     ctx.stroke();
 
-    // Source marker.
+    // Electron emitter marker.
     ctx.save();
     ctx.strokeStyle = palette.textSecondary;
     ctx.fillStyle = palette.accent;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc(scene.sourceX, scene.centerY, 6, 0, TAU);
+    ctx.arc(scene.sourceX, scene.centerY, 5.5, 0, TAU);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(scene.sourceX, scene.centerY, 2.2, 0, TAU);
+    ctx.arc(scene.sourceX, scene.centerY, 2, 0, TAU);
     ctx.fill();
     ctx.restore();
-
-    // Physical which-way detector units mounted at the two slits.
-    if (detectorIsActive(runState)) drawDetectorHardware(params);
   }
 
-  function drawWave(): void {
-    const params = currentParams();
-    const visualSpacing = Math.max(
-      12,
-      Math.min(36, WAVELENGTH_PM * 0.36),
-    );
-    const sourcePhase = (waveTime * 46) % visualSpacing;
-    const secondaryPhase = (waveTime * 40) % visualSpacing;
+  function waveArcSpacing(): number {
+    return Math.max(13, Math.min(28, width * 0.035));
+  }
 
-    // Source wavefronts, clipped to the region left of the barrier.
+  function drawWaveField(params: DoubleSlitParams): void {
+    const model = currentModel();
+    const spacing = waveArcSpacing();
+    const phaseOffset = (waveTime * PHASE_SPEED_PX_PER_S) % spacing;
+    const double = runState.barrier === 'double';
+
+    // Incident wavefunction between emitter and barrier.
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, scene.top, scene.barrierX, scene.bottom - scene.top);
     ctx.clip();
     ctx.strokeStyle = palette.accent;
-    ctx.lineWidth = 1.4;
-    ctx.globalAlpha = 0.3;
+    ctx.lineWidth = 1.15;
+    ctx.globalAlpha = 0.15;
     ctx.beginPath();
     const maxSourceRadius =
       Math.hypot(scene.barrierX - scene.sourceX, height / 2) + 8;
-    for (let r = sourcePhase + 5; r <= maxSourceRadius; r += visualSpacing) {
+    for (let r = phaseOffset + 5; r <= maxSourceRadius; r += spacing) {
       ctx.moveTo(scene.sourceX, scene.centerY - r);
       ctx.arc(
         scene.sourceX,
@@ -817,32 +777,28 @@ export function mountDoubleSlitStage(
     ctx.stroke();
     ctx.restore();
 
-    // Secondary circular waves from the two slits, clipped to the chamber.
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(
-      scene.barrierX,
-      scene.top,
-      scene.detectorLeft - scene.barrierX,
-      scene.bottom - scene.top,
-    );
-    ctx.clip();
-    ctx.strokeStyle = palette.accent;
-    ctx.lineWidth = 1.3;
-    ctx.globalAlpha = 0.26;
-
-    const slitUpperY = mapY(-params.slitDistance / 2);
-    const slitLowerY = mapY(params.slitDistance / 2);
-    const chamberWidth = scene.detectorLeft - scene.barrierX;
+    // Coherent spatial wave from the open slit(s), clipped to the chamber.
+    const slitYs = double
+      ? [mapY(-params.slitDistance / 2), mapY(params.slitDistance / 2)]
+      : [scene.centerY];
+    const chamberWidth = scene.plateX - scene.barrierX;
     const maxRadius =
       Math.hypot(
         chamberWidth,
-        Math.max(scene.centerY, height - scene.centerY),
+        Math.max(scene.centerY - scene.top, scene.bottom - scene.centerY),
       ) + 10;
-
-    for (const slitY of [slitUpperY, slitLowerY]) {
+    const alpha =
+      model === 'coherent' ? 0.19 : model === 'single' ? 0.2 : 0.105;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(scene.barrierX, scene.top, chamberWidth, scene.bottom - scene.top);
+    ctx.clip();
+    ctx.strokeStyle = palette.accent;
+    ctx.lineWidth = 1.1;
+    ctx.globalAlpha = alpha;
+    for (const slitY of slitYs) {
       ctx.beginPath();
-      for (let r = secondaryPhase + 5; r <= maxRadius; r += visualSpacing) {
+      for (let r = phaseOffset + 5; r <= maxRadius; r += spacing) {
         ctx.moveTo(scene.barrierX, slitY - r);
         ctx.arc(scene.barrierX, slitY, r, -Math.PI / 2, Math.PI / 2);
       }
@@ -851,135 +807,214 @@ export function mountDoubleSlitStage(
     ctx.restore();
   }
 
-  function drawClassicalParticle(particle: ClassicalParticle, params: DoubleSlitParams): void {
-    const slitYM = (particle.slit * params.slitDistance) / 2;
-    const endX = scene.detectorLeft + scene.detectorWidth * 0.5;
-    let x: number;
-    let yM: number;
-    if (particle.t < CLASSICAL_SPLIT) {
-      const u = particle.t / CLASSICAL_SPLIT;
-      x = lerp(scene.sourceX, scene.barrierX, u);
-      yM = lerp(0, slitYM, u);
-    } else {
-      const u = (particle.t - CLASSICAL_SPLIT) / (1 - CLASSICAL_SPLIT);
-      x = lerp(scene.barrierX, endX, u);
-      yM = lerp(slitYM, particle.targetYM, u);
-    }
-    const y = mapY(yM);
-
-    ctx.fillStyle = palette.accent;
-    ctx.globalAlpha = 0.88;
-    ctx.beginPath();
-    ctx.arc(x, y, 2.1, 0, TAU);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
-
-  function drawQuantumParticle(particle: QuantumParticle, params: DoubleSlitParams): void {
-    const endX = scene.detectorLeft + scene.detectorWidth * 0.5;
-    const split = 0.36;
-    const slitYPositions = [
-      -params.slitDistance / 2,
-      params.slitDistance / 2,
-    ];
-
-    ctx.fillStyle = palette.accent;
-    for (const slitYM of slitYPositions) {
-      let x: number;
-      let yM: number;
-      if (particle.t < split) {
-        const u = particle.t / split;
-        x = lerp(scene.sourceX, scene.barrierX, u);
-        yM = lerp(0, slitYM, u);
-      } else {
-        const u = (particle.t - split) / (1 - split);
-        x = lerp(scene.barrierX, endX, u);
-        yM = lerp(slitYM, particle.targetYM, u);
-      }
-      ctx.globalAlpha = 0.3;
-      ctx.beginPath();
-      ctx.arc(x, mapY(yM), 1.7, 0, TAU);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-  }
-
-  function drawParticles(): void {
-    const params = currentParams();
-    ctx.fillStyle = palette.accent;
-    if (visualModeFor(runState) === 'quantum') {
-      for (const particle of particles as QuantumParticle[]) {
-        drawQuantumParticle(particle, params);
-      }
-      return;
-    }
-    for (const particle of particles as ClassicalParticle[]) {
-      drawClassicalParticle(particle, params);
-    }
-  }
-
-  function drawCurve(): void {
-    const params = currentParams();
-    const visual = visualModeFor(runState);
-    const isWave = visual === 'wave';
-    const isQuantum = visual === 'quantum';
-    const baseX = scene.curveBaseX;
-    const radius = scene.curveReach;
-
-    const intensityAt = (yM: number): number => {
-      if (visual === 'classical' || visual === 'collapsed') {
-        return Math.min(1, whichWayIntensity(yM, params.slitDistance) * 2);
-      }
-      return screenInterferenceIntensity(yM, params);
-    };
-
-    const fillAlpha = isQuantum ? 0 : isWave ? 0.13 : 0.1;
-    const strokeAlpha = isQuantum ? 0.32 : 0.9;
-    const lineWidth = isQuantum ? 1.3 : 1.9;
-
-    ctx.beginPath();
-    ctx.moveTo(baseX, scene.top);
-    const step = 1;
-    for (let py = scene.top; py <= scene.bottom; py += step) {
-      const yM = ((py - scene.centerY) / scene.halfHeightPx) * HALF_SCREEN_M;
-      const intensity = Math.min(1, Math.max(0, intensityAt(yM)));
-      ctx.lineTo(baseX + intensity * radius, py);
-    }
+  function drawWavepacketBlob(x: number, y: number, alpha: number): void {
+    if (x < scene.sourceX - 6 || x > scene.plateX + 2) return;
     ctx.save();
     ctx.strokeStyle = palette.accent;
-    ctx.lineWidth = lineWidth;
-    ctx.globalAlpha = strokeAlpha;
-    ctx.lineJoin = 'round';
+    ctx.fillStyle = palette.accent;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 1.05;
+    ctx.beginPath();
+    ctx.arc(x, y, 3.2, 0, TAU);
     ctx.stroke();
+    ctx.globalAlpha = alpha * 0.55;
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, TAU);
+    ctx.stroke();
+    ctx.globalAlpha = alpha * 0.9;
+    ctx.beginPath();
+    ctx.arc(x, y, 1.15, 0, TAU);
+    ctx.fill();
     ctx.restore();
+  }
 
-    if (fillAlpha > 0) {
-      ctx.lineTo(baseX, scene.bottom);
-      ctx.closePath();
+  function drawWavepackets(params: DoubleSlitParams): void {
+    if (activeCount === 0) return;
+    const model = currentModel();
+    const splitT = scene.splitT;
+    const upperY = mapY(-params.slitDistance / 2);
+    const lowerY = mapY(params.slitDistance / 2);
+
+    for (let index = 0; index < activeCount; index += 1) {
+      const packet = packets[index]!;
+      if (packet.t < splitT) {
+        const u = Math.min(1, packet.t / splitT);
+        const x = lerp(scene.sourceX, scene.barrierX, u);
+        const fade = Math.sin(Math.min(1, u) * Math.PI) * 0.35 + 0.2;
+        drawWavepacketBlob(x, scene.centerY, fade);
+        continue;
+      }
+
+      const u = Math.min(1, (packet.t - splitT) / (1 - splitT));
+      const targetY = mapY(packet.targetYM);
+      const endX = scene.plateX;
+      if (model === 'coherent') {
+        // Both path amplitudes remain present until one localized click occurs.
+        const xUpper = lerp(scene.barrierX, endX, u);
+        const yUpper = lerp(upperY, targetY, u);
+        const xLower = lerp(scene.barrierX, endX, u);
+        const yLower = lerp(lowerY, targetY, u);
+        drawWavepacketBlob(xUpper, yUpper, 0.34);
+        drawWavepacketBlob(xLower, yLower, 0.34);
+      } else {
+        const slitY =
+          model === 'single'
+            ? scene.centerY
+            : packet.slit === -1
+              ? upperY
+              : lowerY;
+        const x = lerp(scene.barrierX, endX, u);
+        const y = lerp(slitY, targetY, u);
+        drawWavepacketBlob(x, y, 0.52);
+      }
+    }
+  }
+
+  function drawHitLayerImage(): void {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(hitLayer, 0, 0);
+    ctx.restore();
+  }
+
+  function drawFlashes(): void {
+    if (flashCount === 0) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let index = 0; index < flashCount; index += 1) {
+      const age = waveTime - flashAt[index]!;
+      if (age < 0 || age >= FLASH_SECONDS) continue;
+      const progress = age / FLASH_SECONDS;
+      const fade = 1 - progress;
+      const x = plateXForJitter(flashJitter[index]!);
+      const y = mapY(flashY[index]!);
+
+      ctx.fillStyle = palette.accent;
+      ctx.globalAlpha = fade * 0.95;
+      ctx.beginPath();
+      ctx.arc(x, y, 1.4 + 1.8 * fade, 0, TAU);
+      ctx.fill();
+
+      ctx.strokeStyle = palette.accent;
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = fade * 0.65;
+      ctx.beginPath();
+      ctx.arc(x, y, 3 + progress * 9, 0, TAU);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawDistribution(): void {
+    const left = scene.plotBaseX;
+    const reach = scene.plotReach;
+
+    if (hitCount > 0 && theoryIntegral > 0) {
+      const binWidthM = (2 * HALF_SCREEN_M) / HISTOGRAM_BINS;
       ctx.save();
       ctx.fillStyle = palette.accent;
-      ctx.globalAlpha = fillAlpha;
-      ctx.fill();
+      ctx.globalAlpha = 0.26;
+      for (let bin = 0; bin < HISTOGRAM_BINS; bin += 1) {
+        const count = histogram[bin]!;
+        if (count === 0) continue;
+        const density = (count / hitCount) * (theoryIntegral / binWidthM);
+        const barWidth = Math.max(0.8, Math.min(1.05, density) * reach);
+        const y0 = -HALF_SCREEN_M + bin * binWidthM;
+        const y1 = y0 + binWidthM;
+        const topPx = Math.max(scene.top, mapY(y0));
+        const bottomPx = Math.min(scene.bottom, mapY(y1));
+        ctx.fillRect(left, topPx, barWidth, Math.max(1, bottomPx - topPx - 0.6));
+      }
       ctx.restore();
     }
+
+    // Exact theoretical density P(y), peak normalized to 1.
+    ctx.save();
+    ctx.strokeStyle = palette.accent;
+    ctx.lineWidth = 1.5;
+    ctx.lineJoin = 'round';
+    ctx.globalAlpha = 0.96;
+    ctx.beginPath();
+    for (let index = 0; index < curvePoints.length; index += 1) {
+      const py = lerp(curveTop, curveBottom, index / (curvePoints.length - 1));
+      const px = left + curvePoints[index]! * reach;
+      if (index === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawApparatusLabels(): void {
+    const compact = width < 640;
+    const narrow = width < 460;
+    const fontSize = width < 430 ? 8 : 9;
+    ctx.save();
+    ctx.textBaseline = 'middle';
+
+    // Top-left regime readout.
+    const regimeLabel =
+      runState.barrier === 'single'
+        ? narrow
+          ? 'Single slit'
+          : 'Single slit · diffraction'
+        : runState.detector === 'coherent'
+          ? narrow
+            ? 'Double slit · D=0'
+            : 'Double slit · D = 0 · coherent'
+          : narrow
+            ? 'Double slit · D=1'
+            : 'Double slit · D = 1 · decohered';
+    ctx.font = `600 ${width < 430 ? 8 : 9.5}px ${palette.fontSans}`;
+    ctx.fillStyle = detectorIsActive(runState)
+      ? palette.accent
+      : palette.textSecondary;
+    ctx.textAlign = 'left';
+    ctx.fillText(regimeLabel, 8, scene.headerY);
+
+    // Top-right cumulative hit counter.
+    ctx.fillStyle = palette.textSecondary;
+    ctx.textAlign = 'right';
+    ctx.fillText(
+      narrow ? `P(y) · N=${hitCount}` : `P(y) curve · N = ${hitCount} hits`,
+      width - 8,
+      scene.headerY,
+    );
+
+    // Bottom apparatus labels.
+    ctx.fillStyle = palette.muted;
+    ctx.font = `500 ${fontSize}px ${palette.fontSans}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(compact ? 'Source' : 'Electron source', scene.sourceX, scene.labelY);
+    ctx.fillText('Barrier', scene.barrierX, scene.labelY);
+    ctx.fillText(
+      compact ? 'Phosphor' : 'Phosphor plate',
+      scene.plateX + scene.plateWidth / 2,
+      scene.labelY,
+    );
+    ctx.fillText(
+      compact ? 'P(y) & hits' : 'Probability density P(y) & hit histogram',
+      scene.plotBaseX + scene.plotReach / 2,
+      scene.labelY,
+    );
+    ctx.restore();
   }
 
   function draw(): void {
     scene = computeScene();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalAlpha = 1;
-    drawStructure();
+    ctx.globalCompositeOperation = 'source-over';
 
-    // Detector hits sit on their own bitmap layer for cheap accumulation.
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(hitLayer, 0, 0);
-    ctx.restore();
-
-    if (visualModeFor(runState) === 'wave') drawWave();
-    else drawParticles();
-    if (detectorIsActive(runState)) drawDetectorEffects(currentParams());
-    drawCurve();
+    const params = currentParams();
+    drawStructure(params);
+    drawWaveField(params);
+    drawWavepackets(params);
+    drawHitLayerImage();
+    drawDetectorHardware(params);
+    drawDetectorEffects(params);
+    drawFlashes();
+    drawDistribution();
     drawApparatusLabels();
   }
 
@@ -997,6 +1032,7 @@ export function mountDoubleSlitStage(
     hitLayer.height = pixelHeight;
     scene = computeScene();
     redrawHitLayer();
+    rebuildTheory();
     draw();
   }
 
@@ -1012,7 +1048,7 @@ export function mountDoubleSlitStage(
 
     const dt = Math.min(Math.max((now - lastFrame) / 1000, 0), 0.05);
     lastFrame = now;
-    update(dt * rate);
+    update(dt);
     draw();
   }
 
@@ -1035,12 +1071,14 @@ export function mountDoubleSlitStage(
     else if (controls.playing) start();
   }
 
-  function setSlitDistance(nextD: number): void {
-    if (nextD === slitDistanceUm) return;
+  function applyGeometry(nextD: number, nextLambda: number): boolean {
+    if (nextD === slitDistanceUm && nextLambda === wavelengthPm) return false;
     slitDistanceUm = nextD;
-    clearRun();
+    wavelengthPm = nextLambda;
+    resetRun();
     updateReadout();
-    draw();
+    rebuildTheory();
+    return true;
   }
 
   updateReadout();
@@ -1050,13 +1088,15 @@ export function mountDoubleSlitStage(
   const unsubscribeRunState = controller.subscribeRunState((next) => {
     runState = next;
     syncAria();
-    clearRun();
+    resetRun();
+    updateReadout();
+    rebuildTheory();
     draw();
   });
 
   const unsubscribeControls = controller.subscribeControls((next) => {
-    const reset = next.resetToken !== lastResetToken;
-    lastResetToken = next.resetToken;
+    const clearRequested = next.clearToken !== lastClearToken;
+    lastClearToken = next.clearToken;
     controls = next;
 
     const nextD = quantize(
@@ -1066,20 +1106,26 @@ export function mountDoubleSlitStage(
       DOUBLE_SLIT_CONFIG.slitDistance.stepUm,
       slitDistanceUm,
     );
-    const nextRate = quantize(
-      next.params.rate ?? rate,
-      DOUBLE_SLIT_CONFIG.rate.min,
-      DOUBLE_SLIT_CONFIG.rate.max,
-      DOUBLE_SLIT_CONFIG.rate.step,
-      rate,
+    const nextLambda = quantize(
+      next.params.lambda ?? wavelengthPm,
+      DOUBLE_SLIT_CONFIG.wavelength.minPm,
+      DOUBLE_SLIT_CONFIG.wavelength.maxPm,
+      DOUBLE_SLIT_CONFIG.wavelength.stepPm,
+      wavelengthPm,
     );
-    rate = nextRate;
-    if (nextD !== slitDistanceUm) {
-      setSlitDistance(nextD);
-    }
+    const nextFlux = quantize(
+      next.params.flux ?? flux,
+      DOUBLE_SLIT_CONFIG.flux.min,
+      DOUBLE_SLIT_CONFIG.flux.max,
+      DOUBLE_SLIT_CONFIG.flux.step,
+      flux,
+    );
+    flux = nextFlux;
 
-    if (reset) {
-      clearRun();
+    if (applyGeometry(nextD, nextLambda)) {
+      draw();
+    } else if (clearRequested) {
+      clearAccumulator();
       draw();
     }
     if (controls.playing) start();
@@ -1102,17 +1148,6 @@ export function mountDoubleSlitStage(
   document.addEventListener('visibilitychange', onVisibilityChange);
 
   return {
-    setSlitDistanceUm(value: number) {
-      const next = quantize(
-        value,
-        DOUBLE_SLIT_CONFIG.slitDistance.minUm,
-        DOUBLE_SLIT_CONFIG.slitDistance.maxUm,
-        DOUBLE_SLIT_CONFIG.slitDistance.stepUm,
-        slitDistanceUm,
-      );
-      setSlitDistance(next);
-    },
-    getSlitDistanceUm: () => slitDistanceUm,
     destroy() {
       stop();
       resizeObserver.disconnect();

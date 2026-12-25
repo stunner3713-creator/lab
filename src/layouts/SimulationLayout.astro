@@ -9,9 +9,10 @@ import type {
 import { relativeBase } from '../lib/routes';
 import { pageTitle } from '../lib/site';
 
-interface CoreParadox {
+interface Brief {
   title: string;
-  points: readonly string[];
+  lead?: string;
+  points?: readonly string[];
 }
 
 interface Props {
@@ -20,7 +21,7 @@ interface Props {
   description: string;
   summary?: string;
   activeTopic?: string;
-  paradox: CoreParadox;
+  brief?: Brief;
   reference?: SimulationReference;
 }
 
@@ -30,7 +31,7 @@ const {
   description,
   summary,
   activeTopic,
-  paradox,
+  brief,
   reference,
 } = Astro.props;
 
@@ -74,21 +75,26 @@ const base = relativeBase(Astro.url.pathname);
         <slot name="controls" />
       </section>
 
-      <section class="explanation" aria-labelledby="core-paradox-heading">
-        <h2 id="core-paradox-heading">{paradox.title}</h2>
-        <ol class="paradox-list">
-          {
-            paradox.points.map((point, index) => (
-              <li>
-                <span class="paradox-number" aria-hidden="true">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                <p>{point}</p>
-              </li>
-            ))
-          }
-        </ol>
-      </section>
+      {
+        brief && (
+          <section class="explanation" aria-labelledby="core-paradox-heading">
+            <h2 id="core-paradox-heading">{brief.title}</h2>
+            {brief.lead && <p class="brief-lead">{brief.lead}</p>}
+            {brief.points && brief.points.length > 0 && (
+              <ol class="paradox-list">
+                {brief.points.map((point, index) => (
+                  <li>
+                    <span class="paradox-number" aria-hidden="true">
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
+                    <p>{point}</p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        )
+      }
 
       {
         preparedReference && (
@@ -221,6 +227,15 @@ const base = relativeBase(Astro.url.pathname);
   .reference h2 {
     font-size: clamp(1.35rem, 2.5vw, 1.75rem);
     margin-bottom: 0.85rem;
+  }
+
+  .brief-lead {
+    max-width: 74ch;
+    margin-bottom: 1rem;
+    padding-bottom: 0.9rem;
+    font-size: 1.02rem;
+    color: var(--color-text);
+    border-bottom: 1px solid var(--color-border);
   }
 
   .paradox-list {

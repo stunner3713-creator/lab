@@ -4,7 +4,7 @@ import SimulationLayout from '../../../layouts/SimulationLayout.astro';
 import DoubleSlitStage from '../../../components/DoubleSlitStage.astro';
 import DoubleSlitControls from '../../../components/DoubleSlitControls.astro';
 import {
-  DOUBLE_SLIT_PARADOX,
+  DOUBLE_SLIT_BRIEF,
   DOUBLE_SLIT_REFERENCE,
 } from '../../../data/double-slit';
 
@@ -35,7 +35,7 @@ if (entry.id !== 'double-slit') {
   discipline={`${entry.data.field} · ${entry.data.category}`}
   description={entry.data.summary}
   summary={entry.data.summary}
-  paradox={DOUBLE_SLIT_PARADOX}
+  brief={DOUBLE_SLIT_BRIEF}
   reference={DOUBLE_SLIT_REFERENCE}
   activeTopic={entry.id}
 >

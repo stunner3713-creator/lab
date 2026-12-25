@@ -1,164 +1,160 @@
 import { describe, expect, it } from 'vitest';
 import {
-  COLLAPSE_MESSAGE,
+  BARRIER_CONFIGS,
+  DECOHERENCE_MESSAGE,
   DEFAULT_RUN_STATE,
-  OBSERVER_TOGGLES,
-  SOURCE_MODES,
-  collapseMessageFor,
+  DETECTOR_STATES,
+  decoherenceMessageFor,
+  densityModelFor,
   detectorIsActive,
-  isObserverToggle,
-  isSourceMode,
-  nextObserverToggle,
-  parseObserverToggle,
-  parseSourceMode,
+  detectorValue,
+  isBarrierConfig,
+  isDetectorState,
+  normalizeRunState,
+  parseBarrierConfig,
+  parseDetectorState,
   patternFor,
   runStateEquals,
-  selectSource,
-  toggleObserver,
-  visualModeFor,
+  selectBarrier,
+  selectDetector,
+  toggleDetector,
   type DoubleSlitRunState,
 } from './explorable-state';
 
 const state = (
-  source: DoubleSlitRunState['source'],
-  observer: DoubleSlitRunState['observer'],
-): DoubleSlitRunState => ({ source, observer });
+  barrier: DoubleSlitRunState['barrier'],
+  detector: DoubleSlitRunState['detector'],
+): DoubleSlitRunState => ({ barrier, detector });
 
-describe('SourceMode and ObserverToggle defaults', () => {
-  it('starts with quantum electrons and the observer off', () => {
-    expect(DEFAULT_RUN_STATE).toEqual({ source: 'quantum', observer: 'off' });
-    expect(SOURCE_MODES).toEqual(['classical', 'wave', 'quantum']);
-    expect(OBSERVER_TOGGLES).toEqual(['off', 'on']);
+describe('BarrierConfig and DetectorState defaults', () => {
+  it('starts with a coherent double slit', () => {
+    expect(DEFAULT_RUN_STATE).toEqual({
+      barrier: 'double',
+      detector: 'coherent',
+    });
+    expect(BARRIER_CONFIGS).toEqual(['single', 'double']);
+    expect(DETECTOR_STATES).toEqual(['coherent', 'decoupled']);
   });
 
-  it('recognizes only valid modes and toggles', () => {
-    expect(isSourceMode('classical')).toBe(true);
-    expect(isSourceMode('wave')).toBe(true);
-    expect(isSourceMode('quantum')).toBe(true);
-    expect(isSourceMode('which-way')).toBe(false);
-    expect(isSourceMode('')).toBe(false);
-    expect(isSourceMode(null)).toBe(false);
-
-    expect(isObserverToggle('off')).toBe(true);
-    expect(isObserverToggle('on')).toBe(true);
-    expect(isObserverToggle('true')).toBe(false);
-    expect(isObserverToggle(undefined)).toBe(false);
+  it('recognizes only valid barrier and detector values', () => {
+    expect(isBarrierConfig('single')).toBe(true);
+    expect(isBarrierConfig('double')).toBe(true);
+    expect(isBarrierConfig('triple')).toBe(false);
+    expect(isBarrierConfig(null)).toBe(false);
+    expect(isDetectorState('coherent')).toBe(true);
+    expect(isDetectorState('decoupled')).toBe(true);
+    expect(isDetectorState('on')).toBe(false);
+    expect(isDetectorState(undefined)).toBe(false);
   });
 
   it('parses URL params tolerantly and falls back to defaults', () => {
-    expect(parseSourceMode('classical')).toBe('classical');
-    expect(parseSourceMode('wave')).toBe('wave');
-    expect(parseSourceMode('quantum')).toBe('quantum');
-    expect(parseSourceMode('bogus')).toBe('quantum');
-    expect(parseSourceMode(null)).toBe('quantum');
+    expect(parseBarrierConfig('single')).toBe('single');
+    expect(parseBarrierConfig('double')).toBe('double');
+    expect(parseBarrierConfig('1')).toBe('single');
+    expect(parseBarrierConfig('bogus')).toBe('double');
+    expect(parseBarrierConfig(null)).toBe('double');
 
-    expect(parseObserverToggle('on')).toBe('on');
-    expect(parseObserverToggle('off')).toBe('off');
-    expect(parseObserverToggle('1')).toBe('off');
-    expect(parseObserverToggle(null)).toBe('off');
-  });
-});
-
-describe('visualModeFor', () => {
-  it('leaves classical particles as classical for either observer state', () => {
-    expect(visualModeFor(state('classical', 'off'))).toBe('classical');
-    expect(visualModeFor(state('classical', 'on'))).toBe('classical');
+    expect(parseDetectorState('1')).toBe('decoupled');
+    expect(parseDetectorState('decoupled')).toBe('decoupled');
+    expect(parseDetectorState('on')).toBe('decoupled');
+    expect(parseDetectorState('0')).toBe('coherent');
+    expect(parseDetectorState('coherent')).toBe('coherent');
+    expect(parseDetectorState('bogus')).toBe('coherent');
+    expect(parseDetectorState(null)).toBe('coherent');
   });
 
-  it('leaves a continuous wave as a wave for either observer state', () => {
-    expect(visualModeFor(state('wave', 'off'))).toBe('wave');
-    expect(visualModeFor(state('wave', 'on'))).toBe('wave');
-  });
-
-  it('keeps quantum unobserved and collapses it when watched', () => {
-    expect(visualModeFor(state('quantum', 'off'))).toBe('quantum');
-    expect(visualModeFor(state('quantum', 'on'))).toBe('collapsed');
-  });
-});
-
-describe('patternFor', () => {
-  it('maps collapsed and classical states to two bands', () => {
-    expect(patternFor(state('classical', 'off'))).toBe('bands');
-    expect(patternFor(state('classical', 'on'))).toBe('bands');
-    expect(patternFor(state('quantum', 'on'))).toBe('bands');
-  });
-
-  it('maps wave and unobserved quantum states to interference', () => {
-    expect(patternFor(state('wave', 'off'))).toBe('interference');
-    expect(patternFor(state('wave', 'on'))).toBe('interference');
-    expect(patternFor(state('quantum', 'off'))).toBe('interference');
-  });
-});
-
-describe('detectorIsActive', () => {
-  it('follows the observer toggle in every source mode', () => {
-    expect(detectorIsActive(state('quantum', 'off'))).toBe(false);
-    expect(detectorIsActive(state('quantum', 'on'))).toBe(true);
-    expect(detectorIsActive(state('classical', 'on'))).toBe(true);
-    expect(detectorIsActive(state('wave', 'on'))).toBe(true);
+  it('canonicalizes a single slit to the coherent state', () => {
+    expect(normalizeRunState(state('single', 'decoupled'))).toEqual(
+      state('single', 'coherent'),
+    );
+    expect(normalizeRunState(state('double', 'decoupled'))).toEqual(
+      state('double', 'decoupled'),
+    );
   });
 });
 
 describe('transition helpers', () => {
-  it('toggles the observer switch and returns new state objects', () => {
-    const before = state('quantum', 'off');
-    const after = toggleObserver(before);
-    expect(after).toEqual({ source: 'quantum', observer: 'on' });
-    expect(before).toEqual({ source: 'quantum', observer: 'off' });
-    expect(nextObserverToggle('on')).toBe('off');
-    expect(nextObserverToggle('off')).toBe('on');
+  it('returns new state objects and keeps equality by value', () => {
+    const before = state('double', 'coherent');
+    const after = selectDetector(before, 'decoupled');
+    expect(after).toEqual(state('double', 'decoupled'));
+    expect(before).toEqual(state('double', 'coherent'));
+    expect(runStateEquals(after, state('double', 'decoupled'))).toBe(true);
+    expect(runStateEquals(after, before)).toBe(false);
+    expect(selectDetector(before, 'coherent')).toBe(before);
   });
 
-  it('switches only the source and keeps the observer setting', () => {
-    const before = state('quantum', 'on');
-    const after = selectSource(before, 'wave');
-    expect(after).toEqual({ source: 'wave', observer: 'on' });
-    expect(selectSource(before, 'quantum')).toBe(before);
-  });
-
-  it('compares states by value', () => {
-    expect(runStateEquals(state('quantum', 'off'), state('quantum', 'off'))).toBe(
-      true,
+  it('forces coherent when switching to a single slit', () => {
+    expect(selectBarrier(state('double', 'decoupled'), 'single')).toEqual(
+      state('single', 'coherent'),
     );
-    expect(runStateEquals(state('quantum', 'off'), state('quantum', 'on'))).toBe(
-      false,
+    expect(selectBarrier(state('double', 'coherent'), 'double')).toEqual(
+      state('double', 'coherent'),
+    );
+    expect(selectDetector(state('single', 'coherent'), 'decoupled')).toEqual(
+      state('single', 'coherent'),
+    );
+    expect(toggleDetector(state('single', 'coherent'))).toEqual(
+      state('single', 'coherent'),
     );
   });
 
-  it('fires the collapse callout only for quantum off -> on', () => {
-    expect(
-      collapseMessageFor(state('quantum', 'off'), state('quantum', 'on')),
-    ).toBe(COLLAPSE_MESSAGE);
-    expect(COLLAPSE_MESSAGE).toContain('Wavefunction collapsed');
-    expect(COLLAPSE_MESSAGE).toContain('Interference destroyed');
+  it('toggles the detector only on a double slit', () => {
+    expect(toggleDetector(state('double', 'coherent'))).toEqual(
+      state('double', 'decoupled'),
+    );
+    expect(toggleDetector(state('double', 'decoupled'))).toEqual(
+      state('double', 'coherent'),
+    );
+  });
+});
 
-    expect(
-      collapseMessageFor(state('quantum', 'on'), state('quantum', 'off')),
-    ).toBeNull();
-    expect(
-      collapseMessageFor(state('quantum', 'on'), state('quantum', 'on')),
-    ).toBeNull();
-    expect(
-      collapseMessageFor(state('quantum', 'off'), state('quantum', 'off')),
-    ).toBeNull();
+describe('derived regimes', () => {
+  it('maps D = 1 only to a decoupled double slit', () => {
+    expect(detectorValue(state('double', 'coherent'))).toBe(0);
+    expect(detectorValue(state('double', 'decoupled'))).toBe(1);
+    expect(detectorValue(state('single', 'coherent'))).toBe(0);
+    expect(detectorValue(state('single', 'decoupled'))).toBe(0);
+    expect(detectorIsActive(state('double', 'decoupled'))).toBe(true);
+    expect(detectorIsActive(state('double', 'coherent'))).toBe(false);
+    expect(detectorIsActive(state('single', 'coherent'))).toBe(false);
+  });
 
-    // Watching the slits while classical or waving is not a quantum collapse.
-    expect(
-      collapseMessageFor(state('classical', 'off'), state('classical', 'on')),
-    ).toBeNull();
-    expect(
-      collapseMessageFor(state('wave', 'off'), state('wave', 'on')),
-    ).toBeNull();
+  it('selects single, coherent or decoupled densities and patterns', () => {
+    expect(densityModelFor(state('single', 'coherent'))).toBe('single');
+    expect(densityModelFor(state('double', 'coherent'))).toBe('coherent');
+    expect(densityModelFor(state('double', 'decoupled'))).toBe('decoupled');
 
-    // Switching into or out of quantum with the observer already on is silent.
+    expect(patternFor(state('single', 'coherent'))).toBe('diffraction');
+    expect(patternFor(state('double', 'coherent'))).toBe('interference');
+    expect(patternFor(state('double', 'decoupled'))).toBe('incoherent');
+  });
+
+  it('fires the decoherence callout only for double coherent -> decoupled', () => {
     expect(
-      collapseMessageFor(state('classical', 'on'), state('quantum', 'on')),
+      decoherenceMessageFor(
+        state('double', 'coherent'),
+        state('double', 'decoupled'),
+      ),
+    ).toBe(DECOHERENCE_MESSAGE);
+    expect(DECOHERENCE_MESSAGE).toContain('⟨D₁|D₂⟩ = 0');
+    expect(
+      decoherenceMessageFor(
+        state('double', 'decoupled'),
+        state('double', 'coherent'),
+      ),
     ).toBeNull();
     expect(
-      collapseMessageFor(state('quantum', 'on'), state('classical', 'on')),
+      decoherenceMessageFor(
+        state('single', 'coherent'),
+        state('double', 'decoupled'),
+      ),
     ).toBeNull();
     expect(
-      collapseMessageFor(state('quantum', 'on'), state('wave', 'on')),
+      decoherenceMessageFor(
+        state('double', 'decoupled'),
+        state('double', 'decoupled'),
+      ),
     ).toBeNull();
   });
 });

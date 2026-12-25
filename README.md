@@ -31,8 +31,8 @@ Interactive science explorer. First category: quantum physics.
 - `src/pages/index.astro` — dashboard landing page with a full-bleed hero field
   animation and field selector tabs.
 - `src/pages/sandbox.astro` — demo lesson for the layout and step engine.
-- `src/layouts/AppShell.astro` — persistent shell with the collapsible sidebar
-  (collapsed state stored in `localStorage`) and mobile drawer.
+- `src/layouts/AppShell.astro` — sticky console header with the sidebar trigger
+  and brand, persistent desktop rail, and backdrop for the mobile drawer.
 - `src/components/Sidebar.astro` — single continuous sidebar tree (field →
   category → topic) that clips to a fixed icon rail when collapsed.
 - `src/layouts/SimulationLayout.astro` — lesson header, stage, playback controls,

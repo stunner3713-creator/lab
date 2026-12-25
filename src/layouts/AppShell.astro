@@ -19,30 +19,47 @@ const base = relativeBase(Astro.url.pathname);
   <a class="skip-link" href="#app-content">Skip to content</a>
 
   <div class="app-shell" data-app-shell data-sidebar-open="false">
-    <div class="sidebar-rail">
-      <Sidebar base={base} active={active} activeTopic={activeTopic} />
-    </div>
+    <header class="app-header">
+      <button
+        type="button"
+        class="nav-trigger"
+        data-sidebar-trigger
+        aria-controls="site-sidebar"
+        aria-expanded="true"
+        aria-label="Collapse sidebar"
+        title="Collapse sidebar"
+      >
+        <svg
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M3 5.5h14"></path>
+          <path d="M3 10h14"></path>
+          <path d="M3 14.5h14"></path>
+        </svg>
+      </button>
+
+      <a class="app-brand" href={base} aria-label="Lab dashboard">
+        <BrandMark size={24} />
+        <span class="brand-name">Lab</span>
+      </a>
+    </header>
+
     <div class="sidebar-backdrop" data-sidebar-backdrop aria-hidden="true"></div>
 
-    <div class="app-column">
-      <header class="mobile-bar">
-        <a class="mobile-brand" href={base} aria-label="Lab dashboard">
-          <BrandMark size={22} />
-          <span>Lab</span>
-        </a>
-        <button
-          type="button"
-          class="mobile-menu"
-          data-sidebar-toggle
-          aria-controls="site-sidebar"
-          aria-expanded="false"
-        >
-          Topics
-        </button>
-      </header>
+    <div class="app-body">
+      <div class="sidebar-rail">
+        <Sidebar base={base} active={active} activeTopic={activeTopic} />
+      </div>
 
-      <div id="app-content" class="app-content" tabindex="-1">
-        <slot />
+      <div class="app-column">
+        <div id="app-content" class="app-content" tabindex="-1">
+          <slot />
+        </div>
       </div>
     </div>
   </div>
@@ -81,13 +98,91 @@ const base = relativeBase(Astro.url.pathname);
 
   .app-shell {
     display: flex;
+    flex-direction: column;
     min-height: 100dvh;
+  }
+
+  /* One sticky header across viewports: trigger on the left, brand beside it. */
+  .app-header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    gap: 0.35rem;
+    height: var(--app-header-height);
+    padding-inline: clamp(0.65rem, 2vw, 1rem);
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .nav-trigger {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    color: var(--color-text-secondary);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    cursor: pointer;
+    transition:
+      color 150ms ease,
+      background-color 150ms ease,
+      border-color 150ms ease;
+  }
+
+  .nav-trigger:hover {
+    color: var(--color-text);
+    background: var(--color-surface-raised);
+    border-color: var(--color-border);
+  }
+
+  .nav-trigger:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .nav-trigger svg {
+    width: 1.2rem;
+    height: 1.2rem;
+  }
+
+  .app-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 2.25rem;
+    padding: 0 0.3rem;
+    color: var(--color-text);
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    text-decoration: none;
+    border-radius: 6px;
+  }
+
+  .app-brand:hover .brand-name {
+    color: var(--color-accent);
+  }
+
+  .app-body {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   /* The rail animates its width; labels inside clip and fade in place. */
   .sidebar-rail {
+    position: sticky;
+    top: var(--app-header-height);
+    align-self: flex-start;
     flex: 0 0 auto;
     width: var(--sidebar-expanded-width);
+    height: calc(100dvh - var(--app-header-height));
     min-width: 0;
     background: var(--color-surface);
     border-right: 1px solid var(--color-border);
@@ -95,7 +190,7 @@ const base = relativeBase(Astro.url.pathname);
     transition: width 250ms var(--ease-out-expo);
   }
 
-  @media (min-width: 961px) {
+  @media (min-width: 1024px) {
     :global(html[data-sidebar-collapsed='true']) .sidebar-rail {
       width: var(--sidebar-collapsed-width);
     }
@@ -118,61 +213,15 @@ const base = relativeBase(Astro.url.pathname);
     display: none;
   }
 
-  .mobile-bar {
-    display: none;
-  }
-
-  @media (max-width: 960px) {
-    .app-shell {
-      display: block;
-    }
-
+  @media (max-width: 1023px) {
     .sidebar-rail {
       display: contents;
-    }
-
-    .mobile-bar {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: 0.65rem 0.875rem;
-      background: var(--color-surface);
-      border-bottom: 1px solid var(--color-border);
-    }
-
-    .mobile-brand {
-      display: flex;
-      align-items: center;
-      gap: 0.55rem;
-      color: var(--color-text);
-      font-weight: 700;
-      text-decoration: none;
-    }
-
-    .mobile-menu {
-      min-height: 2.25rem;
-      padding: 0.35rem 0.75rem;
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--color-text);
-      background: var(--color-surface-raised);
-      border: 1px solid var(--color-border);
-      border-radius: 8px;
-      cursor: pointer;
-    }
-
-    .mobile-menu:hover {
-      border-color: var(--color-border-strong);
     }
 
     .sidebar-backdrop {
       position: fixed;
       inset: 0;
-      z-index: 35;
+      z-index: 40;
       display: none;
       background: var(--color-overlay);
     }
@@ -183,7 +232,8 @@ const base = relativeBase(Astro.url.pathname);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .sidebar-rail {
+    .sidebar-rail,
+    .nav-trigger {
       transition: none;
     }
   }

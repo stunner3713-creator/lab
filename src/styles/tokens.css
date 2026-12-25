@@ -18,7 +18,8 @@
   --color-accent-line: color-mix(in srgb, var(--color-accent) 42%, var(--color-border));
   --color-overlay: color-mix(in srgb, var(--color-bg) 72%, transparent);
 
-  /* Sidebar geometry shared by the shell, rail, and content columns. */
+  /* Console geometry shared by the header, shell, rail, and content columns. */
+  --app-header-height: 3.5rem;
   --sidebar-expanded-width: 18rem;
   --sidebar-collapsed-width: 4rem;
   --sidebar-icon-rail: 4rem;

@@ -116,6 +116,7 @@ Read `.opencode/skills/design-system/SKILL.md` before UI or simulation work, and
 ## Architecture rules
 
 - Physics core (`src/physics/`) is pure TypeScript, no DOM, no UI imports.
+- Hydrogenic spatial orbital densities are modeled and sampled independently in `src/physics/hydrogen-atom.ts`; a qubit spin vector must not be presented as determining or rotating an electron's orbital without an explicit spin-orbit model.
 - Rendering (`src/sims/`) imports physics and shared state, never the reverse.
 - Shared state models (`src/lib/*-state.ts`) are pure TypeScript and testable;
   DOM wiring lives in `src/lib/*-client.ts`, canvas drawing in `src/sims/`.

@@ -87,6 +87,9 @@ explorables.
 - **Cause-and-effect:** every control must visibly change something physical in
   the viewport and in the readout/callout immediately. No decorative controls,
   no decoration that neither explains nor controls.
+- Spatial orbital density and spin state are distinct degrees of freedom unless
+  a stated interaction couples them. A spin-axis overlay must be labeled as an
+  overlay; rotating a view changes camera orientation, not the physical state.
 
 ## Typography and copy
 

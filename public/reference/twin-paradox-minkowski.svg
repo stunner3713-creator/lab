@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:svg="http://www.w3.org/2000/svg" xmlns="http://www.w3.org/2000/svg" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" version="1.1" x="0px" y="0px" width="485px" height="395px" viewBox="-12 -20 485 395" id="svg3336" inkscape:version="0.91 r13725" sodipodi:docname="Twin_Paradox_Minkowski_Diagram.svg">
+  <metadata id="metadata3418">
+    <rdf:RDF>
+      <cc:Work rdf:about="">
+        <dc:format>image/svg+xml</dc:format>
+        <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+        <dc:title/>
+      </cc:Work>
+    </rdf:RDF>
+  </metadata>
+  <defs id="defs3416"/>
+  <sodipodi:namedview pagecolor="#ffffff" bordercolor="#666666" borderopacity="1" objecttolerance="10" gridtolerance="10" guidetolerance="10" inkscape:pageopacity="0" inkscape:pageshadow="2" inkscape:window-width="1236" inkscape:window-height="954" id="namedview3414" showgrid="false" inkscape:zoom="2.0810127" inkscape:cx="186.99818" inkscape:cy="197.5" inkscape:window-x="205" inkscape:window-y="37" inkscape:window-maximized="0" inkscape:current-layer="svg3336"/>
+  <line x1="100.10641" y1="264.20999" x2="215.17755" y2="187.77679" id="line3338" style="fill:none;stroke:#0000ff;stroke-width:1.98008907"/>
+  <line x1="100.45553" y1="293.16003" x2="216.75055" y2="215.2795" id="line3340" style="fill:none;stroke:#0000ff;stroke-width:2.34421611"/>
+  <line x1="103.8075" y1="321.39029" x2="216.76236" y2="243.98247" id="line3342" style="fill:none;stroke:#0000ff;stroke-width:2.30330276"/>
+  <line x1="213.86798" y1="149.66122" x2="99.974396" y2="79.230957" id="line3344" style="fill:none;stroke:#ff0000;stroke-width:2.20613408"/>
+  <line x1="213.86768" y1="176.44467" x2="100.93578" y2="105.53648" id="line3346" style="fill:none;stroke:#ff0000;stroke-width:2.2042594"/>
+  <line x1="214.82747" y1="201.81348" x2="100.45652" y2="131.81503" id="line3348" style="fill:none;stroke:#ff0000;stroke-width:2.20396447"/>
+  <polyline fill="none" stroke="#000000" stroke-width="3" points="128.479,11.354 128.479,323.854 318.479,323.854 " id="polyline3350"/>
+  <polygon points="137.324,19.355 128.479,0 119.635,19.355 128.479,11.354 " id="polygon3352"/>
+  <polygon points="310.478,332.698 329.833,323.854 310.478,315.009 318.479,323.854 " id="polygon3354"/>
+  <path d="M96.441,34.117c-0.023-0.866-0.094-1.492-0.213-1.88c-0.12-0.387-0.314-0.678-0.581-0.872  c-0.268-0.193-0.647-0.291-1.137-0.291c-1.151,0-2.185,0.459-3.102,1.376c-0.917,0.917-1.667,2.216-2.248,3.896  s-0.872,3.295-0.872,4.845c0,1.162,0.228,2.025,0.684,2.589c0.456,0.564,1.139,0.846,2.051,0.846c1.037,0,1.934-0.197,2.691-0.589  c0.758-0.394,1.558-1.011,2.401-1.854l1.042,1.042c-1.071,1.185-2.151,2.051-3.239,2.598s-2.259,0.82-3.512,0.82  c-1.652,0-2.905-0.49-3.76-1.47c-0.854-0.979-1.282-2.404-1.282-4.272c0-1.219,0.228-2.558,0.684-4.016  c0.456-1.458,1.122-2.74,2-3.845c0.877-1.105,1.902-1.931,3.076-2.478c1.173-0.547,2.427-0.82,3.76-0.82  c1.515,0,2.911,0.171,4.187,0.513l-0.837,3.862H96.441z" id="path3356"/>
+  <path d="M111.548,43.124c-0.991,1.196-1.946,2.08-2.863,2.649c-0.917,0.57-1.877,0.854-2.879,0.854  c-2.381,0-3.572-1.202-3.572-3.606c0-0.763,0.097-1.566,0.291-2.41l2.017-8.87h-2.871l0.256-1.179  c0.672-0.011,1.182-0.063,1.529-0.154c0.348-0.091,0.638-0.216,0.872-0.376c0.233-0.159,0.447-0.387,0.641-0.684  c0.193-0.296,0.381-0.675,0.564-1.136c0.182-0.462,0.456-1.268,0.82-2.418h2.358l-0.94,4.221h5.195l-0.376,1.726h-5.195  l-1.521,6.631c-0.296,1.288-0.484,2.213-0.564,2.777c-0.08,0.564-0.12,1.017-0.12,1.359c0,1.413,0.586,2.119,1.76,2.119  c0.501,0,1.034-0.19,1.598-0.573c0.564-0.381,1.233-1.034,2.008-1.957L111.548,43.124z" id="path3358"/>
+  <path d="M293.003,351.129c-0.17-0.9-0.348-1.766-0.529-2.598c-0.183-0.832-0.371-1.606-0.564-2.324s-0.354-1.188-0.479-1.41  c-0.125-0.222-0.259-0.376-0.401-0.461c-0.143-0.086-0.321-0.129-0.538-0.129c-0.239,0-0.456,0.055-0.649,0.163  c-0.194,0.108-0.405,0.296-0.632,0.563c-0.228,0.268-0.53,0.688-0.906,1.256l-1.111-0.734c0.718-1.082,1.407-1.891,2.068-2.427  c0.66-0.535,1.441-0.804,2.342-0.804c0.353,0,0.663,0.041,0.931,0.12c0.268,0.08,0.505,0.202,0.71,0.367s0.387,0.38,0.547,0.642  c0.158,0.262,0.313,0.617,0.461,1.067s0.287,1.009,0.419,1.675c0.13,0.667,0.247,1.359,0.351,2.076h0.17  c1.094-1.537,1.923-2.662,2.487-3.375c0.563-0.711,1.039-1.241,1.427-1.589c0.387-0.348,0.761-0.593,1.119-0.735  c0.359-0.143,0.834-0.213,1.428-0.213c0.535,0,0.974,0.068,1.315,0.205l-0.684,3.093h-1.196c-0.068-0.479-0.268-0.718-0.598-0.718  c-0.104,0-0.211,0.018-0.325,0.051c-0.114,0.035-0.254,0.109-0.419,0.223c-0.165,0.114-0.407,0.336-0.727,0.666  c-0.318,0.331-0.678,0.735-1.076,1.214s-0.809,0.979-1.23,1.504l-1.162,1.452c0.205,1.094,0.398,2.04,0.581,2.838  c0.183,0.797,0.345,1.461,0.487,1.99c0.143,0.53,0.268,0.949,0.376,1.256c0.108,0.309,0.225,0.539,0.351,0.692  c0.125,0.154,0.253,0.263,0.384,0.325s0.282,0.094,0.453,0.094c0.308,0,0.606-0.119,0.897-0.359c0.29-0.238,0.709-0.779,1.256-1.623  l1.111,0.734c-0.799,1.186-1.52,2.02-2.162,2.504c-0.645,0.484-1.41,0.727-2.299,0.727c-0.49,0-0.906-0.088-1.248-0.265  s-0.638-0.458-0.889-0.847c-0.25-0.387-0.473-0.99-0.666-1.811c-0.354-1.459-0.57-2.575-0.649-3.35h-0.171  c-1.208,1.697-2.105,2.916-2.691,3.656c-0.588,0.741-1.071,1.288-1.453,1.641c-0.382,0.354-0.752,0.602-1.11,0.744  c-0.359,0.143-0.835,0.213-1.427,0.213c-0.536,0-0.974-0.068-1.316-0.205l0.684-3.093h1.196c0.068,0.479,0.268,0.718,0.598,0.718  c0.159,0,0.327-0.043,0.504-0.128c0.176-0.086,0.43-0.291,0.76-0.615c0.33-0.325,0.787-0.835,1.367-1.53  C291.056,353.562,291.897,352.52,293.003,351.129z" id="path3360"/>
+  <line x1="204.30048" y1="195.25241" x2="128.26805" y2="63.243198" id="line3362" style="fill:none;stroke:#000000;stroke-width:2.51948738"/>
+  <line x1="128.27466" y1="324.02869" x2="204.80043" y2="194.89191" id="line3364" style="fill:none;stroke:#000000;stroke-width:2.49998736"/>
+  <svg:switch style="font-size:20px;font-family:'DejaVu Sans'"><svg:text font-size="20" id="text3366-pt-br" x="227.66425" y="200.32846" style="font-size:20px;font-family:'DejaVu Sans'" systemLanguage="pt-br"><svg:tspan id="trsvg1-pt-br">gêmeo viajante</svg:tspan></svg:text><svg:text font-size="20" id="text3366-bs" x="227.66425" y="200.32846" style="font-size:20px;font-family:'DejaVu Sans'" systemLanguage="bs"><svg:tspan id="trsvg1-bs">putujući blizanac</svg:tspan></svg:text><svg:text font-size="20" id="text3366-ro" x="227.66425" y="200.32846" style="font-size:20px;font-family:'DejaVu Sans'" systemLanguage="ro"><svg:tspan id="trsvg1-ro">geamănul pe drum</svg:tspan></svg:text><svg:text font-size="20" id="text3366-cs" x="227.66425" y="200.32846" style="font-size:20px;font-family:'DejaVu Sans'" systemLanguage="cs"><svg:tspan id="trsvg1-cs">cestující dvojče</svg:tspan></svg:text><svg:text font-size="20" id="text3366" x="227.66425" y="200.32846" style="font-size:20px;font-family:'DejaVu Sans'"><svg:tspan id="trsvg1">traveling twin</svg:tspan></svg:text></svg:switch>
+  <svg:switch style="font-size:20px;font-family:'DejaVu Sans';fill:#0000ff"><svg:text font-size="20" id="text3368-pt-br" x="221.4781" y="252.31308" style="font-size:20px;font-family:'DejaVu Sans';fill:#0000ff" systemLanguage="pt-br"><svg:tspan x="221.4781" y="252.31308" id="tspan3370-pt-br">planos de </svg:tspan>
+    <svg:tspan x="221.4781" y="277.31311" id="tspan3372-pt-br"> simultaneidade (ida)</svg:tspan>
+  </svg:text><svg:text font-size="20" id="text3368-bs" x="221.4781" y="252.31308" style="font-size:20px;font-family:'DejaVu Sans';fill:#0000ff" systemLanguage="bs"><svg:tspan x="221.4781" y="252.31308" id="tspan3370-bs">ravan istovremenosti</svg:tspan>
+    <svg:tspan x="221.4781" y="277.31311" id="tspan3372-bs">(putovanje vani)</svg:tspan>
+  </svg:text><svg:text font-size="20" id="text3368-ro" x="221.4781" y="252.31308" style="font-size:20px;font-family:'DejaVu Sans';fill:#0000ff" systemLanguage="ro"><svg:tspan x="221.4781" y="252.31308" id="tspan3370-ro">plane de</svg:tspan>
+    <svg:tspan x="221.4781" y="277.31311" id="tspan3372-ro">simultaneitate (dus)</svg:tspan>
+  </svg:text><svg:text font-size="20" id="text3368-cs" x="221.4781" y="252.31308" style="font-size:20px;font-family:'DejaVu Sans';fill:#0000ff" systemLanguage="cs"><svg:tspan x="221.4781" y="252.31308" id="tspan3370-cs">roviny současnosti</svg:tspan>
+    <svg:tspan x="221.4781" y="277.31311" id="tspan3372-cs">(cesta tam)</svg:tspan>
+  </svg:text><svg:text font-size="20" id="text3368" x="221.4781" y="252.31308" style="font-size:20px;font-family:'DejaVu Sans';fill:#0000ff"><svg:tspan x="221.4781" y="252.31308" id="tspan3370">simultaneity</svg:tspan>
+    <svg:tspan x="221.4781" y="277.31311" id="tspan3372">planes (trip out)</svg:tspan>
+  </svg:text></svg:switch>
+  <svg:switch style="font-size:20px;font-family:'DejaVu Sans';fill:#ff0000"><svg:text font-size="20" id="text3374-pt-br" x="218.59489" y="123.31362" style="font-size:20px;font-family:'DejaVu Sans';fill:#ff0000" systemLanguage="pt-br"><svg:tspan x="218.59489" y="123.31362" id="tspan3376-pt-br">planos de</svg:tspan>
+    <svg:tspan x="218.59489" y="148.31363" id="tspan3378-pt-br">simultaneidade (volta)</svg:tspan>
+  </svg:text><svg:text font-size="20" id="text3374-bs" x="218.59489" y="123.31362" style="font-size:20px;font-family:'DejaVu Sans';fill:#ff0000" systemLanguage="bs"><svg:tspan x="218.59489" y="123.31362" id="tspan3376-bs">ravan istovremenosti</svg:tspan>
+    <svg:tspan x="218.59489" y="148.31363" id="tspan3378-bs">(povratno putovanje)</svg:tspan>
+  </svg:text><svg:text font-size="20" id="text3374-ro" x="218.59489" y="123.31362" style="font-size:20px;font-family:'DejaVu Sans';fill:#ff0000" systemLanguage="ro"><svg:tspan x="218.59489" y="123.31362" id="tspan3376-ro">plane de</svg:tspan>
+    <svg:tspan x="218.59489" y="148.31363" id="tspan3378-ro">simultaneitate (întors)</svg:tspan>
+  </svg:text><svg:text font-size="20" id="text3374-cs" x="218.59489" y="123.31362" style="font-size:20px;font-family:'DejaVu Sans';fill:#ff0000" systemLanguage="cs"><svg:tspan x="218.59489" y="123.31362" id="tspan3376-cs">roviny současnosti</svg:tspan>
+    <svg:tspan x="218.59489" y="148.31363" id="tspan3378-cs">(cesta zpět)</svg:tspan>
+  </svg:text><svg:text font-size="20" id="text3374" x="218.59489" y="123.31362" style="font-size:20px;font-family:'DejaVu Sans';fill:#ff0000"><svg:tspan x="218.59489" y="123.31362" id="tspan3376">simultaneity</svg:tspan>
+    <svg:tspan x="218.59489" y="148.31363" id="tspan3378">planes (ret. trip)</svg:tspan>
+  </svg:text></svg:switch>
+  <svg:switch><svg:text transform="matrix(1 0 0 1 110 188)" font-family="DejaVu Sans" font-size="20" text-anchor="end" id="text3380-pt-br" systemLanguage="pt-br"><svg:tspan x="0" y="0" id="tspan3382-pt-br">gêmeo</svg:tspan>
+    <svg:tspan x="0" y="25" id="tspan3384-pt-br">estacionário</svg:tspan>
+  </svg:text><svg:text transform="matrix(1 0 0 1 110 188)" font-family="DejaVu Sans" font-size="20" text-anchor="end" id="text3380-bs" systemLanguage="bs"><svg:tspan x="0" y="0" id="tspan3382-bs">blizanac u</svg:tspan>
+    <svg:tspan x="0" y="25" id="tspan3384-bs">mirovanju</svg:tspan>
+  </svg:text><svg:text transform="matrix(1 0 0 1 110 188)" font-family="DejaVu Sans" font-size="20" text-anchor="end" id="text3380-ro" systemLanguage="ro"><svg:tspan x="0" y="0" id="tspan3382-ro">geamănul</svg:tspan>
+    <svg:tspan x="0" y="25" id="tspan3384-ro">staționar</svg:tspan>
+  </svg:text><svg:text transform="matrix(1 0 0 1 110 188)" font-family="DejaVu Sans" font-size="20" text-anchor="end" id="text3380-cs" systemLanguage="cs"><svg:tspan x="0" y="0" id="tspan3382-cs">nehybné</svg:tspan>
+    <svg:tspan x="0" y="25" id="tspan3384-cs">dvojče</svg:tspan>
+  </svg:text><svg:text transform="matrix(1 0 0 1 110 188)" font-family="DejaVu Sans" font-size="20" text-anchor="end" id="text3380"><svg:tspan x="0" y="0" id="tspan3382">stationary</svg:tspan>
+    <svg:tspan x="0" y="25" id="tspan3384">twin</svg:tspan>
+  </svg:text></svg:switch>
+  <circle cx="180.657" cy="155.52188" r="4.3130002" id="circle3386"/>
+  <circle cx="156.7309" cy="114.52057" r="4.3130002" id="circle3388"/>
+  <circle cx="128.479" cy="63.428" r="4.312" id="circle3390"/>
+  <circle cx="128.479" cy="323.853" r="4.312" id="circle3392"/>
+  <circle cx="148.08125" cy="291.02078" r="4.3130002" id="circle3394"/>
+  <circle cx="176.33218" cy="242.33089" r="4.3130002" id="circle3396"/>
+  <circle cx="203.14146" cy="195.56213" r="4.3119998" id="circle3398"/>
+  <circle cx="128.479" cy="63.428" r="4.312" id="circle3400"/>
+  <circle cx="128.479" cy="96.939743" r="4.3119998" id="circle3402"/>
+  <circle cx="128.479" cy="123.724" r="4.312" id="circle3404"/>
+  <circle cx="127.99847" cy="149.06764" r="4.3119998" id="circle3406"/>
+  <circle cx="127.51893" cy="246.38246" r="4.3130002" id="circle3408"/>
+  <circle cx="127.99946" cy="275.08987" r="4.3130002" id="circle3410"/>
+  <circle cx="128.48" cy="304.75729" r="4.3130002" id="circle3412"/>
+</svg>

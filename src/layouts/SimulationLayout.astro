@@ -182,6 +182,42 @@ const base = relativeBase(Astro.url.pathname);
                 ))}
               </div>
 
+              {preparedReference.figure && (
+                <figure class="reference-figure">
+                  <img
+                    src={`${base}${preparedReference.figure.src}`}
+                    alt={preparedReference.figure.alt}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <figcaption>
+                    <span class="figure-caption">{preparedReference.figure.caption}</span>
+                    <span class="figure-meta">
+                      {preparedReference.figure.author} ·{' '}
+                      {preparedReference.figure.licenseUrl ? (
+                        <a
+                          href={preparedReference.figure.licenseUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {preparedReference.figure.license}
+                        </a>
+                      ) : (
+                        preparedReference.figure.license
+                      )}{' '}
+                      ·{' '}
+                      <a
+                        href={preparedReference.figure.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Source
+                      </a>
+                    </span>
+                  </figcaption>
+                </figure>
+              )}
+
               {(preparedReference.paragraphs.length > 0 ||
                 preparedReference.approximations) && (
                 <details class="reference-details">
@@ -204,6 +240,29 @@ const base = relativeBase(Astro.url.pathname);
                     </div>
                   )}
                 </details>
+              )}
+
+              {preparedReference.sources && preparedReference.sources.length > 0 && (
+                <div class="reference-sources">
+                  <h3>Sources</h3>
+                  <ul>
+                    {preparedReference.sources.map((source) => (
+                      <li>
+                        {source.url ? (
+                          <a
+                            href={source.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {source.label}
+                          </a>
+                        ) : (
+                          source.label
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </section>
           )
@@ -643,6 +702,75 @@ const base = relativeBase(Astro.url.pathname);
 
   .approximations p {
     font-size: 0.82rem;
+  }
+
+  .reference-figure {
+    margin: 0.9rem 0 0;
+    padding: 0.75rem;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+  }
+
+  .reference-figure img {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 22rem;
+    margin-inline: auto;
+    background: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+  }
+
+  .reference-figure figcaption {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    margin-top: 0.55rem;
+    font-size: 0.76rem;
+    line-height: 1.45;
+    color: var(--color-text-secondary);
+  }
+
+  .figure-caption {
+    color: var(--color-text-secondary);
+  }
+
+  .figure-meta {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    color: var(--color-muted);
+  }
+
+  .reference-sources {
+    margin-top: 0.9rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .reference-sources h3 {
+    margin-bottom: 0.35rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-text-secondary);
+  }
+
+  .reference-sources ul {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding-left: 1.1rem;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: var(--color-text-secondary);
+  }
+
+  .reference-sources li {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   @media (max-width: 767px) {

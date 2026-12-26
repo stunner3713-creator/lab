@@ -58,6 +58,9 @@ order: 1
 - Formulas are rendered to KaTeX HTML at build time in `SimulationLayout`; do
   not add a client-side KaTeX bundle. State-controlled visibility is wired in
   the client controller through `[data-formula-when]`.
+- Optional `figure` (asset stored under `public/reference/`, with alt text,
+  caption, author, license, and source URL) and `sources` on
+  `SimulationReference` render below the formulas in the reference card.
 - State every approximation explicitly in the approximations note.
 
 ## 4. Implement the pure physics core

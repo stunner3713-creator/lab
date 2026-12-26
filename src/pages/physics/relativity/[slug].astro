@@ -1,0 +1,49 @@
+---
+import { getCollection } from 'astro:content';
+import SimulationLayout from '../../../layouts/SimulationLayout.astro';
+import TwinParadoxStage from '../../../components/TwinParadoxStage.astro';
+import TwinParadoxControls from '../../../components/TwinParadoxControls.astro';
+import {
+  TWIN_PARADOX_BRIEF,
+  TWIN_PARADOX_REFERENCE,
+} from '../../../data/twin-paradox';
+import {
+  DEFAULT_RUN_STATE,
+  formulaStateFor,
+} from '../../../lib/twin-paradox-state';
+
+export async function getStaticPaths() {
+  const topics = await getCollection(
+    'topics',
+    (entry) =>
+      entry.data.status === 'available' &&
+      entry.data.field === 'Physics' &&
+      entry.data.category === 'Relativity',
+  );
+
+  return topics.map((entry) => ({
+    params: { slug: entry.id },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+
+if (entry.id !== 'twin-paradox') {
+  throw new Error(`No experiment is registered for "${entry.id}".`);
+}
+---
+
+<SimulationLayout
+  title={entry.data.title}
+  discipline={`${entry.data.field} · ${entry.data.category}`}
+  description={entry.data.summary}
+  summary={entry.data.summary}
+  brief={TWIN_PARADOX_BRIEF}
+  reference={TWIN_PARADOX_REFERENCE}
+  initialState={formulaStateFor(DEFAULT_RUN_STATE)}
+  activeTopic={entry.id}
+>
+  <TwinParadoxStage />
+  <TwinParadoxControls slot="controls" />
+</SimulationLayout>

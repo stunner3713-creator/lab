@@ -155,7 +155,9 @@ explorables.
   reference cards below the deck.
 - Explanation section: core paradox brief with numbered points.
 - Reference card: state-aware KaTeX formulas rendered at build time with
-  captions, reference paragraphs, and an explicit approximations note.
+  captions, reference paragraphs, and an explicit approximations note. Optional
+  `figure` (stored locally under `public/reference/`, with alt, caption,
+  author, license, and source links) and `sources` render beneath the formulas.
 - Every page keeps the same hierarchy and stable URL.
 
 ## Accessibility and responsiveness

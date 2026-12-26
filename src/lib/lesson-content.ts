@@ -14,6 +14,24 @@ export interface ReferenceParagraph {
   text: string;
 }
 
+/** One credited reference figure stored locally in public/. */
+export interface ReferenceFigure {
+  /** Path relative to the site root, e.g. "reference/diagram.svg". */
+  src: string;
+  alt: string;
+  caption: string;
+  author: string;
+  license: string;
+  licenseUrl?: string;
+  sourceUrl: string;
+}
+
+/** One source listed in the scientific reference card. */
+export interface ReferenceSource {
+  label: string;
+  url?: string;
+}
+
 /** Persistent reference card rendered below the explanation. */
 export interface SimulationReference {
   kicker: string;
@@ -21,6 +39,8 @@ export interface SimulationReference {
   formulas: Formula[];
   paragraphs: ReferenceParagraph[];
   approximations?: string;
+  figure?: ReferenceFigure;
+  sources?: readonly ReferenceSource[];
 }
 
 /** One precision slider exposed by a simulation control deck. */

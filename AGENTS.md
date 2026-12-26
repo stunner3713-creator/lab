@@ -77,6 +77,10 @@ reference on the same stable page.
 - The scientific reference is part of the instrument: KaTeX is rendered at build
   time, formulas update to match the current state/slit count/detector regime,
   and approximations are listed in plain language.
+- Optional open-licensed reference figures are stored locally under
+  `public/reference/` and declared in `SimulationReference.figure` with alt
+  text, caption, author, license, and source link; `SimulationReference.sources`
+  lists further reading. `SimulationLayout` renders both below the formulas.
 
 Read `.opencode/skills/design-system/SKILL.md` before UI or simulation work, and
 `.opencode/skills/new-paradox/SKILL.md` before adding a paradox or explorable.

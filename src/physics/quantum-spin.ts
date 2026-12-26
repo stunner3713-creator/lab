@@ -74,6 +74,9 @@ export interface SternGerlachCascadeResult {
   stage2Minus: number;
   finalPlus: number;
   finalMinus: number;
+  stage1Events: (1 | -1)[];
+  stage2Events: (1 | -1)[];
+  finalEvents: (1 | -1)[];
 }
 
 /** Sample a Z filter that transmits only +Z, then X and final Z analyzers. */
@@ -90,18 +93,24 @@ export function sampleSternGerlachCascade(
     stage2Minus: 0,
     finalPlus: 0,
     finalMinus: 0,
+    stage1Events: [],
+    stage2Events: [],
+    finalEvents: [],
   };
   for (let shot = 0; shot < result.emitted; shot += 1) {
     const zFilter = measureSpin(state, 'z', random);
+    result.stage1Events.push(zFilter.outcome);
     if (zFilter.outcome !== 1) {
       result.stage1Minus += 1;
       continue;
     }
     result.stage1Plus += 1;
     const xAnalyzer = measureSpin(zFilter.state, 'x', random);
+    result.stage2Events.push(xAnalyzer.outcome);
     if (xAnalyzer.outcome === 1) result.stage2Plus += 1;
     else result.stage2Minus += 1;
     const finalZ = measureSpin(xAnalyzer.state, 'z', random);
+    result.finalEvents.push(finalZ.outcome);
     if (finalZ.outcome === 1) result.finalPlus += 1;
     else result.finalMinus += 1;
   }

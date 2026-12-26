@@ -39,5 +39,8 @@ describe('spin-1/2 projective measurement', () => {
     expect(cascade.stage2Plus + cascade.stage2Minus).toBe(4000);
     expect(cascade.finalPlus / 4000).toBeCloseTo(0.5, 1);
     expect(cascade.finalMinus / 4000).toBeCloseTo(0.5, 1);
+    expect(cascade.stage1Events).toHaveLength(4000);
+    expect(cascade.stage2Events).toHaveLength(4000);
+    expect(cascade.finalEvents).toHaveLength(4000);
   });
 });

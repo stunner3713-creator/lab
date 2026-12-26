@@ -32,6 +32,7 @@ Core tokens:
 | `--color-surface-raised`| `#181b20` | Raised hardware control wells                |
 | `--color-border`        | `#22262c` | Default crisp 1px borders                    |
 | `--color-border-strong` | `#2f343c` | Active / hover borders, slider rails         |
+| `--color-border-instrument` | `#1a2026` | Low contrast viewport construction hairlines |
 | `--color-text`          | `#ededed` | Primary cool light text and measured hits    |
 | `--color-text-secondary`| `#9da3ae` | Supporting copy and labels                   |
 | `--color-muted`         | `#636a75` | Overlines, units, caption metadata           |

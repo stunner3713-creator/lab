@@ -1,18 +1,15 @@
 import type { SpinAxis, SpinState } from '../physics/quantum-spin';
-import type { HydrogenOrbital } from '../physics/hydrogen-atom';
 
 export interface QuantumSpinRunState {
   spin: SpinState;
   axis: SpinAxis;
   elapsedNs: number;
-  orbital: HydrogenOrbital;
 }
 
 export const DEFAULT_QUANTUM_SPIN_STATE: QuantumSpinRunState = {
   spin: { theta: Math.PI / 2, phi: Math.PI / 2 },
   axis: 'z',
   elapsedNs: 0,
-  orbital: '1s',
 };
 
 const finite = (value: string | null, fallback: number) => {
@@ -30,7 +27,6 @@ export function normalizeQuantumSpinState(state: QuantumSpinRunState): QuantumSp
     },
     axis: state.axis === 'x' || state.axis === 'y' ? state.axis : 'z',
     elapsedNs: Math.min(36, Math.max(0, Number.isFinite(state.elapsedNs) ? state.elapsedNs : 0)),
-    orbital: state.orbital === '2pz' ? '2pz' : '1s',
   };
 }
 
@@ -43,7 +39,6 @@ export function parseQuantumSpinState(params: URLSearchParams): QuantumSpinRunSt
     },
     axis: axis === 'x' || axis === 'y' || axis === 'z' ? axis : 'z',
     elapsedNs: finite(params.get('t'), 0),
-    orbital: params.get('orbital') === '2pz' ? '2pz' : '1s',
   });
 }
 
@@ -53,6 +48,6 @@ export function serializeQuantumSpinState(params: URLSearchParams, state: Quantu
   params.set('phi', (normalized.spin.phi * 180 / Math.PI).toFixed(1));
   params.set('t', normalized.elapsedNs.toFixed(1));
   params.set('axis', normalized.axis);
-  params.set('orbital', normalized.orbital);
+  params.delete('orbital');
   return params;
 }

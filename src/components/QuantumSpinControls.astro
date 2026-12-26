@@ -14,7 +14,7 @@ const presets: SegmentOption[] = [
   { value: 'down', label: '|1⟩', hint: '|↓⟩', title: 'Spin down along Z', data: { 'data-preset': 'down' } },
   { value: 'plus', label: '|+⟩', title: 'Spin up along X', data: { 'data-preset': 'plus' } },
   { value: 'minus', label: '|−⟩', title: 'Spin down along X', data: { 'data-preset': 'minus' } },
-  { value: 'equal', label: 'Equal', hint: 'Superposition', title: 'Equal single-qubit amplitudes with relative phase π/2', data: { 'data-preset': 'equal' } },
+  { value: 'equal', label: 'Superposition', title: 'Equal single-qubit amplitudes with relative phase π/2', data: { 'data-preset': 'equal' } },
 ];
 ---
 <div class="spin-deck" data-spin-deck>
@@ -30,7 +30,7 @@ const presets: SegmentOption[] = [
   <section class="control-row measure-row" aria-label="Measurement and analysis">
     <SegmentedControl label="Analyzer axis" labelId="spin-axis-label" options={axes} selected="z" groupData={{ 'data-axis-group': '' }} />
     <div class="action-row" role="group" aria-label="Measurement actions">
-      <button type="button" data-action="measure" title="Trigger one projective spin measurement">Single measurement</button>
+      <button type="button" data-action="measure" title="Trigger one projective spin measurement">Trigger measurement</button>
       <button type="button" data-action="stream" title="Measure 1000 independently prepared states">Stream 1000×</button>
       <button type="button" data-action="sequence" title="Measure Z, then X, then Z for 1000 independently prepared states">Run Z → X → Z train</button>
       <button type="button" data-action="reset" title="Clear accumulated detector events">Reset</button>

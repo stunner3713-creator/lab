@@ -1,20 +1,9 @@
----
-import SegmentedControl from './SegmentedControl.astro';
-import type { SegmentOption } from '../lib/segmented-control';
-const orbitals: SegmentOption[] = [
-  { value: '1s', label: '1s', title: 'Hydrogen ground state, n=1 l=0 m=0', data: { 'data-orbital': '1s' } },
-  { value: '2pz', label: '2p_z', title: 'Hydrogen excited state, n=2 l=1 m=0', data: { 'data-orbital': '2pz' } },
-];
----
 <div class="spin-instrument">
-  <div class="panel-heads">
-    <div class="panel-head"><strong>BLOCH SPHERE STATE |ψ⟩</strong><span>θ · φ · spin-1/2</span></div>
-    <div class="panel-head atom-head">
-      <strong>3D QUANTUM ATOM &amp; ELECTRON CLOUD (|ψ|²)</strong>
-      <SegmentedControl label="ORBITAL" labelId="orbital-mode-label" options={orbitals} selected="1s" groupData={{ 'data-orbital-group': '' }} />
-    </div>
+  <div class="panel-heads" aria-hidden="true">
+    <div class="panel-head"><strong>BLOCH SPHERE QUANTUM STATE |ψ⟩</strong><span>STATE VECTOR · LARMOR PHASE</span></div>
+    <div class="panel-head"><strong>PROJECTIVE MEASUREMENT &amp; BORN PROBABILITIES</strong><span>Z-BASIS · EXACT PROBABILITY / ACCUMULATED EVENTS</span></div>
   </div>
-  <canvas data-spin-canvas role="img" aria-label="Left: Bloch sphere spin state. Right: perspective point cloud sampled from the hydrogen 1s probability density, with a separate spin-axis overlay. Drag the right panel to rotate the view.">Enable JavaScript to view the Bloch sphere and hydrogen probability cloud.</canvas>
+  <canvas data-spin-canvas role="img" aria-label="Isometric Bloch sphere with spin state vector and Larmor phase trail, alongside exact spin-up and spin-down Born probability gauges and an accumulated quantum measurement histogram.">Enable JavaScript to view the quantum state analyzer.</canvas>
 </div>
 <script>
   import { mountQuantumSpin } from '../lib/quantum-spin-client';
@@ -23,15 +12,17 @@ const orbitals: SegmentOption[] = [
   if (root && canvas) { const app = mountQuantumSpin(root, canvas); window.addEventListener('pagehide', app.destroy, { once: true }); }
 </script>
 <style>
-  .spin-instrument { width:100%; height:100%; min-width:0; display:flex; flex-direction:column; background:var(--color-viewport); color:var(--color-text); font-family:var(--font-mono); }
-  .panel-heads { display:grid; grid-template-columns:1fr 1fr; min-width:0; border-bottom:1px solid var(--color-border); }
-  .panel-head { min-width:0; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:.25rem; padding:.35rem .65rem; color:var(--color-text-secondary); font-size:.62rem; letter-spacing:.035em; }
+  .spin-instrument { width:100%; height:100%; min-width:0; min-height:0; display:flex; flex-direction:column; background:var(--color-viewport); color:var(--color-text); font-family:var(--font-mono); }
+  .panel-heads { display:grid; grid-template-columns:1fr 1fr; min-width:0; border-bottom:1px solid var(--color-border-instrument); }
+  .panel-head { min-width:0; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:.3rem; padding:.55rem .75rem; color:var(--color-text-secondary); font-size:.62rem; letter-spacing:.035em; }
   .panel-head strong { color:var(--color-text); font-weight:600; }
-  .panel-head > span { white-space:nowrap; }
-  .panel-head:nth-child(2) { border-left:1px solid var(--color-border); }
-  .atom-head { display:grid; grid-template-columns:minmax(0,1fr) minmax(7rem,9rem); align-items:center; gap:.55rem; }
-  .atom-head strong { min-width:0; }
-  [data-spin-canvas] { display:block; flex:1; width:100%; min-height:0; touch-action:pan-y; cursor:grab; }
-  [data-spin-canvas]:active { cursor:grabbing; }
-  @media(max-width:640px) { .panel-head { padding:.28rem .4rem; gap:.15rem; font-size:.54rem; } .panel-head > span { font-size:.5rem; } .atom-head { display:flex; align-items:flex-start; } }
+  .panel-head span { font-size:.55rem; }
+  .panel-head:nth-child(2) { border-left:1px solid var(--color-border-instrument); }
+  [data-spin-canvas] { display:block; flex:1; width:100%; min-height:0; touch-action:pan-y; cursor:crosshair; }
+  @media(max-width:640px) {
+    .panel-heads { grid-template-columns:1fr; }
+    .panel-head { padding:.42rem .6rem; }
+    .panel-head:nth-child(2) { border-left:0; border-top:1px solid var(--color-border-instrument); }
+    :global(.stage-frame:has(.spin-instrument)) { width:100%; aspect-ratio:auto; height:60vh; height:60svh; }
+  }
 </style>

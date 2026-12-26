@@ -1,6 +1,5 @@
 import { measureSpin, precessSpin, sampleSternGerlachCascade, spinProbabilities, type SpinAxis, type SpinState } from '../physics/quantum-spin';
-import { drawQuantumAtom } from '../sims/quantum-atom';
-import type { HydrogenOrbital } from '../physics/hydrogen-atom';
+import { drawQuantumStateAnalyzer } from '../sims/quantum-state-analyzer';
 import { handleSegmentedKeydown } from './segmented-control';
 import { parseQuantumSpinState, serializeQuantumSpinState } from './quantum-spin-state';
 
@@ -18,28 +17,24 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
   const timeInput = query<HTMLInputElement>('[data-precession-time]');
   const axisGroup = query<HTMLElement>('[data-axis-group]');
   const presetGroup = query<HTMLElement>('[data-preset-group]');
-  const orbitalGroup = query<HTMLElement>('[data-orbital-group]');
   const axisButtons = Array.from(axisGroup.querySelectorAll<HTMLButtonElement>('[data-axis]'));
   const presetButtons = Array.from(presetGroup.querySelectorAll<HTMLButtonElement>('[data-preset]'));
-  const orbitalButtons = Array.from(orbitalGroup.querySelectorAll<HTMLButtonElement>('[data-orbital]'));
 
   let baseState: SpinState = { theta: Math.PI / 2, phi: Math.PI / 2 };
   let state: SpinState = { ...baseState };
   let elapsedNs = 0;
   const fieldTesla = 1e-3;
   let axis: SpinAxis = 'z';
-  let orbital: HydrogenOrbital = '1s';
-  let yaw = 0.62;
-  let pitch = -0.28;
-  let dragMode: 'none' | 'bloch' | 'atom' = 'none';
-  let lastPointerX = 0;
-  let lastPointerY = 0;
+  let dragMode: 'none' | 'bloch' = 'none';
+  let measurementFlashUntil = 0;
+  let flashTimer = 0;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let sequenceMode = false;
   let hits = 0;
   const outcomeCounts: Record<SpinAxis, { total: number; plus: number }> = {
     x: { total: 0, plus: 0 }, y: { total: 0, plus: 0 }, z: { total: 0, plus: 0 },
   };
-  const sequenceCounts = { total: 0, plus: 0 };
+  const outcomeEvents: Record<SpinAxis, (1 | -1)[]> = { x: [], y: [], z: [] };
   let sequence = 'Single analyzer · current axis Z';
   let visible = false;
   let frame = 0;
@@ -49,7 +44,17 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
     if (visible && !frame) {
       frame = requestAnimationFrame(() => {
         frame = 0;
-        if (!destroyed) drawQuantumAtom(canvas, state, orbital, yaw, pitch);
+        if (destroyed) return;
+        const now = performance.now();
+        const flash = reducedMotion.matches ? (measurementFlashUntil > now ? 1 : 0) : Math.max(0, Math.min(1, (measurementFlashUntil - now) / 420));
+        const chartAxis = sequenceMode ? 'z' : axis;
+        drawQuantumStateAnalyzer(canvas, state, chartAxis, {
+          counts: outcomeCounts[chartAxis],
+          events: outcomeEvents[chartAxis],
+          measurementFlash: flash,
+          phaseTravel: baseState.phi - state.phi,
+        }, reducedMotion.matches ? 0 : now);
+        if (visible && !reducedMotion.matches) scheduleDraw();
       });
     }
   }
@@ -73,15 +78,16 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
     query<HTMLOutputElement>('[data-prob-down]').value = z.down.toFixed(3);
     query<HTMLOutputElement>('[data-vn-entropy]').value = '0.000 bit';
     query<HTMLOutputElement>('[data-coherence]').value = `${coherence.toFixed(3)} bit`;
-    const axisCounts = sequenceMode ? sequenceCounts : outcomeCounts[axis];
-    query<HTMLOutputElement>('[data-clicks]').value = `${hits} total · ${axisCounts.plus}/${axisCounts.total} +${axis}`;
+    const countAxis = sequenceMode ? 'z' : axis;
+    const axisCounts = outcomeCounts[countAxis];
+    query<HTMLOutputElement>('[data-clicks]').value = `${hits} total · ${axisCounts.plus}/${axisCounts.total} +${countAxis}`;
     query<HTMLOutputElement>('[data-eigenstate]').value = Math.abs(selectedAxis.up - 1) < 1e-9
       ? `+${axis.toUpperCase()} EIGENSTATE`
       : Math.abs(selectedAxis.up) < 1e-9 ? `−${axis.toUpperCase()} EIGENSTATE` : 'SUPERPOSITION';
     query<HTMLElement>('[data-sequence-status]').textContent = sequence;
-    query<HTMLCanvasElement>('[data-spin-canvas]').setAttribute('aria-label', `Left: Bloch sphere spin state. Right: perspective point cloud sampled from the hydrogen ${orbital === '1s' ? '1s spherical' : '2p_z two-lobed'} probability density, with a separate spin-axis overlay. Drag the right panel to rotate the view.`);
+    query<HTMLCanvasElement>('[data-spin-canvas]').setAttribute('aria-label', 'Isometric Bloch sphere with spin state vector and Larmor phase trail, alongside exact spin-up and spin-down Born probability gauges and an accumulated quantum measurement histogram.');
     const url = new URL(window.location.href);
-    serializeQuantumSpinState(url.searchParams, { spin: baseState, axis, elapsedNs, orbital });
+    serializeQuantumSpinState(url.searchParams, { spin: baseState, axis, elapsedNs });
     history.replaceState(null, '', url);
     scheduleDraw();
   }
@@ -137,19 +143,6 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
   presetGroup.addEventListener('keydown', onPresetKey);
   presetGroup.addEventListener('click', onPresetClick);
 
-  const onOrbitalSelect = (button: HTMLButtonElement) => {
-    orbital = button.dataset.orbital === '2pz' ? '2pz' : '1s';
-    setSelected(orbitalButtons, button);
-    sync();
-  };
-  const onOrbitalKey = (event: KeyboardEvent) => handleSegmentedKeydown(event, orbitalButtons, onOrbitalSelect);
-  const onOrbitalClick = (event: Event) => {
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-orbital]');
-    if (button) onOrbitalSelect(button);
-  };
-  orbitalGroup.addEventListener('keydown', onOrbitalKey);
-  orbitalGroup.addEventListener('click', onOrbitalClick);
-
   const onMeasurement = () => {
     sequenceMode = false;
     const result = measureSpin(state, axis);
@@ -162,13 +155,21 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
     hits += 1;
     outcomeCounts[axis].total += 1;
     if (result.outcome === 1) outcomeCounts[axis].plus += 1;
+    outcomeEvents[axis].push(result.outcome);
+    measurementFlashUntil = performance.now() + 420;
+    if (reducedMotion.matches) {
+      if (flashTimer) window.clearTimeout(flashTimer);
+      flashTimer = window.setTimeout(() => { measurementFlashUntil = 0; flashTimer = 0; scheduleDraw(); }, 420);
+    }
     sync();
   };
   const onStream = () => {
     sequenceMode = false;
     let plus = 0;
     for (let index = 0; index < 1000; index += 1) {
-      if (measureSpin(state, axis).outcome === 1) plus += 1;
+      const outcome = measureSpin(state, axis).outcome;
+      if (outcome === 1) plus += 1;
+      outcomeEvents[axis].push(outcome);
     }
     hits += 1000;
     outcomeCounts[axis].total += 1000;
@@ -181,9 +182,9 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
     outcomeCounts.z.plus += cascade.stage1Plus + cascade.finalPlus;
     outcomeCounts.x.total += cascade.stage2Plus + cascade.stage2Minus;
     outcomeCounts.x.plus += cascade.stage2Plus;
+    outcomeEvents.z.push(...cascade.stage1Events, ...cascade.finalEvents);
+    outcomeEvents.x.push(...cascade.stage2Events);
     const transmitted = cascade.stage1Plus;
-    sequenceCounts.total = cascade.finalPlus + cascade.finalMinus;
-    sequenceCounts.plus = cascade.finalPlus;
     hits += cascade.emitted + transmitted * 2;
     sequenceMode = true;
     sequence = transmitted > 0
@@ -195,8 +196,9 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
     sequenceMode = false;
     hits = 0;
     for (const counts of Object.values(outcomeCounts)) { counts.total = 0; counts.plus = 0; }
-    sequenceCounts.total = 0;
-    sequenceCounts.plus = 0;
+    for (const events of Object.values(outcomeEvents)) events.length = 0;
+    measurementFlashUntil = 0;
+    if (flashTimer) { window.clearTimeout(flashTimer); flashTimer = 0; }
     sequence = 'Single analyzer · current axis Z';
     sync();
   };
@@ -213,33 +215,29 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
     const rect = canvas.getBoundingClientRect();
     const localX = event.clientX - rect.left;
     const localY = event.clientY - rect.top;
-    const cx = rect.width / 4;
-    const cy = rect.height * 0.53;
-    const radius = Math.max(26, Math.min(rect.width / 2 * 0.32, rect.height * 0.31));
-    if (localX >= rect.width / 2) dragMode = 'atom';
-    else if (Math.hypot(localX - cx, localY - cy) <= radius * 1.15) dragMode = 'bloch';
-    else return;
-    lastPointerX = event.clientX;
-    lastPointerY = event.clientY;
+    const stacked = rect.width < 640;
+    const panelWidth = stacked ? rect.width : rect.width / 2;
+    const panelHeight = stacked ? rect.height / 2 : rect.height;
+    const cx = stacked ? rect.width / 2 : rect.width / 4;
+    const cy = stacked ? panelHeight / 2 : rect.height / 2;
+    const radius = Math.max(30, Math.min(panelWidth * 0.34, panelHeight * 0.36));
+    const onBlochPanel = stacked ? localY < panelHeight : localX < panelWidth;
+    if (!onBlochPanel || Math.hypot(localX - cx, localY - cy) > radius * 1.25) return;
+    dragMode = 'bloch';
     canvas.setPointerCapture(event.pointerId);
   };
   const onPointerMove = (event: PointerEvent) => {
     if (dragMode === 'none') return;
     const rect = canvas.getBoundingClientRect();
-    if (dragMode === 'atom') {
-      yaw += (event.clientX - lastPointerX) * 0.012;
-      pitch = clamp(pitch + (event.clientY - lastPointerY) * 0.012, -1.35, 1.35);
-      lastPointerX = event.clientX;
-      lastPointerY = event.clientY;
-      scheduleDraw();
-      return;
-    }
     const localX = event.clientX - rect.left;
     const localY = event.clientY - rect.top;
-    const cx = rect.width / 4;
-    const cy = rect.height * 0.53;
-    const radius = Math.max(26, Math.min(rect.width / 2 * 0.32, rect.height * 0.31));
-    if (localX >= rect.width / 2) return;
+    const stacked = rect.width < 640;
+    const panelWidth = stacked ? rect.width : rect.width / 2;
+    const panelHeight = stacked ? rect.height / 2 : rect.height;
+    const cx = stacked ? rect.width / 2 : rect.width / 4;
+    const cy = stacked ? panelHeight / 2 : rect.height / 2;
+    const radius = Math.max(30, Math.min(panelWidth * 0.34, panelHeight * 0.36));
+    if (stacked ? localY >= panelHeight : localX >= panelWidth) return;
     const nx = clamp((localX - cx) / radius, -1, 1);
     const nz = clamp(-(localY - cy) / radius, -1, 1);
     const ny = Math.sqrt(Math.max(0, 1 - nx * nx - nz * nz));
@@ -260,15 +258,12 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
   baseState = restored.spin;
   elapsedNs = restored.elapsedNs;
   axis = restored.axis;
-  orbital = restored.orbital;
   thetaInput.value = String(baseState.theta / degrees);
   phiInput.value = String(((baseState.phi % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI)) / degrees);
   timeInput.value = String(elapsedNs);
   state = precessSpin(baseState, elapsedNs * 1e-9, fieldTesla);
   const activeAxis = axisButtons.find((button) => button.dataset.axis === axis);
   if (activeAxis) setSelected(axisButtons, activeAxis);
-  const activeOrbital = orbitalButtons.find((button) => button.dataset.orbital === orbital);
-  if (activeOrbital) setSelected(orbitalButtons, activeOrbital);
   sync();
 
   const observer = new IntersectionObserver((entries) => {
@@ -288,6 +283,7 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
     destroy() {
       destroyed = true;
       if (frame) cancelAnimationFrame(frame);
+      if (flashTimer) window.clearTimeout(flashTimer);
       observer.disconnect();
       resizeObserver.disconnect();
       document.removeEventListener('visibilitychange', onVisibilityChange);
@@ -298,8 +294,6 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
       axisGroup.removeEventListener('click', onAxisClick);
       presetGroup.removeEventListener('keydown', onPresetKey);
       presetGroup.removeEventListener('click', onPresetClick);
-      orbitalGroup.removeEventListener('keydown', onOrbitalKey);
-      orbitalGroup.removeEventListener('click', onOrbitalClick);
       measureButton.removeEventListener('click', onMeasurement);
       streamButton.removeEventListener('click', onStream);
       sequenceButton.removeEventListener('click', onSequence);

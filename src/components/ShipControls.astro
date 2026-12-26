@@ -1,0 +1,27 @@
+---
+import SegmentedControl from './SegmentedControl.astro';
+import { DEFAULT_SHIP_STATE } from '../lib/ship-of-theseus-state';
+---
+<div class="deck" data-control-deck>
+ <div class="callout" role="status" aria-live="polite" data-ship-status>Ship A: 40 original components · Ship B: awaiting reassembly</div>
+ <div class="readouts" aria-label="Identity framework scores">
+  <div><span>Continuity score</span><output data-continuity>100</output><small>spatio-temporal criterion · Ship A</small></div>
+  <div><span>Material origin score</span><output data-material>100</output><small>original constituents · Ship A</small></div>
+ </div>
+ <div class="mode"><SegmentedControl label="Overhaul mode" labelId="ship-mode-label" selected={DEFAULT_SHIP_STATE.mode} groupData={{ 'ship-mode-group': '' }} options={[{ value: 'gradual', label: 'Gradual', hint: 'slider' }, { value: 'step', label: 'Step', hint: 'select part' }]} /></div>
+ <label class="range-row"><span>Component replacement</span><output data-parts-output>0 / 40</output><input data-parts type="range" min="0" max="40" step="1" value="0" aria-label="Component replacement count" /></label>
+ <div class="actions"><button type="button" data-reassemble>Reassembly paradox</button><button type="button" data-reset>Reset bench</button></div>
+ <p class="meter-note">Scores are framework conventions, not probabilities. Click a component in step mode.</p>
+</div>
+<style>
+ .deck { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.55rem; padding:.65rem; background:var(--color-surface); border:1px solid var(--color-border); border-top:0; }
+ .callout { grid-column:1/-1; padding:.4rem .55rem; color:var(--color-text); background:var(--color-viewport); border:1px solid var(--color-border); font: .72rem/1.35 var(--font-mono); }
+ .readouts { grid-column:span 2; display:grid; grid-template-columns:1fr 1fr; gap:.4rem; }
+ .readouts div { display:grid; gap:.08rem; padding:.35rem .45rem; border:1px solid var(--color-border); font: .65rem var(--font-mono); color:var(--color-text-secondary); }
+ output { color:var(--color-text); font-size:.95rem; font-variant-numeric:tabular-nums; } small { font-size:.57rem; }
+ .mode { min-width:0; } .range-row { min-width:0; display:grid; grid-template-columns:auto auto; align-items:center; gap:.25rem .4rem; color:var(--color-text-secondary); font: .66rem var(--font-mono); }
+ .range-row output { justify-self:end; font-size:.7rem; } input { grid-column:1/-1; width:100%; accent-color:var(--color-accent); min-height:34px; }
+ .actions { display:flex; gap:.35rem; align-items:end; } button { min-height:36px; padding:.35rem .55rem; border:1px solid var(--color-border-strong); border-radius:4px; background:var(--color-surface-raised); color:var(--color-text); font: .66rem var(--font-mono); cursor:pointer; }
+ .meter-note { grid-column:1/-1; margin:0; color:var(--color-text-secondary); font-size:.68rem; }
+ @media(max-width:800px) { .deck { grid-template-columns:1fr; } .readouts { grid-column:auto; } .callout,.meter-note { grid-column:auto; } .actions { flex-wrap:wrap; } button { min-height:44px; } input { min-height:44px; } }
+</style>

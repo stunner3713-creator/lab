@@ -1,0 +1,17 @@
+<div class="viewport" data-ship-viewport>
+ <canvas data-ship-canvas role="img" aria-label="Interactive trireme blueprint showing Ship A undergoing component replacement and Ship B assembled from original components"></canvas>
+ <div class="viewport-labels" aria-hidden="true"><span>SHIP A · CONTINUOUS SERVICE</span><span>SHIP B · ORIGINAL MATERIAL YARD</span></div>
+</div>
+<script>
+ import { mountShipControls } from '../lib/ship-of-theseus-client';
+ import { mountShipStage } from '../sims/ship-of-theseus';
+ const root = document.querySelector<HTMLElement>('[data-explorable]');
+ const canvas = root?.querySelector<HTMLCanvasElement>('[data-ship-canvas]');
+ if (root && canvas) { const controller = mountShipControls(root); const renderer = mountShipStage(canvas, controller); window.addEventListener('pagehide', () => { renderer.destroy(); controller.destroy(); }, { once: true }); }
+</script>
+<style>
+ .viewport { position:relative; width:100%; aspect-ratio: 16 / 8.6; max-height:60vh; min-height:290px; overflow:hidden; background:var(--color-viewport); border:1px solid var(--color-border); }
+ canvas { display:block; width:100%; height:100%; touch-action:manipulation; }
+ .viewport-labels { position:absolute; inset:0.65rem 0.8rem auto; display:flex; justify-content:space-between; gap:1rem; pointer-events:none; color:var(--color-text-secondary); font:0.68rem var(--font-mono); }
+ @media(max-width:520px) { .viewport { min-height:250px; aspect-ratio: 1 / 1; } .viewport-labels { font-size:0.55rem; } }
+</style>

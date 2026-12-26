@@ -13,6 +13,8 @@
   --color-text-secondary: #9da3ae;
   --color-muted: #636a75;
   --color-accent: #e5a93c;
+  --color-ship-original: #f59e0b;
+  --color-ship-replacement: #38bdf8;
 
   /* Derived tokens mix only the palette above. */
   --color-accent-soft: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));

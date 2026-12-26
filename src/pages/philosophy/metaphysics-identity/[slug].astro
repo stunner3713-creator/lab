@@ -1,0 +1,18 @@
+---
+import { getCollection } from 'astro:content';
+import SimulationLayout from '../../../layouts/SimulationLayout.astro';
+import ShipStage from '../../../components/ShipStage.astro';
+import ShipControls from '../../../components/ShipControls.astro';
+import { SHIP_BRIEF, SHIP_REFERENCE } from '../../../data/ship-of-theseus';
+import { DEFAULT_SHIP_STATE } from '../../../lib/ship-of-theseus-state';
+export async function getStaticPaths() {
+ const topics = await getCollection('topics', (entry) => entry.data.status === 'available' && entry.data.field === 'Philosophy' && entry.data.category === 'Metaphysics / Identity');
+ return topics.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+}
+const { entry } = Astro.props;
+if (entry.id !== 'ship-of-theseus') throw new Error(`No instrument is registered for "${entry.id}".`);
+---
+<SimulationLayout title={entry.data.title} discipline={`${entry.data.field} · ${entry.data.category}`} description={entry.data.summary} summary={entry.data.summary} brief={SHIP_BRIEF} reference={SHIP_REFERENCE} initialState={{ parts: String(DEFAULT_SHIP_STATE.replaced), reassemble: '0' }} activeTopic={entry.id}>
+ <ShipStage />
+ <ShipControls slot="controls" />
+</SimulationLayout>

@@ -49,6 +49,9 @@ export function mountFieldTabs(root: HTMLElement): () => void {
       const panel = panelFor(candidate);
       if (panel) panel.hidden = !selected;
     }
+    root.dispatchEvent(new CustomEvent('fieldchange', {
+      detail: { category: tab.dataset.waveCategory },
+    }));
     if (moveFocus) tab.focus();
   }
 

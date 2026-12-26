@@ -44,6 +44,7 @@ const categoryCount = fields.reduce(
                     class="field-tab"
                     id={`field-tab-${slug}`}
                     data-field-tab
+                    data-wave-category={slug}
                     aria-controls={`field-panel-${slug}`}
                     aria-selected={index === 0 ? 'true' : 'false'}
                     tabindex={index === 0 ? 0 : -1}

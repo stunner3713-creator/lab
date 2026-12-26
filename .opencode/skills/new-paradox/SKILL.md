@@ -103,7 +103,7 @@ order: 1
 - The stage is a deep obsidian viewport (`#050607`) recessed behind a crisp 1px
   bezel. The control deck uses matte obsidian surfaces, 1px borders, tactile
   segmented switches/toggles with LED state, precision sliders with monospace
-  numeric readouts and units, and a transport row including `Reset Screen`.
+  numeric readouts and units, and a transport row including `Reset Plate`.
 - Physical annotations are tied to the apparatus (source, slits, detector,
   screen, distribution curve, axes). Hit regimes are visually distinct and
   keyed.
@@ -113,10 +113,10 @@ order: 1
 - Use the shared `src/components/SegmentedControl.astro` for every discrete
   segmented selector (source regime, slit count, which-way detector, etc.); never
   write bespoke segmented selector markup or CSS.
-- Follow the Instrument Layout Standard: two-column desktop stage (flexible
-  viewport left, compact sticky 320-360px control panel right), single-column
-  mobile/tablet with viewport first, 32-36px desktop controls and >=44px touch
-  targets on mobile/tablet.
+- Follow Instrument Layout Standard v2: full-width viewport (never side by side
+  with controls), compact control deck directly below it (multi-column desktop,
+  single column mobile), scientific card below the deck, 32-36px desktop
+  controls and >=44px touch targets on mobile/tablet.
 - Mobile first and accessible: semantic roles/aria states, roving tabindex and
   arrow keys for radio groups, status live region, canvas `role="img"` and
   aria label, reduced-motion handling, no overflow at 360px.
@@ -139,7 +139,8 @@ order: 1
 
 ## 8. Verify in browser and finalize
 
-- Verify against the Instrument Layout Standard before finishing.
+- Verify against Instrument Layout Standard v2 before finishing, and report the
+  viewport width/height in px and the deck top position at 1440x800.
 - Run the full checks before finishing:
   - `npm run check` (0 errors, warnings, hints)
   - `npm run test` (all pass)

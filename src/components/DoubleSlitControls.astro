@@ -293,7 +293,7 @@ function formatParam(
     font-size: 0.58rem;
     line-height: 1.35;
     letter-spacing: 0.03em;
-    color: var(--color-muted);
+    color: var(--color-text-secondary);
   }
 
   .sensor-led {
@@ -453,7 +453,7 @@ function formatParam(
     font-family: var(--font-mono);
     font-size: 0.56rem;
     letter-spacing: 0.02em;
-    color: var(--color-muted);
+    color: var(--color-text-secondary);
     font-variant-numeric: tabular-nums;
   }
 
@@ -461,7 +461,7 @@ function formatParam(
     grid-column: 1 / -1;
     font-size: 0.64rem;
     line-height: 1.35;
-    color: var(--color-muted);
+    color: var(--color-text-secondary);
   }
 
   .deck-secondary {
@@ -538,7 +538,7 @@ function formatParam(
     font-size: 0.58rem;
     line-height: 1.35;
     letter-spacing: 0.02em;
-    color: var(--color-muted);
+    color: var(--color-text-secondary);
   }
 
   .color-key-item {
@@ -566,9 +566,22 @@ function formatParam(
   }
 
   @media (min-width: 1024px) {
+    /* Control deck: 3-column grid on desktop, always below the viewport. */
+    .control-deck {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        'banner banner banner'
+        'source primary secondary'
+        'params params params';
+      align-items: stretch;
+    }
+
     .effect-banner {
+      grid-area: banner;
+      align-items: center;
       gap: 0.35rem;
-      padding: 0.48rem 0.65rem;
+      padding: 0.38rem 0.65rem;
       font-size: 0.6rem;
       line-height: 1.35;
     }
@@ -576,34 +589,56 @@ function formatParam(
     .banner-led {
       width: 0.36rem;
       height: 0.36rem;
-      margin-top: 0.28rem;
+      margin-top: 0;
     }
 
     .deck-source,
     .deck-primary,
     .deck-params,
     .deck-secondary {
-      padding: 0.5rem 0.65rem;
+      padding: 0.45rem 0.65rem;
+    }
+
+    .deck-source {
+      grid-area: source;
+      border-right: 1px solid var(--color-border);
     }
 
     .deck-primary {
-      gap: 0.55rem;
+      grid-area: primary;
+      gap: 0.5rem;
+      border-right: 1px solid var(--color-border);
+    }
+
+    .deck-secondary {
+      grid-area: secondary;
+      gap: 0.3rem;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--color-border);
+      border-right: 0;
+    }
+
+    .deck-params {
+      grid-area: params;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.35rem 0.9rem;
+      border-bottom: 0;
     }
 
     .detector-block {
-      gap: 0.3rem;
+      gap: 0.25rem;
     }
 
     .detector-status {
       font-size: 0.54rem;
     }
 
-    .deck-params {
-      gap: 0.15rem;
-    }
-
     .param {
+      grid-template-columns: 4.6rem auto minmax(0, 1fr);
       min-height: 2.15rem;
+      column-gap: 0.35rem;
+      row-gap: 0;
     }
 
     .param-range {
@@ -613,10 +648,6 @@ function formatParam(
     .param-range-scale,
     .param-hint {
       display: none;
-    }
-
-    .deck-secondary {
-      gap: 0.35rem;
     }
 
     .transport-btn {

@@ -99,30 +99,33 @@ explorables.
   slits, far-field/Fraunhofer limits, schematic envelopes, fixed-propagation
   assumptions, etc.).
 
-## Instrument Layout Standard (MANDATORY for every simulation)
+## Instrument Layout Standard v2 (MANDATORY)
 
-1. **One-screen rule:** the simulation viewport and ALL its controls must be
-   visible together, without vertical scrolling, at 1440x800 on desktop
-   (>=1024px). Never place controls far below the viewport.
-2. **Desktop layout:** two columns. The viewport is on the left and flexible. A
-   compact control panel is on the right, about 320-360px wide and sticky. If the
-   controls do not fit, the panel scrolls internally. The page does not.
-3. **Mobile and tablet (<1024px):** single column, with the viewport first and
-   the controls below. Touch targets are at least 44px.
-4. **Compact controls on desktop:** control height 32-36px, small paddings,
-   single-line short labels, detail text as a small secondary line or tooltip. A
-   slider row has the label, value and slider in one line.
-5. **Segmented selectors:** ALWAYS use one shared SegmentedControl component or
-   class. Use `grid-template-columns: repeat(N, 1fr)`, equal tiles, a visible
-   inactive tile and a lit active tile. There must be no dead space at the end of
-   the row, and labels must not wrap differently between siblings. Never write
-   bespoke selectors.
-6. **Accessibility:** `role="radiogroup"` and `role="radio"` with `aria-checked`,
-   arrow-key navigation, visible focus, WCAG AA contrast.
-7. **Visual QA before every commit:** check 360px, 768px, 1280px and 1440x800.
-   There must be no overflow, no clipped controls and no empty gaps.
-8. **Do not change the site shell, the physics formulas or the canvas rendering
-   logic when doing layout work.**
+1. **Viewport is the hero:** on desktop the simulation viewport spans the full
+   width of the content column and is never shrunk to make room for controls.
+   Never place the viewport and controls side by side at any breakpoint.
+2. **Control deck below:** controls sit directly BELOW the viewport in a compact
+   control deck: a multi-column grid on desktop (3-4 columns), single column on
+   mobile.
+3. **Height budget:** cap the viewport with `max-height: 60vh` while keeping its
+   aspect ratio, so that at 1440x800 the top of the control deck is visible
+   without scrolling or only just below the fold. The viewport has priority over
+   the deck.
+4. **Title budget:** the page title and the one-line description must not take
+   more than about 120px of height above the viewport.
+5. **Compact controls:** desktop controls are 32-36px tall with short single-line
+   labels and detail text in tooltips; slider rows keep label, value and slider
+   in one line. Mobile touch targets are at least 44px.
+6. **Shared SegmentedControl and accessibility:** every discrete selector uses the
+   shared SegmentedControl; ARIA (`role="radiogroup"` / `role="radio"`,
+   `aria-checked`), roving tabindex, arrow-key/Home/End keyboard navigation,
+   visible focus, and WCAG AA contrast stay unchanged.
+7. **Scientific card below deck:** the scientific explanation/reference card goes
+   below the control deck.
+8. **Visual QA:** check 360px, 768px, 1280px and 1440x800 before every commit,
+   and report the viewport width and height in px and the deck's top position at
+   1440x800. Layout work must not change the site shell, the physics formulas, or
+   the canvas rendering logic.
 
 ### SegmentedControl contract
 
@@ -138,19 +141,18 @@ explorables.
   `aria-checked`, arrow-key/Home/End navigation, and visible focus. Disabled
   options use `disabled` and `aria-disabled`.
 - Desktop controls are 32-36px tall; mobile/tablet controls remain at least 44px.
-- Layout: on desktop (>=1024px) the stage is a two-column grid with a flexible
-  viewport on the left and a 320-360px sticky control panel on the right. On
-  mobile/tablet (<1024px) it collapses to one column, viewport first, controls
-  below.
+- Layout: follow Instrument Layout Standard v2 — full-width viewport, compact
+  control deck directly beneath it (multi-column on desktop, single column on
+  mobile), scientific card below the deck. Never place viewport and controls
+  side by side.
 
 ## Content and reference layout
 
 - Lesson header: relative "Gallery" backlink, discipline breadcrumb, H1,
   summary.
-- Stage layout: on desktop (>=1024px), two columns with the canvas viewport
-  bezel on the left and the compact sticky control deck on the right; on
-  mobile/tablet (<1024px), single column with the viewport first and the control
-  deck below.
+- Stage layout: full-width canvas viewport bezel, then the compact control deck
+  directly beneath it (never side by side), then the scientific explanation and
+  reference cards below the deck.
 - Explanation section: core paradox brief with numbered points.
 - Reference card: state-aware KaTeX formulas rendered at build time with
   captions, reference paragraphs, and an explicit approximations note.

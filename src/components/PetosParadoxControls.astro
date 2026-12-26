@@ -301,6 +301,7 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    min-width: 2ch; /* prevent number from shrinking to 0 and colliding with label */
   }
 
   .telemetry-sub {
@@ -310,6 +311,7 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
     color: var(--color-muted);
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
+    min-width: 0;
   }
 
   .species-block {

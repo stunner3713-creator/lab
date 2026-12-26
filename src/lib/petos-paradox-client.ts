@@ -77,7 +77,7 @@ export function mountPetosParadox(root: HTMLElement): PetosParadoxController {
   const existing = controllers.get(root);
   if (existing) return existing;
 
-  const url = new URL(window.location.href);
+  const url = typeof window !== 'undefined' ? new URL(window.location.href) : new URL('/');
   let runState: PetosParadoxRunState = normalizeRunState(
     parseRunStateQuery(url.searchParams),
   );
@@ -136,11 +136,13 @@ export function mountPetosParadox(root: HTMLElement): PetosParadoxController {
     next.searchParams.set('tp53', query.tp53);
     next.searchParams.set('rate', query.rate);
     for (const legacy of LEGACY_QUERY_PARAMS) next.searchParams.delete(legacy);
-    window.history.replaceState(
-      window.history.state,
-      '',
-      `${next.pathname}${next.search}${next.hash}`,
-    );
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `${next.pathname}${next.search}${next.hash}`,
+      );
+    }
   }
 
   function syncTransport(): void {

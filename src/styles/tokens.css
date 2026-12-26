@@ -15,6 +15,7 @@
   --color-accent: #e5a93c;
   --color-ship-original: #f59e0b;
   --color-ship-replacement: #38bdf8;
+  --color-ship-ghost: #1e293b;
 
   /* Derived tokens mix only the palette above. */
   --color-accent-soft: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));

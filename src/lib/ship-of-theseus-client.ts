@@ -1,17 +1,34 @@
-import { handleSegmentedKeydown } from './segmented-control';
-import { DEFAULT_SHIP_STATE, normalizeShipState, setOverhaul, shipIdentityScores, shipStateFromQuery, shipStateToQuery, triggerReassembly, type ShipState } from './ship-of-theseus-state';
+import { DEFAULT_SHIP_STATE, normalizeShipState, replacePart, setOverhaul, shipStateFromQuery, shipStateToQuery, type ShipState } from './ship-of-theseus-state';
 export interface ShipController { getState(): ShipState; subscribe(fn:(s:ShipState)=>void):()=>void; set(s:ShipState):void; destroy():void }
 export function mountShipControls(root:HTMLElement):ShipController {
- let state=shipStateFromQuery(new URL(location.href).searchParams); const listeners=new Set<(s:ShipState)=>void>();
- const slider=root.querySelector<HTMLInputElement>('[data-parts]')!; const mode=root.querySelector<HTMLElement>('[data-ship-mode-group]')!;
- const update=()=>{ const scores=shipIdentityScores(state); slider.value=String(state.replaced); root.querySelector('[data-parts-output]')!.textContent=`${state.replaced} / 40`; root.querySelector('[data-continuity]')!.textContent=String(scores.continuity); root.querySelector('[data-material]')!.textContent=String(scores.materialOrigin); root.querySelector('[data-ship-status]')!.textContent=state.reassembly?'Reassembly paradox: Ship B now contains all 40 original components. Identity remains criterion dependent.':`Ship A: ${scores.originalParts} original components · Ship B: ${state.replaced===40?'ready for reassembly':'awaiting reassembly'}`;
-  const reassembleButton = root.querySelector<HTMLButtonElement>('[data-reassemble]'); if (reassembleButton) reassembleButton.disabled = state.replaced !== 40;
-  mode.querySelectorAll<HTMLButtonElement>('[role=radio]').forEach(b=>{const on=b.dataset.value===state.mode;b.setAttribute('aria-checked',String(on));b.tabIndex=on?0:-1}); const q=shipStateToQuery(state); const url=new URL(location.href);url.search=q.toString();history.replaceState(null,'',url);listeners.forEach(f=>f(state)); };
- const set=(s:ShipState)=>{state=normalizeShipState(s);update()};
+ let state=shipStateFromQuery(new URL(location.href).searchParams);
+ const listeners=new Set<(s:ShipState)=>void>();
+ const slider=root.querySelector<HTMLInputElement>('[data-parts]')!;
+ const stepButton=root.querySelector<HTMLButtonElement>('[data-step]')!;
+ const update=()=>{
+  const percent=Math.round(state.replaced/30*100);
+  slider.value=String(percent);
+  root.querySelector('[data-parts-output]')!.textContent=`${percent}%`;
+  root.querySelector('[data-continuity]')!.textContent='100%';
+  root.querySelector('[data-material-a]')!.textContent=`${100-percent}%`;
+  root.querySelector('[data-continuity-b]')!.textContent='0%';
+  root.querySelector('[data-material-b]')!.textContent=`${percent}%`;
+  root.querySelector('[data-ship-status]')!.textContent=percent===100
+   ? 'Both ships now exist: A preserves continuous service; B contains all 30 original components.'
+   : percent===0
+    ? 'At 0%: Ship A holds the original matter; Ship B is an empty ghost frame.'
+    : `${percent}% replaced: ${state.replaced} original components have migrated into Ship B’s matching slots.`;
+  stepButton.disabled=state.replaced===30;
+  const query=shipStateToQuery(state), url=new URL(location.href);url.search=query.toString();history.replaceState(null,'',url);
+  listeners.forEach(fn=>fn(state));
+ };
+ const set=(next:ShipState)=>{state=normalizeShipState(next);update()};
  slider.addEventListener('input',()=>set(setOverhaul(state,Number(slider.value))));
- mode.addEventListener('click',e=>{const b=(e.target as HTMLElement).closest<HTMLButtonElement>('[role=radio]');if(b?.dataset.value)set({...state,mode:b.dataset.value==='step'?'step':'gradual'})});
- mode.addEventListener('keydown',e=>handleSegmentedKeydown(e,Array.from(mode.querySelectorAll<HTMLButtonElement>('[role=radio]')),b=>{if(b.dataset.value)set({...state,mode:b.dataset.value==='step'?'step':'gradual'})}));
- root.querySelector('[data-reassemble]')!.addEventListener('click',()=>set(triggerReassembly(state)));
+ stepButton.addEventListener('click',()=>{
+  const next=Array.from({length:30},(_,index)=>index).find(index=>!state.replacedParts.includes(index));
+  if(next!==undefined)set(replacePart({...state,mode:'step'},next));
+ });
  root.querySelector('[data-reset]')!.addEventListener('click',()=>set(DEFAULT_SHIP_STATE));
- update(); return {getState:()=>state,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn)},set,destroy(){listeners.clear()}};
+ update();
+ return {getState:()=>state,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn)},set,destroy(){listeners.clear()}};
 }

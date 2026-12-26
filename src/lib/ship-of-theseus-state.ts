@@ -1,6 +1,6 @@
 export type OverhaulMode = 'gradual' | 'step';
 export interface ShipState { replaced: number; mode: OverhaulMode; reassembly: boolean; replacedParts: number[] }
-export const COMPONENT_COUNT = 40;
+export const COMPONENT_COUNT = 30;
 export const DEFAULT_SHIP_STATE: ShipState = { replaced: 0, mode: 'gradual', reassembly: false, replacedParts: [] };
 export function normalizeShipState(value: Partial<ShipState>): ShipState {
   const replacedParts = Array.isArray(value.replacedParts) ? [...new Set(value.replacedParts.filter((i) => Number.isInteger(i) && i >= 0 && i < COMPONENT_COUNT))].sort((a,b)=>a-b) : [];
@@ -31,6 +31,6 @@ export function setOverhaul(state: ShipState, percent: number): ShipState {
 }
 export function shipIdentityScores(state: ShipState) {
   const fraction = normalizeShipState(state).replaced / COMPONENT_COUNT;
-  return { continuity: Math.round((1 - fraction * 0.18) * 100), materialOrigin: Math.round((1 - fraction) * 100), originalParts: COMPONENT_COUNT - normalizeShipState(state).replaced };
+  return { continuity: 100, materialOrigin: Math.round((1 - fraction) * 100), originalParts: COMPONENT_COUNT - normalizeShipState(state).replaced };
 }
 export function triggerReassembly(state: ShipState): ShipState { return normalizeShipState({ ...state, reassembly: state.replaced === COMPONENT_COUNT }); }

@@ -16,9 +16,15 @@ export function mountShell(root: HTMLElement): () => void {
   const backdrop = root.querySelector<HTMLElement>('[data-sidebar-backdrop]');
   const header = root.querySelector<HTMLElement>('.app-header');
   const appColumn = root.querySelector<HTMLElement>('.app-column');
+  const mobileDock = root.querySelector<HTMLElement>('[data-mobile-dock]');
+  const mobileMenuButton =
+    root.querySelector<HTMLButtonElement>('[data-mobile-menu]');
+  const backToTopButton =
+    root.querySelector<HTMLButtonElement>('[data-back-to-top]');
   const mobileQuery = window.matchMedia('(max-width: 1023px)');
+  const dockScrollThreshold = 160;
 
-  const inertTargets = [header, appColumn].filter(
+  const inertTargets = [header, appColumn, mobileDock].filter(
     (element): element is HTMLElement => element !== null,
   );
   const fieldDetails = Array.from(
@@ -60,12 +66,22 @@ export function mountShell(root: HTMLElement): () => void {
     trigger.title = label;
   }
 
+  function syncDock(): void {
+    if (!mobileDock) return;
+    const show =
+      mobileQuery.matches &&
+      !isDrawerOpen() &&
+      window.scrollY > dockScrollThreshold;
+    mobileDock.hidden = !show;
+  }
+
   function closeDrawer(restoreFocus = true): void {
     const wasOpen = isDrawerOpen();
     root.dataset.sidebarOpen = 'false';
     setBackgroundInert(false);
     document.body.classList.remove('nav-open');
     syncTrigger();
+    syncDock();
     if (wasOpen && restoreFocus && returnFocus) {
       returnFocus.focus();
     }
@@ -78,6 +94,7 @@ export function mountShell(root: HTMLElement): () => void {
     setBackgroundInert(true);
     document.body.classList.add('nav-open');
     syncTrigger();
+    syncDock();
     closeButton?.focus();
   }
 
@@ -88,6 +105,24 @@ export function mountShell(root: HTMLElement): () => void {
       return;
     }
     setCollapsed(html.dataset.sidebarCollapsed !== 'true');
+  }
+
+  function onMobileMenuClick(): void {
+    if (mobileQuery.matches) {
+      if (isDrawerOpen()) closeDrawer();
+      else openDrawer();
+    }
+  }
+
+  function onBackToTopClick(): void {
+    const reduceMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
+
+  function onScroll(): void {
+    syncDock();
   }
 
   function onDrawerClose(): void {
@@ -108,6 +143,7 @@ export function mountShell(root: HTMLElement): () => void {
   function onMediaChange(): void {
     closeDrawer(false);
     syncTrigger();
+    syncDock();
   }
 
   function isRailCollapsed(): boolean {
@@ -146,6 +182,9 @@ export function mountShell(root: HTMLElement): () => void {
   trigger?.addEventListener('click', onTriggerClick);
   closeButton?.addEventListener('click', onDrawerClose);
   backdrop?.addEventListener('click', onBackdrop);
+  mobileMenuButton?.addEventListener('click', onMobileMenuClick);
+  backToTopButton?.addEventListener('click', onBackToTopClick);
+  window.addEventListener('scroll', onScroll, { passive: true });
   document.addEventListener('keydown', onKeydown);
   mobileQuery.addEventListener('change', onMediaChange);
   for (const summary of fieldSummaries) {
@@ -155,11 +194,15 @@ export function mountShell(root: HTMLElement): () => void {
   // Start from the current state so a restored bfcache page stays consistent.
   closeDrawer(false);
   syncTrigger();
+  syncDock();
 
   return () => {
     trigger?.removeEventListener('click', onTriggerClick);
     closeButton?.removeEventListener('click', onDrawerClose);
     backdrop?.removeEventListener('click', onBackdrop);
+    mobileMenuButton?.removeEventListener('click', onMobileMenuClick);
+    backToTopButton?.removeEventListener('click', onBackToTopClick);
+    window.removeEventListener('scroll', onScroll);
     document.removeEventListener('keydown', onKeydown);
     mobileQuery.removeEventListener('change', onMediaChange);
     for (const summary of fieldSummaries) {

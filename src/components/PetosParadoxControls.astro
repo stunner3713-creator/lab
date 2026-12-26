@@ -105,9 +105,9 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
             title={detailTitle}
           >
             <span class="param-head">
-              <span class="param-symbol">{parameter.symbol}</span>
+              <span class="param-symbol" aria-hidden="true">{parameter.symbol}</span>
               <span class="param-name">
-                {parameter.shortLabel ?? parameter.label}
+                {parameter.key === 'tp53' ? 'TP53 COPIES' : 'MUTATION RATE (μ)'}
               </span>
             </span>
             <output
@@ -283,7 +283,7 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
 
   .telemetry-label {
     font-family: var(--font-mono);
-    font-size: 0.56rem;
+    font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.3;
     letter-spacing: 0.06em;
@@ -306,7 +306,7 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
 
   .telemetry-sub {
     font-family: var(--font-mono);
-    font-size: 0.58rem;
+    font-size: 0.75rem;
     line-height: 1.35;
     color: var(--color-muted);
     font-variant-numeric: tabular-nums;
@@ -326,7 +326,7 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
   .species-facts {
     margin: 0;
     font-family: var(--font-mono);
-    font-size: 0.58rem;
+    font-size: 0.75rem;
     line-height: 1.4;
     color: var(--color-text-secondary);
     font-variant-numeric: tabular-nums;
@@ -344,7 +344,7 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
 
   .param {
     display: grid;
-    grid-template-columns: 4.6rem auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     column-gap: 0.4rem;
     row-gap: 0.16rem;
@@ -356,30 +356,28 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
     align-items: baseline;
     gap: 0.26rem;
     min-width: 0;
-    overflow: hidden;
+    overflow: visible;
   }
 
   .param-symbol {
-    flex: 0 0 auto;
-    font-family: var(--font-mono);
-    font-size: 0.84rem;
-    font-weight: 600;
-    color: var(--color-accent);
+    display: none;
   }
 
   .param-name {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.66rem;
+    font-size: 0.75rem;
     color: var(--color-text-secondary);
+  }
+
+  .param-range {
+    grid-column: 1 / -1;
   }
 
   .param-output {
     padding: 0.06rem 0.32rem;
     font-family: var(--font-mono);
-    font-size: 0.62rem;
+    font-size: 0.75rem;
     color: var(--color-text);
     background: var(--color-bg);
     border: 1px solid var(--color-border);
@@ -457,7 +455,7 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
     display: flex;
     justify-content: space-between;
     font-family: var(--font-mono);
-    font-size: 0.56rem;
+    font-size: 0.75rem;
     letter-spacing: 0.02em;
     color: var(--color-text-secondary);
     font-variant-numeric: tabular-nums;
@@ -465,7 +463,7 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
 
   .param-hint {
     grid-column: 1 / -1;
-    font-size: 0.64rem;
+    font-size: 0.75rem;
     line-height: 1.35;
     color: var(--color-text-secondary);
   }
@@ -524,7 +522,7 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
   .stage-readout {
     margin: 0;
     font-family: var(--font-mono);
-    font-size: 0.6rem;
+    font-size: 0.75rem;
     line-height: 1.4;
     color: var(--color-text-secondary);
     font-variant-numeric: tabular-nums;
@@ -536,7 +534,7 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
     flex-wrap: wrap;
     gap: 0.2rem 0.65rem;
     font-family: var(--font-mono);
-    font-size: 0.56rem;
+    font-size: 0.75rem;
     line-height: 1.35;
     letter-spacing: 0.02em;
     color: var(--color-text-secondary);
@@ -599,7 +597,7 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
   .assumption-note {
     margin: 0;
     font-family: var(--font-mono);
-    font-size: 0.56rem;
+    font-size: 0.75rem;
     line-height: 1.4;
     color: var(--color-muted);
   }
@@ -696,7 +694,7 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
     }
 
     .param {
-      grid-template-columns: 5rem auto minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) auto;
       min-height: 2.25rem;
       column-gap: 0.35rem;
       row-gap: 0;
@@ -706,17 +704,9 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
       font-size: 0.95rem;
     }
 
-    .param-name {
-      font-size: 0.75rem;
-    }
-
     .param-output {
       padding: 0.06rem 0.35rem;
       font-size: 0.78rem;
-    }
-
-    .param-range {
-      height: 2rem;
     }
 
     .param-range-scale,
@@ -754,7 +744,7 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
 
   @container (max-width: 340px) {
     .param {
-      grid-template-columns: 4.4rem auto minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) auto;
       column-gap: 0.3rem;
     }
   }

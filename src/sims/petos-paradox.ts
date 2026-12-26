@@ -179,7 +179,7 @@ function computeScene(width: number, height: number): Scene {
 
     const tissueTitleSize = large ? 12 : 10;
     const tissueLegendSize = large ? 10 : 8.5;
-    const tissueHeaderH = large ? 22 : 18;
+    const tissueHeaderH = large ? 38 : 32;
     const gridPad = large ? 10 : 7;
     const statusH = large ? 22 : 16;
     const grid: Rect = {
@@ -711,18 +711,16 @@ export function mountPetosParadoxStage(
     target.font = mono(700, s.titleSize);
     target.fillStyle = palette!.accent;
     target.fillText(
-      compact ? 'B · TISSUE MICRO-ENVIRONMENT' : 'B · TISSUE MICRO-ENVIRONMENT · 5-HIT PROGRESSION',
+      'B · TISSUE MICRO-ENVIRONMENT',
       s.x,
       s.headerY,
     );
-    target.textAlign = 'right';
+    target.textAlign = 'left';
     target.font = mono(500, s.legendSize);
     target.fillStyle = palette!.muted;
-    target.fillText(
-      compact ? '5 hits · p53' : '5 hits to transform · p53 apoptosis',
-      s.x + s.w,
-      s.headerY,
-    );
+    if (!compact) {
+      target.fillText('5-HIT PROGRESSION · p53 APOPTOSIS', s.x, s.headerY + s.titleSize + 2);
+    }
     target.restore();
   }
 

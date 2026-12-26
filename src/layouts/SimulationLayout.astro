@@ -484,7 +484,16 @@ const base = relativeBase(Astro.url.pathname);
     color: var(--color-accent);
   }
 
-  .brief-prompts,
+  .brief-prompts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.28rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-width: 0;
+  }
+
   .brief-legend {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -493,6 +502,12 @@ const base = relativeBase(Astro.url.pathname);
     padding: 0;
     list-style: none;
     min-width: 0;
+  }
+
+  @media (min-width: 1024px) {
+    .brief-prompts li {
+      white-space: nowrap;
+    }
   }
 
   .brief-prompts li {
@@ -774,7 +789,6 @@ const base = relativeBase(Astro.url.pathname);
   }
 
   @media (max-width: 767px) {
-    .brief-prompts,
     .brief-legend {
       grid-template-columns: minmax(0, 1fr);
     }

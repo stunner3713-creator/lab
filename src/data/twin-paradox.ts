@@ -232,10 +232,9 @@ export const TWIN_PARADOX_BRIEF = {
   takeaway:
     'The travelling twin returns younger because their curved path through spacetime accumulates less proper time than the Earth twin’s straight worldline.',
   prompts: [
-    'Raise Speed v/c toward 0.99: Earth’s reunion time approaches 2L/c while the traveller’s proper time shrinks toward zero.',
-    'Lower Speed v/c toward 0: the age gap closes, and at v = 0 there is no round trip and both ages stay equal.',
-    'Change Distance L: both elapsed times scale together, so the ratio τ/T⊕ = 1/γ depends only on speed.',
-    'Turn Signal pulses on: compare the outbound and inbound Doppler factors; Earth receives the traveller’s slow pulses for longer than the fast ones.',
+    'Raise Speed v/c toward 0.99: Earth’s T⊕ nears 2L/c while traveller τ shrinks.',
+    'Change Distance L: both elapsed times scale together, so τ/T⊕ = 1/γ stays fixed.',
+    'Toggle Signal pulses: receding periods stretch by D₊, approaching ones compress by D₋.',
   ],
   legend: [
     {

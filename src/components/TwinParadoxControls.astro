@@ -66,11 +66,11 @@ function formatParam(
       </span>
     </div>
     <div class="clock">
-      <span class="clock-label">Doppler period · D₊ / D₋</span>
+      <span class="clock-label">Doppler period</span>
       <output class="clock-value" data-clock="doppler" for="param-v">
         {initialReadouts.doppler}
       </output>
-      <span class="clock-sub">received period ÷ emitted period</span>
+      <span class="clock-sub">received ÷ emitted</span>
     </div>
   </div>
 
@@ -609,48 +609,53 @@ function formatParam(
       align-items: stretch;
     }
 
+    /* Desktop readability floor: every deck label and readout is >= 12px. */
     .effect-banner {
       grid-area: banner;
       align-items: center;
-      gap: 0.35rem;
-      padding: 0.38rem 0.65rem;
-      font-size: 0.6rem;
-      line-height: 1.35;
+      gap: 0.4rem;
+      padding: 0.42rem 0.6rem;
+      font-size: 0.75rem;
+      line-height: 1.4;
     }
 
     .banner-led {
-      width: 0.36rem;
-      height: 0.36rem;
+      width: 0.4rem;
+      height: 0.4rem;
       margin-top: 0;
     }
 
     .clock-bank {
       grid-area: clocks;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 0.35rem;
-      padding: 0.4rem 0.65rem;
+      gap: 0.3rem;
+      padding: 0.4rem 0.5rem;
     }
 
     .clock {
-      padding: 0.3rem 0.45rem;
-      gap: 0.06rem;
+      padding: 0.32rem 0.4rem;
+      gap: 0.05rem;
     }
 
     .clock-label {
-      font-size: 0.52rem;
+      font-size: 0.75rem;
+      line-height: 1.25;
+      letter-spacing: 0.02em;
     }
 
     .clock-value {
-      font-size: 0.68rem;
+      font-size: 0.75rem;
+      line-height: 1.3;
     }
 
     .clock-sub {
-      font-size: 0.52rem;
+      font-size: 0.75rem;
+      line-height: 1.3;
     }
 
     .deck-params,
     .deck-secondary {
-      padding: 0.45rem 0.65rem;
+      padding: 0.45rem 0.55rem;
     }
 
     .deck-params {
@@ -659,7 +664,7 @@ function formatParam(
       flex-direction: column;
       justify-content: center;
       gap: 0.35rem;
-      padding: 0.45rem 0.65rem;
+      padding: 0.45rem 0.55rem;
       border-right: 1px solid var(--color-border);
       border-bottom: 0;
     }
@@ -671,7 +676,7 @@ function formatParam(
     .signals-block {
       grid-area: signals;
       gap: 0.3rem;
-      padding: 0.45rem 0.65rem;
+      padding: 0.45rem 0.55rem;
       background: var(--color-bg);
       border-right: 1px solid var(--color-border);
     }
@@ -679,15 +684,28 @@ function formatParam(
     .transport-wrap {
       grid-area: transport;
       gap: 0.3rem;
-      padding: 0.45rem 0.65rem;
+      padding: 0.45rem 0.55rem;
       background: var(--color-bg);
     }
 
     .param {
-      grid-template-columns: 4.6rem auto minmax(0, 1fr);
-      min-height: 2.15rem;
+      grid-template-columns: 5rem auto minmax(0, 1fr);
+      min-height: 2.25rem;
       column-gap: 0.35rem;
       row-gap: 0;
+    }
+
+    .param-symbol {
+      font-size: 0.95rem;
+    }
+
+    .param-name {
+      font-size: 0.75rem;
+    }
+
+    .param-output {
+      padding: 0.06rem 0.35rem;
+      font-size: 0.78rem;
     }
 
     .param-range {
@@ -699,25 +717,38 @@ function formatParam(
       display: none;
     }
 
+    .block-label {
+      font-size: 0.75rem;
+      letter-spacing: 0.05em;
+    }
+
     .hardware-toggle {
-      min-height: 2.15rem;
-      padding: 0.2rem 0.45rem;
-      font-size: 0.58rem;
+      min-height: 2.25rem;
+      padding: 0.25rem 0.45rem;
+      font-size: 0.75rem;
     }
 
     .transport-btn {
-      min-height: 2.15rem;
-      padding: 0.2rem 0.35rem;
-      font-size: 0.6rem;
+      min-height: 2.25rem;
+      padding: 0.25rem 0.35rem;
+      font-size: 0.75rem;
     }
 
     .stage-readout,
     .doppler-note {
-      font-size: 0.56rem;
+      font-size: 0.75rem;
+      line-height: 1.4;
     }
 
     .color-key {
-      font-size: 0.54rem;
+      font-size: 0.75rem;
+      line-height: 1.35;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .clock-value {
+      font-size: 0.88rem;
     }
   }
 

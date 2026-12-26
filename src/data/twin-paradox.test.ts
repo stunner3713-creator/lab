@@ -151,10 +151,12 @@ describe('twin paradox live copy', () => {
 });
 
 describe('twin paradox brief and reference', () => {
-  it('provides a one-sentence takeaway, 3-4 prompts, legend, and closed details', () => {
+  it('provides a one-sentence takeaway, three short single-line prompts, legend, and closed details', () => {
     expect(TWIN_PARADOX_BRIEF.takeaway.split(/[.!?](?:\s|$)/).filter(Boolean)).toHaveLength(1);
-    expect(TWIN_PARADOX_BRIEF.prompts.length).toBeGreaterThanOrEqual(3);
-    expect(TWIN_PARADOX_BRIEF.prompts.length).toBeLessThanOrEqual(4);
+    expect(TWIN_PARADOX_BRIEF.prompts).toHaveLength(3);
+    for (const prompt of TWIN_PARADOX_BRIEF.prompts) {
+      expect(prompt.length).toBeLessThanOrEqual(88);
+    }
     expect(TWIN_PARADOX_BRIEF.prompts.join(' ')).toMatch(/Speed v\/c/);
     expect(TWIN_PARADOX_BRIEF.prompts.join(' ')).toMatch(/Distance L/);
     expect(TWIN_PARADOX_BRIEF.prompts.join(' ')).toMatch(/Signal pulses/);

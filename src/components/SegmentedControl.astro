@@ -148,17 +148,17 @@ const optionCount = Math.max(1, options.length);
   .segment-label {
     display: block;
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 
   .segment-hint {
     display: block;
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
     font-size: 0.54rem;
     font-weight: 400;
     line-height: 1.2;

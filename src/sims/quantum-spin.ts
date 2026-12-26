@@ -36,6 +36,8 @@ export function drawQuantumSpin(
   const secondary = tokens.getPropertyValue('--color-text-secondary').trim();
   const border = tokens.getPropertyValue('--color-border-strong').trim();
   const gold = tokens.getPropertyValue('--color-accent').trim();
+  const nucleusColor = tokens.getPropertyValue('--color-nucleus').trim();
+  const black = color(viewport);
   const blue = color(tokens.getPropertyValue('--color-orbital'));
   const deepBlue = color(tokens.getPropertyValue('--color-orbital-deep'));
   const split = width / 2;
@@ -101,35 +103,46 @@ export function drawQuantumSpin(
   const plotHeight = plotSize;
   const plotX = Math.floor(orbitalLeft + (orbitalWidth - plotWidth) * 0.42);
   const plotY = Math.floor((height - plotHeight) / 2);
-  const pixels = new ImageData(plotWidth * dpr, plotHeight * dpr);
+  const pixelWidth = Math.max(1, Math.round(plotWidth * dpr));
+  const pixelHeight = Math.max(1, Math.round(plotHeight * dpr));
+  const pixels = new ImageData(pixelWidth, pixelHeight);
   const axisNorm = Math.hypot(vector.x, vector.z);
   const axisX = axisNorm > 1e-8 ? vector.x / axisNorm : 0;
   const axisZ = axisNorm > 1e-8 ? vector.z / axisNorm : 1;
   const extent = 12;
   const scale = orbital === '1s' ? 16 : orbital === '2pz' ? 340 : 28_000;
-  const pixelWidth = plotWidth * dpr;
-  const pixelHeight = plotHeight * dpr;
   for (let py = 0; py < pixelHeight; py += 1) {
     const z = (0.5 - py / Math.max(1, pixelHeight - 1)) * extent * 2;
     for (let px = 0; px < pixelWidth; px += 1) {
       const x = (px / Math.max(1, pixelWidth - 1) - 0.5) * extent * 2;
       const density = orientedHydrogenDensity(orbital, x, z, axisX, axisZ);
       const intensity = Math.min(1, 1 - Math.exp(-scale * density));
+      const radiusPixels = Math.hypot((px - pixelWidth / 2) / dpr, (py - pixelHeight / 2) / dpr);
+      const radialFade = Math.exp(-radiusPixels / 40);
+      const alpha = Math.min(0.94, intensity * radialFade);
       const index = (py * pixelWidth + px) * 4;
-      if (intensity < 0.006) {
-        pixels.data[index + 3] = 0;
-        continue;
-      }
       const t = Math.min(1, intensity * 1.6);
-      pixels.data[index] = deepBlue[0] + (blue[0] - deepBlue[0]) * t;
-      pixels.data[index + 1] = deepBlue[1] + (blue[1] - deepBlue[1]) * t;
-      pixels.data[index + 2] = deepBlue[2] + (blue[2] - deepBlue[2]) * t;
-      pixels.data[index + 3] = Math.round(Math.min(0.94, intensity * 1.45) * 255);
+      const light = [
+        deepBlue[0] + (blue[0] - deepBlue[0]) * t,
+        deepBlue[1] + (blue[1] - deepBlue[1]) * t,
+        deepBlue[2] + (blue[2] - deepBlue[2]) * t,
+      ];
+      // Composite density light onto opaque obsidian. This prevents transparent
+      // ImageData from clearing the black backing and exposing page colors.
+      pixels.data[index] = black[0] + (light[0] - black[0]) * alpha;
+      pixels.data[index + 1] = black[1] + (light[1] - black[1]) * alpha;
+      pixels.data[index + 2] = black[2] + (light[2] - black[2]) * alpha;
+      pixels.data[index + 3] = 255;
     }
   }
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.putImageData(pixels, Math.round(plotX * dpr), Math.round(plotY * dpr));
   context.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  context.fillStyle = nucleusColor;
+  context.beginPath();
+  context.arc(plotX + plotWidth / 2, plotY + plotHeight / 2, 2, 0, Math.PI * 2);
+  context.fill();
 
   context.fillStyle = secondary;
   context.font = '10px ui-monospace, monospace';

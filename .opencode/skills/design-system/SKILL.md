@@ -38,6 +38,7 @@ Core tokens:
 | `--color-accent`        | `#e5a93c` | The single amber accent: highlights, focus, unobserved/coherent hits |
 | `--color-orbital`       | `#38bdf8` | High-density end of the scientific hydrogen false-color ramp |
 | `--color-orbital-deep`  | `#0284c7` | Low-density end of the scientific hydrogen false-color ramp |
+| `--color-nucleus`       | `#f59e0b` | Small nucleus marker inside the hydrogen orbital density plot |
 
 Rules:
 
@@ -140,7 +141,8 @@ explorables.
   where `--segment-count` equals the option count, so the row always fills its
   container with no dead space.
 - Visible inactive tiles, a lit active tile (amber LED/pip and raised surface),
-  single-line labels, and optional short secondary hint or tooltip detail.
+  labels that wrap instead of truncating at narrow widths, and optional short
+  secondary hint or tooltip detail.
 - `role="radiogroup"` with `role="radio"` buttons, roving tabindex,
   `aria-checked`, arrow-key/Home/End navigation, and visible focus. Disabled
   options use `disabled` and `aria-disabled`.

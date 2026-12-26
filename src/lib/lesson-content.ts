@@ -27,6 +27,8 @@ export interface SimulationReference {
 export interface SimulationParameter {
   key: string;
   label: string;
+  /** Short single-line label for compact desktop control panels. */
+  shortLabel?: string;
   symbol: string;
   unit: string;
   min: number;

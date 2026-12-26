@@ -1,0 +1,236 @@
+---
+import {
+  toDataAttributes,
+  type SegmentOption,
+} from '../lib/segmented-control';
+
+interface Props {
+  label: string;
+  labelId: string;
+  options: readonly SegmentOption[];
+  selected: string;
+  groupData?: Record<string, string>;
+  class?: string;
+}
+
+const {
+  label,
+  labelId,
+  options,
+  selected,
+  groupData,
+  class: className,
+} = Astro.props;
+
+// Keep exactly one radio active even if a caller passes a stale value.
+const activeValue = options.some((option) => option.value === selected)
+  ? selected
+  : options[0]?.value;
+const groupAttributes = toDataAttributes(groupData);
+const optionCount = Math.max(1, options.length);
+---
+
+<div class="segment-field">
+  <span class="segment-heading" id={labelId}>{label}</span>
+  <div
+    class:list={['segmented-control', className]}
+    role="radiogroup"
+    aria-labelledby={labelId}
+    style={`--segment-count: ${optionCount}`}
+    {...groupAttributes}
+  >
+    {
+      options.map((option) => {
+        const active = option.value === activeValue;
+        return (
+          <button
+            type="button"
+            class="segment-option"
+            role="radio"
+            aria-checked={active ? 'true' : 'false'}
+            aria-label={option.ariaLabel ?? option.title ?? option.label}
+            aria-disabled={option.disabled ? 'true' : undefined}
+            tabindex={active ? 0 : -1}
+            title={option.title}
+            disabled={option.disabled}
+            data-value={option.value}
+            {...toDataAttributes(option.data)}
+          >
+            <span class="segment-led" aria-hidden="true"></span>
+            <span class="segment-copy">
+              <span class="segment-label">{option.label}</span>
+              {option.hint && (
+                <span class="segment-hint">{option.hint}</span>
+              )}
+            </span>
+          </button>
+        );
+      })
+    }
+  </div>
+</div>
+
+<style>
+  .segment-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+
+  .segment-heading {
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-text-secondary);
+  }
+
+  .segmented-control {
+    display: grid;
+    grid-template-columns: repeat(var(--segment-count, 1), minmax(0, 1fr));
+    gap: 0.2rem;
+    width: 100%;
+    padding: 0.2rem;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+  }
+
+  .segment-option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-width: 0;
+    width: 100%;
+    min-height: 44px;
+    padding: 0.3rem 0.25rem;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 500;
+    line-height: 1.15;
+    letter-spacing: 0.01em;
+    text-align: center;
+    color: var(--color-text-secondary);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 5px;
+    cursor: pointer;
+    transition:
+      color 140ms ease,
+      background-color 140ms ease,
+      border-color 140ms ease;
+  }
+
+  .segment-led {
+    flex: 0 0 auto;
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 50%;
+    background: transparent;
+    border: 1px solid var(--color-border-strong);
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      box-shadow 140ms ease;
+  }
+
+  .segment-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.08rem;
+    min-width: 0;
+  }
+
+  .segment-label {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .segment-hint {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.54rem;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--color-text-secondary);
+  }
+
+  .segment-option:hover:not(:disabled) {
+    color: var(--color-text);
+    border-color: var(--color-border-strong);
+  }
+
+  .segment-option[aria-checked='true'] {
+    color: var(--color-text);
+    background: var(--color-surface-raised);
+    border-color: color-mix(
+      in srgb,
+      var(--color-accent) 55%,
+      var(--color-border-strong)
+    );
+    box-shadow: inset 0 1px 0
+      color-mix(in srgb, var(--color-text) 8%, transparent);
+  }
+
+  .segment-option[aria-checked='true'] .segment-led {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 2px
+      color-mix(in srgb, var(--color-accent) 20%, transparent);
+  }
+
+  .segment-option[aria-checked='true'] .segment-hint {
+    color: var(--color-text);
+  }
+
+  .segment-option:disabled {
+    cursor: not-allowed;
+  }
+
+  .segment-option:disabled:not([aria-checked='true']) {
+    opacity: 0.45;
+  }
+
+  .segment-option:disabled:hover {
+    border-color: var(--color-border);
+  }
+
+  @media (min-width: 1024px) {
+    .segment-field {
+      gap: 0.32rem;
+    }
+
+    .segmented-control {
+      gap: 0.16rem;
+      padding: 0.16rem;
+    }
+
+    .segment-option {
+      gap: 0.28rem;
+      min-height: 2.1rem;
+      padding: 0.18rem 0.22rem;
+      font-size: 0.66rem;
+    }
+
+    .segment-hint {
+      font-size: 0.54rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .segment-option,
+    .segment-led {
+      transition: none;
+    }
+  }
+</style>

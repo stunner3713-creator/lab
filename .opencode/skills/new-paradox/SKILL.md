@@ -110,6 +110,13 @@ order: 1
 - Cause-and-effect: controls update the physics, canvas, callout, and readout
   immediately. No decorative chrome, no gradients/glassmorphism, no stock icons
   or emoji.
+- Use the shared `src/components/SegmentedControl.astro` for every discrete
+  segmented selector (source regime, slit count, which-way detector, etc.); never
+  write bespoke segmented selector markup or CSS.
+- Follow the Instrument Layout Standard: two-column desktop stage (flexible
+  viewport left, compact sticky 320-360px control panel right), single-column
+  mobile/tablet with viewport first, 32-36px desktop controls and >=44px touch
+  targets on mobile/tablet.
 - Mobile first and accessible: semantic roles/aria states, roving tabindex and
   arrow keys for radio groups, status live region, canvas `role="img"` and
   aria label, reduced-motion handling, no overflow at 360px.
@@ -132,6 +139,7 @@ order: 1
 
 ## 8. Verify in browser and finalize
 
+- Verify against the Instrument Layout Standard before finishing.
 - Run the full checks before finishing:
   - `npm run check` (0 errors, warnings, hints)
   - `npm run test` (all pass)

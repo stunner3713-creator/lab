@@ -6,20 +6,22 @@ import {
 import {
   densityModelFor,
   detectorValue,
+  isDetectorState,
   isSlitCount,
   normalizeRunState,
   parseDetectorState,
   parseSlitCount,
   parseSourceRegime,
   runStateEquals,
+  selectDetector,
   selectSlits,
   selectSource,
   sourceRegimeOf,
-  toggleDetector,
   type DoubleSlitRunState,
   type SlitCount,
   type SourceRegime,
 } from './explorable-state';
+import { handleSegmentedKeydown } from './segmented-control';
 
 export interface DoubleSlitParamValues {
   lambda: number;
@@ -29,7 +31,7 @@ export interface DoubleSlitParamValues {
 
 export interface DoubleSlitControlState {
   playing: boolean;
-  /** Incremented by Reset Detector Plate so the renderer wipes hits without resetting state. */
+  /** Incremented by Reset Plate so the renderer wipes hits without resetting state. */
   clearToken: number;
   params: Readonly<DoubleSlitParamValues>;
 }
@@ -111,42 +113,11 @@ function syncParamOutput(
   );
 }
 
-/** Wire radio-style arrow keys, skipping disabled buttons. */
-function handleRadioKeydown(
-  event: KeyboardEvent,
-  buttons: HTMLButtonElement[],
-  onSelect: (button: HTMLButtonElement) => void,
-): void {
-  const target = event.target as Element | null;
-  const button = target?.closest<HTMLButtonElement>('button');
-  if (!button) return;
-  const current = buttons.indexOf(button);
-  if (current < 0) return;
-  const enabled = buttons.filter((button) => !button.disabled);
-  const currentEnabled = enabled.indexOf(buttons[current]!);
-  if (currentEnabled < 0) return;
-  let nextIndex: number | null = null;
-  if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-    nextIndex = (currentEnabled + 1) % enabled.length;
-  } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-    nextIndex = (currentEnabled - 1 + enabled.length) % enabled.length;
-  } else if (event.key === 'Home') {
-    nextIndex = 0;
-  } else if (event.key === 'End') {
-    nextIndex = enabled.length - 1;
-  }
-  if (nextIndex === null) return;
-  event.preventDefault();
-  const next = enabled[nextIndex]!;
-  onSelect(next);
-  next.focus();
-}
-
 /**
  * Wire the N-slit optical bench: 1/2/3 slit selector, which-way detector
- * toggle, precision sliders, transport, Reset Detector Plate, live
- * cause-and-effect banner, hardware bar readouts, state-specific formulas,
- * and URL query state.
+ * selector, precision sliders, transport, Reset Plate, live cause-and-effect
+ * banner, hardware bar readouts, state-specific formulas, and URL query
+ * state.
  */
 export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
   const existing = controllers.get(root);
@@ -177,9 +148,12 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
   const slitButtons = Array.from(
     slitsGroup.querySelectorAll<HTMLButtonElement>('[data-slits]'),
   );
-  const detectorToggle = requireElement<HTMLButtonElement>(
+  const detectorGroup = requireElement<HTMLElement>(
     root,
-    '[data-detector-toggle]',
+    '[data-detector-group]',
+  );
+  const detectorButtons = Array.from(
+    detectorGroup.querySelectorAll<HTMLButtonElement>('[data-detector-option]'),
   );
   const detectorStatus = requireElement<HTMLElement>(
     root,
@@ -371,9 +345,13 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
     const single = runState.slits === 1;
     const locked = wave || single;
     const detectorActive = !locked && runState.detector === 'decoupled';
-    detectorToggle.disabled = locked;
-    detectorToggle.setAttribute('aria-checked', String(detectorActive));
-    detectorToggle.setAttribute('aria-disabled', String(locked));
+    for (const button of detectorButtons) {
+      const selected = button.dataset.detectorOption === runState.detector;
+      button.setAttribute('aria-checked', String(selected));
+      button.tabIndex = selected ? 0 : -1;
+      button.disabled = locked;
+      button.setAttribute('aria-disabled', String(locked));
+    }
     if (dInput) dInput.disabled = single;
     if (fluxInput) fluxInput.disabled = wave;
     clearButton.disabled = wave;
@@ -430,7 +408,7 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
   }
 
   function onSourceKeydown(event: KeyboardEvent): void {
-    handleRadioKeydown(event, sourceButtons, (button) => {
+    handleSegmentedKeydown(event, sourceButtons, (button) => {
       const source = button.dataset.source;
       if (source === 'wave' || source === 'particle') {
         commitRunState(selectSource(runState, source));
@@ -449,7 +427,7 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
   }
 
   function onSlitKeydown(event: KeyboardEvent): void {
-    handleRadioKeydown(event, slitButtons, (button) => {
+    handleSegmentedKeydown(event, slitButtons, (button) => {
       const slits = Number(button.dataset.slits);
       if (isSlitCount(slits)) {
         commitRunState(selectSlits(runState, slits));
@@ -457,9 +435,23 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
     });
   }
 
-  function onDetectorToggle(): void {
-    if (detectorToggle.disabled) return;
-    commitRunState(toggleDetector(runState));
+  function onDetectorClick(event: MouseEvent): void {
+    const button = (event.target as Element | null)?.closest<HTMLButtonElement>(
+      '[data-detector-option]',
+    );
+    if (!button || !detectorGroup.contains(button)) return;
+    const detector = button.dataset.detectorOption;
+    if (!isDetectorState(detector)) return;
+    commitRunState(selectDetector(runState, detector));
+  }
+
+  function onDetectorKeydown(event: KeyboardEvent): void {
+    handleSegmentedKeydown(event, detectorButtons, (button) => {
+      const detector = button.dataset.detectorOption;
+      if (isDetectorState(detector)) {
+        commitRunState(selectDetector(runState, detector));
+      }
+    });
   }
 
   function onPlayClick(): void {
@@ -489,7 +481,8 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
   sourceGroup.addEventListener('keydown', onSourceKeydown);
   slitsGroup.addEventListener('click', onSlitClick);
   slitsGroup.addEventListener('keydown', onSlitKeydown);
-  detectorToggle.addEventListener('click', onDetectorToggle);
+  detectorGroup.addEventListener('click', onDetectorClick);
+  detectorGroup.addEventListener('keydown', onDetectorKeydown);
   playButton.addEventListener('click', onPlayClick);
   clearButton.addEventListener('click', onClearClick);
   for (const input of sliderInputs) {
@@ -523,7 +516,8 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
       sourceGroup.removeEventListener('keydown', onSourceKeydown);
       slitsGroup.removeEventListener('click', onSlitClick);
       slitsGroup.removeEventListener('keydown', onSlitKeydown);
-      detectorToggle.removeEventListener('click', onDetectorToggle);
+      detectorGroup.removeEventListener('click', onDetectorClick);
+      detectorGroup.removeEventListener('keydown', onDetectorKeydown);
       playButton.removeEventListener('click', onPlayClick);
       clearButton.removeEventListener('click', onClearClick);
       for (const input of sliderInputs) {

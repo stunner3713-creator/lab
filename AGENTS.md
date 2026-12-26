@@ -74,6 +74,31 @@ reference on the same stable page.
 Read `.opencode/skills/design-system/SKILL.md` before UI or simulation work, and
 `.opencode/skills/new-paradox/SKILL.md` before adding a paradox or explorable.
 
+## Instrument Layout Standard (MANDATORY for every simulation)
+
+1. **One-screen rule:** the simulation viewport and ALL its controls must be
+   visible together, without vertical scrolling, at 1440x800 on desktop
+   (>=1024px). Never place controls far below the viewport.
+2. **Desktop layout:** two columns. The viewport is on the left and flexible. A
+   compact control panel is on the right, about 320-360px wide and sticky. If the
+   controls do not fit, the panel scrolls internally. The page does not.
+3. **Mobile and tablet (<1024px):** single column, with the viewport first and
+   the controls below. Touch targets are at least 44px.
+4. **Compact controls on desktop:** control height 32-36px, small paddings,
+   single-line short labels, detail text as a small secondary line or tooltip. A
+   slider row has the label, value and slider in one line.
+5. **Segmented selectors:** ALWAYS use one shared SegmentedControl component or
+   class. Use `grid-template-columns: repeat(N, 1fr)`, equal tiles, a visible
+   inactive tile and a lit active tile. There must be no dead space at the end of
+   the row, and labels must not wrap differently between siblings. Never write
+   bespoke selectors.
+6. **Accessibility:** `role="radiogroup"` and `role="radio"` with `aria-checked`,
+   arrow-key navigation, visible focus, WCAG AA contrast.
+7. **Visual QA before every commit:** check 360px, 768px, 1280px and 1440x800.
+   There must be no overflow, no clipped controls and no empty gaps.
+8. **Do not change the site shell, the physics formulas or the canvas rendering
+   logic when doing layout work.**
+
 ## Architecture rules
 
 - Physics core (`src/physics/`) is pure TypeScript, no DOM, no UI imports.

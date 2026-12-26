@@ -90,72 +90,76 @@ const base = relativeBase(Astro.url.pathname);
       </div>
     </header>
 
-    <main class="lesson-main lesson-width">
+    <main class="lesson-main">
       <section class="stage" aria-label="Interactive stage">
         <div class="stage-frame" data-stage-frame>
           <slot />
         </div>
-        <slot name="controls" />
+        <div class="stage-controls" data-stage-controls>
+          <slot name="controls" />
+        </div>
       </section>
 
-      {
-        brief && (
-          <section class="explanation" aria-labelledby="core-paradox-heading">
-            <h2 id="core-paradox-heading">{brief.title}</h2>
-            {brief.lead && <p class="brief-lead">{brief.lead}</p>}
-            {brief.points && brief.points.length > 0 && (
-              <ol class="paradox-list">
-                {brief.points.map((point, index) => (
-                  <li>
-                    <span class="paradox-number" aria-hidden="true">
-                      {String(index + 1).padStart(2, '0')}
-                    </span>
-                    <p>{point}</p>
-                  </li>
+      <div class="lesson-body lesson-width">
+        {
+          brief && (
+            <section class="explanation" aria-labelledby="core-paradox-heading">
+              <h2 id="core-paradox-heading">{brief.title}</h2>
+              {brief.lead && <p class="brief-lead">{brief.lead}</p>}
+              {brief.points && brief.points.length > 0 && (
+                <ol class="paradox-list">
+                  {brief.points.map((point, index) => (
+                    <li>
+                      <span class="paradox-number" aria-hidden="true">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <p>{point}</p>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          )
+        }
+
+        {
+          preparedReference && (
+            <section class="reference" aria-labelledby="reference-heading">
+              <p class="eyebrow">{preparedReference.kicker}</p>
+              <h2 id="reference-heading">{preparedReference.heading}</h2>
+
+              <div class="formula-list">
+                {preparedReference.formulas.map((formula) => (
+                  <div
+                    class="formula"
+                    hidden={formula.hidden}
+                    data-formula-when={formula.when ? JSON.stringify(formula.when) : undefined}
+                  >
+                    <div set:html={formula.html} />
+                    {formula.caption && <p class="formula-caption">{formula.caption}</p>}
+                  </div>
                 ))}
-              </ol>
-            )}
-          </section>
-        )
-      }
-
-      {
-        preparedReference && (
-          <section class="reference" aria-labelledby="reference-heading">
-            <p class="eyebrow">{preparedReference.kicker}</p>
-            <h2 id="reference-heading">{preparedReference.heading}</h2>
-
-            <div class="formula-list">
-              {preparedReference.formulas.map((formula) => (
-                <div
-                  class="formula"
-                  hidden={formula.hidden}
-                  data-formula-when={formula.when ? JSON.stringify(formula.when) : undefined}
-                >
-                  <div set:html={formula.html} />
-                  {formula.caption && <p class="formula-caption">{formula.caption}</p>}
-                </div>
-              ))}
-            </div>
-
-            <div class="reference-copy">
-              {preparedReference.paragraphs.map((paragraph) => (
-                <div class="reference-block">
-                  <h3>{paragraph.label}</h3>
-                  <p>{paragraph.text}</p>
-                </div>
-              ))}
-            </div>
-
-            {preparedReference.approximations && (
-              <div class="approximations">
-                <h3>Approximations</h3>
-                <p>{preparedReference.approximations}</p>
               </div>
-            )}
-          </section>
-        )
-      }
+
+              <div class="reference-copy">
+                {preparedReference.paragraphs.map((paragraph) => (
+                  <div class="reference-block">
+                    <h3>{paragraph.label}</h3>
+                    <p>{paragraph.text}</p>
+                  </div>
+                ))}
+              </div>
+
+              {preparedReference.approximations && (
+                <div class="approximations">
+                  <h3>Approximations</h3>
+                  <p>{preparedReference.approximations}</p>
+                </div>
+              )}
+            </section>
+          )
+        }
+      </div>
     </main>
   </div>
 </AppShell>
@@ -220,22 +224,61 @@ const base = relativeBase(Astro.url.pathname);
     display: flex;
     flex-direction: column;
     gap: 1rem;
-    padding-block: 1.5rem 0;
+    padding-block: 1.25rem 0;
+  }
+
+  .lesson-body {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
   }
 
   .stage {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
+    align-items: start;
+    width: min(100% - 2rem, 84rem);
+    margin-inline: auto;
   }
 
   .stage-frame {
     display: grid;
     aspect-ratio: 16 / 9;
+    min-width: 0;
     background: var(--color-viewport);
     border: 1px solid var(--color-border);
     border-radius: 12px;
     overflow: hidden;
+  }
+
+  .stage-controls {
+    min-width: 0;
+    border-radius: 12px;
+  }
+
+  @media (min-width: 1024px) {
+    .lesson-main {
+      padding-block: 1rem 0;
+    }
+
+    .stage {
+      grid-template-columns: minmax(0, 1fr) clamp(20rem, 25vw, 22.5rem);
+      gap: 1rem;
+    }
+
+    .stage-frame {
+      aspect-ratio: 16 / 9;
+      min-height: 18rem;
+    }
+
+    .stage-controls {
+      position: sticky;
+      top: calc(var(--app-header-height) + 0.75rem);
+      max-height: calc(100dvh - var(--app-header-height) - 1.5rem);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
   }
 
   .explanation,

@@ -65,16 +65,22 @@ export const DOUBLE_SLIT_CONFIGURATIONS: readonly {
 export const DOUBLE_SLIT_SOURCES: readonly {
   id: SourceRegime;
   label: string;
+  shortLabel: string;
+  hint: string;
   detail: string;
 }[] = [
   {
     id: 'wave',
     label: 'Laser / Continuous Wave',
+    shortLabel: 'Continuous Wave',
+    hint: 'Classical field',
     detail: 'Classical continuous field · I(θ) gradient',
   },
   {
     id: 'particle',
     label: 'Quantized Particles (Single Electrons/Photons)',
+    shortLabel: 'Particles',
+    hint: 'Single e⁻/photon',
     detail: 'Localized impacts · Born-rule statistics',
   },
 ];
@@ -100,6 +106,7 @@ export const DOUBLE_SLIT_PARAMETERS: readonly SimulationParameter[] = [
   {
     key: 'lambda',
     label: 'de Broglie wavelength',
+    shortLabel: 'Wavelength',
     symbol: 'λ',
     unit: 'pm',
     min: DOUBLE_SLIT_CONFIG.wavelength.minPm,
@@ -112,6 +119,7 @@ export const DOUBLE_SLIT_PARAMETERS: readonly SimulationParameter[] = [
   {
     key: 'd',
     label: 'Slit separation',
+    shortLabel: 'Separation',
     symbol: 'd',
     unit: 'µm',
     min: DOUBLE_SLIT_CONFIG.slitDistance.minUm,
@@ -124,6 +132,7 @@ export const DOUBLE_SLIT_PARAMETERS: readonly SimulationParameter[] = [
   {
     key: 'flux',
     label: 'Emission flux',
+    shortLabel: 'Flux',
     symbol: 'Φ',
     unit: 'e⁻/s',
     min: DOUBLE_SLIT_CONFIG.flux.min,

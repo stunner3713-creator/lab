@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { blochVector, precessSpin, projectSpin, sequentialProbabilities, spinProbabilities } from './quantum-spin';
+
+describe('spin-1/2 projective measurement', () => {
+  it('returns Born probabilities for the parameterized state', () => {
+    const theta = 1.1;
+    const p = spinProbabilities({ theta, phi: 0 });
+    expect(p.up).toBeCloseTo(Math.cos(theta / 2) ** 2, 12);
+    expect(p.down).toBeCloseTo(Math.sin(theta / 2) ** 2, 12);
+  });
+
+  it('maps spherical angles to Bloch projection coordinates', () => {
+    expect(blochVector({ theta: Math.PI / 2, phi: Math.PI / 2 })).toEqual({ x: expect.closeTo(0), y: expect.closeTo(1), z: expect.closeTo(0) });
+  });
+
+  it('projects to the selected eigenstate and gives 50/50 final Z after Z-X-Z', () => {
+    expect(projectSpin({ theta: 0.2, phi: 0.4 }, 'x', 1)).toEqual({ theta: Math.PI / 2, phi: 0 });
+    const branches = sequentialProbabilities({ theta: 0, phi: 0 }, ['z', 'x', 'z']);
+    const finalUp = branches.reduce((sum, branch, index) => sum + (index % 2 === 1 ? branch.probability : 0), 0);
+    expect(finalUp).toBeCloseTo(0.5, 12);
+    expect(branches.reduce((sum, branch) => sum + branch.probability, 0)).toBeCloseTo(1, 12);
+  });
+
+  it('precesses phase at the electron Larmor angular frequency in a uniform z field', () => {
+    const field = 1e-3;
+    const omega = 1.76085963023e11 * field;
+    const elapsed = Math.PI / omega;
+    const state = precessSpin({ theta: Math.PI / 2, phi: 0 }, elapsed, field);
+    expect(state.phi).toBeCloseTo(-Math.PI, 7);
+    expect(state.theta).toBeCloseTo(Math.PI / 2, 12);
+  });
+});

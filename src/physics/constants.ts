@@ -12,3 +12,7 @@ export const LIGHT_YEAR_METRES = SPEED_OF_LIGHT * JULIAN_YEAR_SECONDS; // m
 export const ELEMENTARY_CHARGE = 1.602176634e-19; // C (exact)
 /** CODATA 2022 recommended value. */
 export const ELECTRON_MASS = 9.1093837139e-31; // kg
+/** CODATA 2022 electron g-factor magnitude. */
+export const ELECTRON_G_FACTOR = 2.00231930436092;
+/** Bohr magneton, derived from the exact SI charge and Planck constant. */
+export const BOHR_MAGNETON = ELEMENTARY_CHARGE * REDUCED_PLANCK_CONSTANT / (2 * ELECTRON_MASS); // J/T

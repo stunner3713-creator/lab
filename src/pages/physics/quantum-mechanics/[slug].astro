@@ -8,6 +8,9 @@ import {
   DOUBLE_SLIT_REFERENCE,
 } from '../../../data/double-slit';
 import { DEFAULT_RUN_STATE } from '../../../lib/explorable-state';
+import QuantumSpinStage from '../../../components/QuantumSpinStage.astro';
+import QuantumSpinControls from '../../../components/QuantumSpinControls.astro';
+import { QUANTUM_SPIN_BRIEF, QUANTUM_SPIN_REFERENCE } from '../../../data/quantum-spin';
 
 export async function getStaticPaths() {
   const topics = await getCollection(
@@ -26,12 +29,12 @@ export async function getStaticPaths() {
 
 const { entry } = Astro.props;
 
-if (entry.id !== 'double-slit') {
+if (entry.id !== 'double-slit' && entry.id !== 'quantum-spin') {
   throw new Error(`No experiment is registered for "${entry.id}".`);
 }
 ---
 
-<SimulationLayout
+{entry.id === 'double-slit' && <SimulationLayout
   title={entry.data.title}
   discipline={`${entry.data.field} · ${entry.data.category}`}
   description={entry.data.summary}
@@ -46,4 +49,17 @@ if (entry.id !== 'double-slit') {
 >
   <DoubleSlitStage />
   <DoubleSlitControls slot="controls" />
-</SimulationLayout>
+</SimulationLayout>}
+{entry.id === 'quantum-spin' && <SimulationLayout
+  title={entry.data.title}
+  discipline={`${entry.data.field} · ${entry.data.category}`}
+  description={entry.data.summary}
+  summary={entry.data.summary}
+  brief={QUANTUM_SPIN_BRIEF}
+  reference={QUANTUM_SPIN_REFERENCE}
+  initialState={{ theta: '90', phi: '90', t: '0' }}
+  activeTopic={entry.id}
+>
+  <QuantumSpinStage />
+  <QuantumSpinControls slot="controls" />
+</SimulationLayout>}

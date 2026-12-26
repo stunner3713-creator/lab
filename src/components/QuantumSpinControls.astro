@@ -1,0 +1,35 @@
+---
+import SegmentedControl from './SegmentedControl.astro';
+import type { SegmentOption } from '../lib/segmented-control';
+const axes: SegmentOption[] = (['z','x','y'] as const).map((axis) => ({ value:axis, label:axis.toUpperCase(), data:{'data-axis':axis} }));
+const presets: SegmentOption[] = [
+  { value:'0', label:'|0⟩', title:'Spin up along Z', data:{'data-preset':'0'} },
+  { value:'1', label:'|1⟩', title:'Spin down along Z', data:{'data-preset':'1'} },
+  { value:'plus', label:'|+⟩', title:'Spin up along X', data:{'data-preset':'plus'} },
+  { value:'minus', label:'|−⟩', title:'Spin down along X', data:{'data-preset':'minus'} },
+  { value:'equal', label:'Equal', title:'Single-qubit equal amplitudes with relative phase π/2', data:{'data-preset':'equal'} },
+];
+---
+<div class="spin-deck" data-spin-deck>
+  <div class="spin-controls">
+    <SegmentedControl label="Analyzer axis" labelId="spin-axis-label" options={axes} selected="z" groupData={{'data-axis-group':''}} />
+    <SegmentedControl label="Prepare state" labelId="spin-preset-label" options={presets} selected="equal" groupData={{'data-preset-group':''}} />
+    <label class="angle-control"><span>θ <output data-theta-readout>90.0°</output></span><input data-angle="theta" type="range" min="0" max="180" step="1" value="90" aria-label="Polar angle theta in degrees" /></label>
+    <label class="angle-control"><span>φ <output data-phi-readout>90.0°</output></span><input data-angle="phi" type="range" min="-180" max="180" step="1" value="90" aria-label="Phase angle phi in degrees" /></label>
+    <label class="angle-control"><span>τ <output data-time-readout>0.0 ns</output></span><input data-precession-time type="range" min="0" max="36" step="0.1" value="0" aria-label="Elapsed precession time in nanoseconds at one millitesla" title="Uniform Bz = 1 mT; electron Larmor precession" /></label>
+  </div>
+  <div class="action-row">
+    <button type="button" data-action="measure">Trigger Single Measurement</button>
+    <button type="button" data-action="stream">Continuous Stream (1000 events)</button>
+    <button type="button" data-action="sequence">Run Z → X → Z train</button>
+    <button type="button" data-action="reset">Reset</button>
+  </div>
+  <div class="telemetry" aria-live="polite" role="status">
+    <span>|α|² <output data-prob-up>0.500</output></span><span>|β|² <output data-prob-down>0.500</output></span><span>Entropy <output data-entropy>1.000 bit</output></span><span>Clicks <output data-clicks>0</output></span><span>Eigenstate <output data-eigenstate>SUPERPOSITION</output></span>
+  </div>
+  <p class="sequence-status" data-sequence-status>Single analyzer mode · current axis Z</p>
+</div>
+<style>
+  .spin-deck{width:100%;padding:.65rem;background:var(--color-surface);border:1px solid var(--color-border);border-radius:12px;display:grid;gap:.55rem;min-width:0}.spin-controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.6rem;align-items:end}.angle-control{display:flex;align-items:center;gap:.5rem;min-width:0;height:2.25rem;padding:0 .55rem;border:1px solid var(--color-border);border-radius:7px;background:var(--color-bg);font:600 .68rem var(--font-mono)}.angle-control span{white-space:nowrap}.angle-control output{color:var(--color-accent);font-variant-numeric:tabular-nums}.angle-control input{width:100%;min-width:2rem;accent-color:var(--color-accent)}.action-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem}.action-row button{min-width:0;min-height:2.25rem;padding:.35rem .5rem;border:1px solid var(--color-border-strong);border-radius:6px;background:var(--color-bg);color:var(--color-text);font:600 .68rem var(--font-mono);cursor:pointer}.action-row button:hover{border-color:var(--color-accent);color:var(--color-accent)}.telemetry{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.35rem;border-top:1px solid var(--color-border);padding-top:.45rem;color:var(--color-text-secondary);font: .65rem var(--font-mono)}.telemetry span{white-space:nowrap}.telemetry output{color:var(--color-text);font-variant-numeric:tabular-nums}.sequence-status{margin:0;color:var(--color-muted);font: .65rem var(--font-mono)}
+  @media(max-width:700px){.spin-controls{grid-template-columns:1fr 1fr}.action-row{grid-template-columns:1fr 1fr}.telemetry{grid-template-columns:repeat(2,minmax(0,1fr))}.angle-control,.action-row button{min-height:44px}}
+</style>

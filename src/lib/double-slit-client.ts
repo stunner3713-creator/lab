@@ -10,11 +10,15 @@ import {
   normalizeRunState,
   parseDetectorState,
   parseSlitCount,
+  parseSourceRegime,
   runStateEquals,
   selectSlits,
+  selectSource,
+  sourceRegimeOf,
   toggleDetector,
   type DoubleSlitRunState,
   type SlitCount,
+  type SourceRegime,
 } from './explorable-state';
 
 export interface DoubleSlitParamValues {
@@ -158,8 +162,17 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
     detector: parseDetectorState(
       url.searchParams.get('detector') ?? url.searchParams.get('D'),
     ),
+    source: parseSourceRegime(
+      url.searchParams.get('source') ??
+        url.searchParams.get('beam') ??
+        url.searchParams.get('regime'),
+    ),
   });
 
+  const sourceGroup = requireElement<HTMLElement>(root, '[data-sources-group]');
+  const sourceButtons = Array.from(
+    sourceGroup.querySelectorAll<HTMLButtonElement>('[data-source]'),
+  );
   const slitsGroup = requireElement<HTMLElement>(root, '[data-slits-group]');
   const slitButtons = Array.from(
     slitsGroup.querySelectorAll<HTMLButtonElement>('[data-slits]'),
@@ -180,6 +193,7 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
   const hwWavelength = root.querySelector<HTMLElement>('[data-hw-wavelength]');
   const hwAperture = root.querySelector<HTMLElement>('[data-hw-aperture]');
   const hwLed = root.querySelector<HTMLElement>('[data-hw-led]');
+  const keyCoherent = root.querySelector<HTMLElement>('[data-key-coherent]');
   const playButton = requireElement<HTMLButtonElement>(
     root,
     '[data-control="play"]',
@@ -197,6 +211,7 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
     if (key) sliderByKey[key] = input;
   }
   const dInput = sliderByKey.d;
+  const fluxInput = sliderByKey.flux;
 
   const params: Record<string, number> = {};
   for (const input of sliderInputs) {
@@ -232,6 +247,7 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
 
   function syncUrl(): void {
     const next = new URL(window.location.href);
+    next.searchParams.set('source', sourceRegimeOf(runState));
     next.searchParams.set('slits', String(runState.slits));
     next.searchParams.set('detector', String(detectorValue(runState)));
     for (const input of sliderInputs) {
@@ -241,7 +257,8 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
     }
     // Remove legacy lesson parameters so shared URLs stay canonical.
     next.searchParams.delete('barrier');
-    next.searchParams.delete('source');
+    next.searchParams.delete('beam');
+    next.searchParams.delete('regime');
     next.searchParams.delete('observer');
     next.searchParams.delete('D');
     next.searchParams.delete('N');
@@ -313,6 +330,7 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
 
   function syncFormulaVisibility(): void {
     const values: Record<string, string> = {
+      source: sourceRegimeOf(runState),
       slits: String(runState.slits),
       detector: runState.detector,
     };
@@ -338,29 +356,46 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
   }
 
   function syncRunStateUI(): void {
+    const source = sourceRegimeOf(runState);
+    for (const button of sourceButtons) {
+      const selected = button.dataset.source === source;
+      button.setAttribute('aria-checked', String(selected));
+      button.tabIndex = selected ? 0 : -1;
+    }
     for (const button of slitButtons) {
       const selected = Number(button.dataset.slits) === runState.slits;
       button.setAttribute('aria-checked', String(selected));
       button.tabIndex = selected ? 0 : -1;
     }
+    const wave = source === 'wave';
     const single = runState.slits === 1;
-    const detectorActive = !single && runState.detector === 'decoupled';
-    detectorToggle.disabled = single;
+    const locked = wave || single;
+    const detectorActive = !locked && runState.detector === 'decoupled';
+    detectorToggle.disabled = locked;
     detectorToggle.setAttribute('aria-checked', String(detectorActive));
-    detectorToggle.setAttribute('aria-disabled', String(single));
+    detectorToggle.setAttribute('aria-disabled', String(locked));
     if (dInput) dInput.disabled = single;
+    if (fluxInput) fluxInput.disabled = wave;
+    clearButton.disabled = wave;
+    root.dataset.sourceRegime = source;
     root.dataset.activeSlits = String(runState.slits);
     root.dataset.activeDetector = runState.detector;
     root.dataset.detectorValue = String(detectorValue(runState));
     root.dataset.densityModel = densityModelFor(runState);
+    deck.dataset.source = source;
     deck.dataset.detectorState = detectorActive ? 'decoupled' : 'coherent';
     deck.dataset.slitCount = String(runState.slits);
     detectorStatus.textContent = detectorHardwareStatus(runState);
-    sensorLed.dataset.state = single
+    sensorLed.dataset.state = locked
       ? 'locked'
       : detectorActive
         ? 'active'
         : 'bypass';
+    if (keyCoherent) {
+      keyCoherent.textContent = wave
+        ? 'Continuous field gradient · amber'
+        : 'Coherent hits · amber';
+    }
     syncBanner();
     syncHardwareBar();
     syncFormulaVisibility();
@@ -382,6 +417,25 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
     for (const listener of [...runListeners]) {
       if (runListeners.has(listener)) listener(runState);
     }
+  }
+
+  function onSourceClick(event: MouseEvent): void {
+    const button = (event.target as Element | null)?.closest<HTMLButtonElement>(
+      '[data-source]',
+    );
+    if (!button || !sourceGroup.contains(button)) return;
+    const source = button.dataset.source;
+    if (source !== 'wave' && source !== 'particle') return;
+    commitRunState(selectSource(runState, source as SourceRegime));
+  }
+
+  function onSourceKeydown(event: KeyboardEvent): void {
+    handleRadioKeydown(event, sourceButtons, (button) => {
+      const source = button.dataset.source;
+      if (source === 'wave' || source === 'particle') {
+        commitRunState(selectSource(runState, source));
+      }
+    });
   }
 
   function onSlitClick(event: MouseEvent): void {
@@ -431,6 +485,8 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
     syncUrl();
   }
 
+  sourceGroup.addEventListener('click', onSourceClick);
+  sourceGroup.addEventListener('keydown', onSourceKeydown);
   slitsGroup.addEventListener('click', onSlitClick);
   slitsGroup.addEventListener('keydown', onSlitKeydown);
   detectorToggle.addEventListener('click', onDetectorToggle);
@@ -463,6 +519,8 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
       };
     },
     destroy() {
+      sourceGroup.removeEventListener('click', onSourceClick);
+      sourceGroup.removeEventListener('keydown', onSourceKeydown);
       slitsGroup.removeEventListener('click', onSlitClick);
       slitsGroup.removeEventListener('keydown', onSlitKeydown);
       detectorToggle.removeEventListener('click', onDetectorToggle);

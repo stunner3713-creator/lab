@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CLASSICAL_WAVE_HARDWARE_STATUS,
   DOUBLE_SLIT_BRIEF,
   DOUBLE_SLIT_CONFIG,
   DOUBLE_SLIT_CONFIGURATIONS,
   DOUBLE_SLIT_DETECTORS,
   DOUBLE_SLIT_PARAMETERS,
   DOUBLE_SLIT_REFERENCE,
+  DOUBLE_SLIT_SOURCES,
   SINGLE_SLIT_DETECTOR_NOTE,
   SINGLE_SLIT_HARDWARE_STATUS,
   detectorHardwareStatus,
@@ -137,11 +139,23 @@ describe('double-slit research controls data', () => {
     }
   });
 
-  it('starts in the coherent double-slit state', () => {
+  it('starts in the coherent double-slit quantized state', () => {
     expect(DEFAULT_RUN_STATE).toEqual({
       slits: 2,
       detector: 'coherent',
+      source: 'particle',
     });
+  });
+
+  it('offers laser/continuous-wave and quantized-particle source regimes', () => {
+    expect(DOUBLE_SLIT_SOURCES.map((item) => item.id)).toEqual([
+      'wave',
+      'particle',
+    ]);
+    expect(DOUBLE_SLIT_SOURCES.map((item) => item.label)).toEqual([
+      'Laser / Continuous Wave',
+      'Quantized Particles (Single Electrons/Photons)',
+    ]);
   });
 });
 
@@ -151,6 +165,19 @@ describe('hardware instrument readouts', () => {
     expect(detectorHardwareStatus({ slits: 1, detector: 'coherent' })).toBe(
       'PATH UNAMBIGUOUS',
     );
+    expect(CLASSICAL_WAVE_HARDWARE_STATUS).toBe(
+      'CLASSICAL WAVE (CONTINUOUS FIELD)',
+    );
+    expect(
+      detectorHardwareStatus({
+        slits: 2,
+        detector: 'decoupled',
+        source: 'wave',
+      }),
+    ).toBe('CLASSICAL WAVE (CONTINUOUS FIELD)');
+    expect(
+      detectorStatusText({ slits: 2, detector: 'decoupled', source: 'wave' }),
+    ).toMatch(/Classical continuous wave/);
     expect(detectorHardwareStatus({ slits: 2, detector: 'coherent' })).toMatch(
       /SENSOR BYPASS/,
     );
@@ -192,6 +219,34 @@ describe('hardware instrument readouts', () => {
       /Single-Slit Diffraction Envelope/,
     );
   });
+
+  it('reports the classical continuous-wave regime and locked detector', () => {
+    expect(
+      doubleSlitBanner({
+        slits: 2,
+        detector: 'coherent',
+        source: 'wave',
+      }),
+    ).toEqual({
+      regime: 'wave',
+      tag: '[CLASSICAL WAVE]',
+      text: '2 Slits -> Continuous Field -> 5 Fringes (I(θ) Intensity Gradient)',
+    });
+    expect(
+      doubleSlitBanner({
+        slits: 1,
+        detector: 'coherent',
+        source: 'wave',
+      }).text,
+    ).toMatch(/Diffraction Intensity Gradient I\(θ\)/);
+    const waveHint = doubleSlitHint({
+      slits: 3,
+      detector: 'coherent',
+      source: 'wave',
+    });
+    expect(waveHint).toMatch(/Huygens-Fresnel/);
+    expect(waveHint).toMatch(/locked/);
+  });
 });
 
 describe('scientific card', () => {
@@ -214,6 +269,14 @@ describe('scientific card', () => {
       'P(y) = |\\psi_1 + \\psi_2|^2 = |\\psi_1|^2 + |\\psi_2|^2 + 2\\operatorname{Re}(\\psi_1^*\\psi_2)',
     );
     expect(observed.some((line) => line.includes('|D_1\\rangle'))).toBe(true);
+    expect(
+      coherent.some((line) =>
+        line.includes(
+          'I(\\theta) = I_0 \\cos^2\\!\\left(\\frac{\\pi d \\sin\\theta}{\\lambda}\\right)\\operatorname{sinc}^2\\!\\left(\\frac{\\pi a \\sin\\theta}{\\lambda}\\right)',
+        ),
+      ),
+    ).toBe(true);
+    expect(observed).toContain('I(\\theta) = I_1(\\theta) + I_2(\\theta)');
   });
 
   it('switches superposition and Born-rule formulas for 1 and 3 slits', () => {

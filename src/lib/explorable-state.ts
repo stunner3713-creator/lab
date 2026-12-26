@@ -1,25 +1,32 @@
 /**
- * Pure state model for the N-slit experiment.
+ * Pure state model for the N-slit optical bench.
  *
- * The simulation always models an electron wavefunction. The controls select
- * the number of open slits and whether which-way detectors acquire a record:
+ * The source regime selects how the beam is modeled:
  *
+ * - source:   'wave'     -> classical continuous laser field; no quanta, no
+ *                           which-way detector (locked), continuous I(theta)
+ *             'particle' -> quantized single electrons/photons; localized
+ *                           impacts and which-way detector D = 0/1
  * - slits:    1 -> control; one path, diffraction envelope only, detector inactive
  *             2 -> canonical two-path superposition
  *             3 -> three-path superposition
  * - detector: 'coherent'  -> D = 0, unobserved, coherent superposition
  *             'decoupled' -> D = 1, measured, orthogonal detector records
  *
- * A single slit has no which-way alternative, so it is always coherent.
+ * A single slit or a continuous classical wave has no which-way alternative,
+ * so its detector state is always coherent (BYPASS/locked).
  */
 export type SlitCount = 1 | 2 | 3;
 export type DetectorState = 'coherent' | 'decoupled';
+export type SourceRegime = 'wave' | 'particle';
 export type DensityModel = 'single' | 'coherent' | 'decoupled';
 export type PatternKind = 'diffraction' | 'interference' | 'incoherent';
 
 export interface DoubleSlitRunState {
   slits: SlitCount;
   detector: DetectorState;
+  /** Optional for legacy state literals; defaults to 'particle'. */
+  source?: SourceRegime;
 }
 
 export const SLIT_COUNTS: readonly SlitCount[] = [1, 2, 3];
@@ -27,10 +34,13 @@ export const DETECTOR_STATES: readonly DetectorState[] = [
   'coherent',
   'decoupled',
 ];
+export const SOURCE_REGIMES: readonly SourceRegime[] = ['wave', 'particle'];
+export const DEFAULT_SOURCE_REGIME: SourceRegime = 'particle';
 
 export const DEFAULT_RUN_STATE: Readonly<DoubleSlitRunState> = Object.freeze({
   slits: 2,
   detector: 'coherent',
+  source: DEFAULT_SOURCE_REGIME,
 });
 
 export const DECOHERENCE_MESSAGE =
@@ -45,6 +55,38 @@ export function isSlitCount(value: unknown): value is SlitCount {
 
 export function isDetectorState(value: unknown): value is DetectorState {
   return value === 'coherent' || value === 'decoupled';
+}
+
+export function isSourceRegime(value: unknown): value is SourceRegime {
+  return value === 'wave' || value === 'particle';
+}
+
+/** Resolve the effective source regime for legacy state objects. */
+export function sourceRegimeOf(state: DoubleSlitRunState): SourceRegime {
+  return state.source ?? DEFAULT_SOURCE_REGIME;
+}
+
+/** Tolerant URL parser for the source/beam regime. */
+export function parseSourceRegime(value: unknown): SourceRegime {
+  if (isSourceRegime(value)) return value;
+  if (
+    value === 'laser' ||
+    value === 'cw' ||
+    value === 'continuous' ||
+    value === 'continuous-wave' ||
+    value === 'classical'
+  ) {
+    return 'wave';
+  }
+  if (
+    value === 'particles' ||
+    value === 'quantized' ||
+    value === 'quantum' ||
+    value === 'single-particle'
+  ) {
+    return 'particle';
+  }
+  return DEFAULT_SOURCE_REGIME;
 }
 
 /** Tolerant URL parser: accepts 1/2/3 and legacy single/double names. */
@@ -84,10 +126,19 @@ export function parseDetectorState(value: unknown): DetectorState {
   return DEFAULT_RUN_STATE.detector;
 }
 
-/** A single slit is always coherent; only multi-slit barriers can decouple. */
+/**
+ * A single slit or a continuous classical wave is always coherent; only
+ * quantized multi-slit barriers can decouple.
+ */
 export function normalizeRunState(state: DoubleSlitRunState): DoubleSlitRunState {
-  if (state.slits === 1 && state.detector !== 'coherent') {
-    return { slits: 1, detector: 'coherent' };
+  const source = state.source;
+  const locked = state.slits === 1 || sourceRegimeOf(state) === 'wave';
+  if (locked && state.detector !== 'coherent') {
+    return {
+      slits: state.slits,
+      detector: 'coherent',
+      ...(source !== undefined ? { source } : {}),
+    };
   }
   return state;
 }
@@ -96,7 +147,26 @@ export function runStateEquals(
   a: DoubleSlitRunState,
   b: DoubleSlitRunState,
 ): boolean {
-  return a.slits === b.slits && a.detector === b.detector;
+  return (
+    a.slits === b.slits &&
+    a.detector === b.detector &&
+    sourceRegimeOf(a) === sourceRegimeOf(b)
+  );
+}
+
+export function selectSource(
+  state: DoubleSlitRunState,
+  source: SourceRegime,
+): DoubleSlitRunState {
+  const current = sourceRegimeOf(state);
+  if (current === source) {
+    return state.source === source ? state : { ...state, source };
+  }
+  const next: DoubleSlitRunState = { ...state, source };
+  if (source === 'wave' || state.slits === 1) {
+    next.detector = 'coherent';
+  }
+  return next;
 }
 
 export function selectSlits(
@@ -104,10 +174,10 @@ export function selectSlits(
   slits: SlitCount,
 ): DoubleSlitRunState {
   if (state.slits === slits) return state;
-  if (slits === 1) {
-    return { slits: 1, detector: 'coherent' };
+  if (slits === 1 || sourceRegimeOf(state) === 'wave') {
+    return { ...state, slits, detector: 'coherent' };
   }
-  return { slits, detector: state.detector };
+  return { ...state, slits };
 }
 
 export function selectDetector(
@@ -115,12 +185,14 @@ export function selectDetector(
   detector: DetectorState,
 ): DoubleSlitRunState {
   if (state.detector === detector) return state;
-  if (state.slits === 1 && detector === 'decoupled') return state;
+  if (detector === 'decoupled' && (state.slits === 1 || sourceRegimeOf(state) === 'wave')) {
+    return state;
+  }
   return { ...state, detector };
 }
 
 export function toggleDetector(state: DoubleSlitRunState): DoubleSlitRunState {
-  if (state.slits === 1) return state;
+  if (state.slits === 1 || sourceRegimeOf(state) === 'wave') return state;
   return {
     ...state,
     detector: state.detector === 'coherent' ? 'decoupled' : 'coherent',
@@ -129,6 +201,7 @@ export function toggleDetector(state: DoubleSlitRunState): DoubleSlitRunState {
 
 /** D = 0 (coherent / unobserved) or D = 1 (measured / observed). */
 export function detectorValue(state: DoubleSlitRunState): 0 | 1 {
+  if (sourceRegimeOf(state) === 'wave') return 0;
   return state.slits > 1 && state.detector === 'decoupled' ? 1 : 0;
 }
 
@@ -140,6 +213,7 @@ export function detectorIsActive(state: DoubleSlitRunState): boolean {
 /** Probability density selected by the current slit count and detector state. */
 export function densityModelFor(state: DoubleSlitRunState): DensityModel {
   if (state.slits === 1) return 'single';
+  if (sourceRegimeOf(state) === 'wave') return 'coherent';
   return state.detector === 'coherent' ? 'coherent' : 'decoupled';
 }
 
@@ -161,6 +235,8 @@ export function decoherenceMessageFor(
   if (
     previous.slits === next.slits &&
     previous.slits > 1 &&
+    sourceRegimeOf(previous) === 'particle' &&
+    sourceRegimeOf(next) === 'particle' &&
     previous.detector === 'coherent' &&
     next.detector === 'decoupled'
   ) {

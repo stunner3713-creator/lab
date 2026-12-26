@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   DECOHERENCE_MESSAGE,
   DEFAULT_RUN_STATE,
+  DEFAULT_SOURCE_REGIME,
   DETECTOR_STATES,
   SLIT_COUNTS,
+  SOURCE_REGIMES,
   THREE_SLIT_DECOHERENCE_MESSAGE,
   decoherenceMessageFor,
   densityModelFor,
@@ -11,27 +13,60 @@ import {
   detectorValue,
   isDetectorState,
   isSlitCount,
+  isSourceRegime,
   normalizeRunState,
   parseDetectorState,
   parseSlitCount,
+  parseSourceRegime,
   patternFor,
   runStateEquals,
   selectDetector,
   selectSlits,
+  selectSource,
+  sourceRegimeOf,
   toggleDetector,
   type DoubleSlitRunState,
+  type SourceRegime,
 } from './explorable-state';
 
 const state = (
   slits: DoubleSlitRunState['slits'],
   detector: DoubleSlitRunState['detector'],
-): DoubleSlitRunState => ({ slits, detector });
+  source?: SourceRegime,
+): DoubleSlitRunState =>
+  source === undefined ? { slits, detector } : { slits, detector, source };
 
 describe('SlitCount and DetectorState defaults', () => {
-  it('starts with a coherent two-slit configuration', () => {
-    expect(DEFAULT_RUN_STATE).toEqual({ slits: 2, detector: 'coherent' });
+  it('starts with a coherent two-slit quantized configuration', () => {
+    expect(DEFAULT_RUN_STATE).toEqual({
+      slits: 2,
+      detector: 'coherent',
+      source: 'particle',
+    });
     expect(SLIT_COUNTS).toEqual([1, 2, 3]);
     expect(DETECTOR_STATES).toEqual(['coherent', 'decoupled']);
+    expect(SOURCE_REGIMES).toEqual(['wave', 'particle']);
+    expect(DEFAULT_SOURCE_REGIME).toBe('particle');
+  });
+
+  it('recognizes source regimes and parses URL aliases tolerantly', () => {
+    expect(isSourceRegime('wave')).toBe(true);
+    expect(isSourceRegime('particle')).toBe(true);
+    expect(isSourceRegime('laser')).toBe(false);
+    expect(isSourceRegime(undefined)).toBe(false);
+
+    expect(parseSourceRegime('wave')).toBe('wave');
+    expect(parseSourceRegime('laser')).toBe('wave');
+    expect(parseSourceRegime('cw')).toBe('wave');
+    expect(parseSourceRegime('classical')).toBe('wave');
+    expect(parseSourceRegime('particle')).toBe('particle');
+    expect(parseSourceRegime('quantized')).toBe('particle');
+    expect(parseSourceRegime('quantum')).toBe('particle');
+    expect(parseSourceRegime('bogus')).toBe('particle');
+    expect(parseSourceRegime(null)).toBe('particle');
+
+    expect(sourceRegimeOf(state(2, 'coherent'))).toBe('particle');
+    expect(sourceRegimeOf(state(2, 'coherent', 'wave'))).toBe('wave');
   });
 
   it('recognizes only valid slit counts and detector values', () => {
@@ -66,12 +101,15 @@ describe('SlitCount and DetectorState defaults', () => {
     expect(parseDetectorState(null)).toBe('coherent');
   });
 
-  it('canonicalizes a single slit to the coherent state', () => {
+  it('canonicalizes a single slit or classical wave to the coherent state', () => {
     expect(normalizeRunState(state(1, 'decoupled'))).toEqual(
       state(1, 'coherent'),
     );
     expect(normalizeRunState(state(3, 'decoupled'))).toEqual(
       state(3, 'decoupled'),
+    );
+    expect(normalizeRunState(state(2, 'decoupled', 'wave'))).toEqual(
+      state(2, 'coherent', 'wave'),
     );
   });
 });
@@ -107,11 +145,34 @@ describe('transition helpers', () => {
       );
     }
   });
+
+  it('switches source regime and locks the detector for classical waves', () => {
+    const measured = state(2, 'decoupled', 'particle');
+    expect(selectSource(measured, 'wave')).toEqual(
+      state(2, 'coherent', 'wave'),
+    );
+    expect(selectSource(state(2, 'coherent', 'wave'), 'particle')).toEqual(
+      state(2, 'coherent', 'particle'),
+    );
+    expect(selectSource(measured, 'particle')).toBe(measured);
+    expect(selectDetector(state(2, 'coherent', 'wave'), 'decoupled')).toEqual(
+      state(2, 'coherent', 'wave'),
+    );
+    expect(toggleDetector(state(2, 'coherent', 'wave'))).toEqual(
+      state(2, 'coherent', 'wave'),
+    );
+    expect(detectorValue(state(2, 'decoupled', 'wave'))).toBe(0);
+    expect(detectorIsActive(state(2, 'decoupled', 'wave'))).toBe(false);
+    expect(runStateEquals(state(2, 'coherent'), state(2, 'coherent', 'particle'))).toBe(
+      true,
+    );
+  });
 });
 
 describe('derived regimes', () => {
   it('maps D = 1 only to a decoupled multi-slit barrier', () => {
     expect(detectorValue(state(2, 'coherent'))).toBe(0);
+    expect(detectorValue(state(2, 'coherent', 'wave'))).toBe(0);
     expect(detectorValue(state(2, 'decoupled'))).toBe(1);
     expect(detectorValue(state(3, 'decoupled'))).toBe(1);
     expect(detectorValue(state(1, 'coherent'))).toBe(0);
@@ -128,6 +189,10 @@ describe('derived regimes', () => {
     expect(densityModelFor(state(2, 'decoupled'))).toBe('decoupled');
     expect(densityModelFor(state(3, 'coherent'))).toBe('coherent');
     expect(densityModelFor(state(3, 'decoupled'))).toBe('decoupled');
+    expect(densityModelFor(state(1, 'coherent', 'wave'))).toBe('single');
+    expect(densityModelFor(state(2, 'coherent', 'wave'))).toBe('coherent');
+    expect(densityModelFor(state(3, 'decoupled', 'wave'))).toBe('coherent');
+    expect(patternFor(state(2, 'coherent', 'wave'))).toBe('interference');
 
     expect(patternFor(state(1, 'coherent'))).toBe('diffraction');
     expect(patternFor(state(2, 'coherent'))).toBe('interference');
@@ -167,6 +232,12 @@ describe('derived regimes', () => {
       decoherenceMessageFor(
         state(2, 'decoupled'),
         state(2, 'decoupled'),
+      ),
+    ).toBeNull();
+    expect(
+      decoherenceMessageFor(
+        state(2, 'coherent', 'wave'),
+        state(2, 'decoupled', 'wave'),
       ),
     ).toBeNull();
   });

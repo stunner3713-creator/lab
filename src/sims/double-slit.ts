@@ -3,13 +3,14 @@ import type { DoubleSlitController } from '../lib/double-slit-client';
 import {
   densityModelFor,
   detectorIsActive,
+  sourceRegimeOf,
   type DensityModel,
   type DoubleSlitRunState,
 } from '../lib/explorable-state';
 import {
   densityAt,
   fringeSpacing,
-  sampleIncoherentPosition,
+  sampleLocalizedSlitPosition,
   sampleScreenPosition,
   screenDensityIntegral,
   slitCenters,
@@ -38,7 +39,8 @@ const HISTOGRAM_BINS = 72;
 const MAX_FLASHES = 64;
 const FLASH_SECONDS = 0.22;
 const DETECTOR_FLASH_SECONDS = 0.16;
-const SLIT_GAP_PX = 5;
+const ABSORPTION_FLASH_SECONDS = 0.18;
+const MAX_BARRIER_FLASHES = 64;
 const MAX_SLITS = 3;
 const DETECTOR_LABELS = ['D₁', 'D₂', 'D₃'] as const;
 
@@ -56,12 +58,19 @@ interface Palette {
 }
 
 interface Wavepacket {
+  /** Screen impact coordinate in metres; unused when the particle is blocked. */
   targetYM: number;
   /** Fraction of the fixed travel time, 0..1. */
   t: number;
   jitter: number;
-  /** Chosen slit index for measured paths; null for coherent superpositions. */
+  /** Slit the particle passed through; null when absorbed by the barrier. */
   slitIndex: number | null;
+  /** Barrier crossing coordinate in pixels: inside a slit or on the opaque wall. */
+  entryY: number;
+  /** Whether the particle struck the opaque barrier and is absorbed at splitT. */
+  blocked: boolean;
+  /** Color regime at impact: amber coherent, cool gray when which-way recorded. */
+  observed: boolean;
   recorded: boolean;
 }
 
@@ -247,6 +256,9 @@ export function mountDoubleSlitStage(
     t: 0,
     jitter: 0,
     slitIndex: null,
+    entryY: 0,
+    blocked: false,
+    observed: false,
     recorded: false,
   }));
   let activeCount = 0;
@@ -266,6 +278,12 @@ export function mountDoubleSlitStage(
   const flashAt = new Float32Array(MAX_FLASHES);
   let flashCount = 0;
   let flashCursor = 0;
+
+  // Short-lived absorptions on the opaque barrier surface.
+  const barrierFlashY = new Float32Array(MAX_BARRIER_FLASHES);
+  const barrierFlashAt = new Float32Array(MAX_BARRIER_FLASHES);
+  let barrierFlashCount = 0;
+  let barrierFlashCursor = 0;
 
   // Cached theoretical curves for the current geometry/state.
   let curvePoints = new Float32Array(2);
@@ -296,6 +314,20 @@ export function mountDoubleSlitStage(
 
   function observedMode(): boolean {
     return currentModel() === 'decoupled';
+  }
+
+  function isWaveMode(): boolean {
+    return sourceRegimeOf(runState) === 'wave';
+  }
+
+  /**
+   * Slit aperture height in pixels, scaled from the fixed physical width
+   * a = 5 µm so trajectories enter strictly inside the drawn aperture.
+   */
+  function slitHalfGapPx(): number {
+    const pxPerMetre = scene.halfHeightPx / HALF_SCREEN_M;
+    const physicalHalf = (SLIT_WIDTH_M / 2) * pxPerMetre;
+    return Math.max(3.5, Math.min(scene.halfHeightPx * 0.09, physicalHalf));
   }
 
   function computeScene(): Scene {
@@ -351,13 +383,17 @@ export function mountDoubleSlitStage(
     const model = currentModel();
     const n = runState.slits;
     let label: string;
-    if (model === 'single') {
+    if (isWaveMode()) {
+      label = `Classical continuous laser wave incident on ${n} ${
+        n === 1 ? 'slit' : 'slits'
+      }: coherent Huygens-Fresnel wavefronts pass through the open apertures, interfere as circular ripples, and the phosphor plate displays the continuous light intensity gradient I(theta). Which-way detection is locked in the classical wave regime.`;
+    } else if (model === 'single') {
       label =
-        'Electron wavefunction passing through one slit: a coherent spatial wave diffracts into a single-slit sinc-squared envelope on the phosphor plate, with localized detection flashes and amber accumulating hits.';
+        'Quantized particles emitted toward a one-slit barrier: particles striking the opaque barrier are absorbed; only particles entering the open slit emerge and accumulate amber hits in the single-slit diffraction envelope on the phosphor plate.';
     } else if (model === 'coherent') {
-      label = `Electron wavefunction incident on ${n} slits with no which-way record (D = 0): coherent expanding waves from all slits interfere, producing the N-slit pattern in the accumulated amber phosphor hits and the theoretical P(y) curve.`;
+      label = `Quantized particles emitted toward a ${n}-slit barrier with which-way detector bypassed (D = 0): particles hitting the opaque barrier are absorbed; particles entering an open slit emerge and their screen positions sample the coherent interference density, accumulating amber hits in the multi-fringe pattern matching the theoretical P(y) curve.`;
     } else {
-      label = `Electron wavefunction incident on ${n} slits with active which-way detectors (D = 1): each passing electron is recorded at one slit, wave interference stops, and cool gray hits accumulate in independent clumps behind the slits.`;
+      label = `Quantized particles emitted toward a ${n}-slit barrier with active which-way detectors (D = 1): particles hitting the opaque barrier are absorbed; each transmitted particle emerges from one open slit, is recorded, and its screen position samples that slit's independent envelope, accumulating cool gray hits in classical clumps.`;
     }
     canvas.setAttribute('aria-label', label);
   }
@@ -472,6 +508,9 @@ export function mountDoubleSlitStage(
     histogramObserved.fill(0);
     flashCount = 0;
     flashCursor = 0;
+    barrierFlashCount = 0;
+    barrierFlashCursor = 0;
+    barrierFlashAt.fill(-Infinity);
     detectorFlash.fill(-Infinity);
     clearHitLayer();
     emitStats();
@@ -504,45 +543,91 @@ export function mountDoubleSlitStage(
     }
   }
 
-  /**
-   * Assign a new impact target and (for measured paths) a slit branch according
-   * to the current probability law. Used on emission and when the detector is
-   * toggled while wavepackets are already in flight.
-   */
-  function samplePacket(packet: Wavepacket, params: DoubleSlitParams): void {
-    const model = currentModel();
-    if (model === 'decoupled') {
-      const sample = sampleIncoherentPosition(rng, HALF_SCREEN_M, params);
-      packet.targetYM = sample.screenY;
-      packet.slitIndex = sample.slitIndex;
-      packet.recorded = false;
-    } else {
-      packet.targetYM = sampleScreenPosition(
-        rng,
-        HALF_SCREEN_M,
-        params,
-        physicsModelFor(model),
-      );
-      packet.slitIndex = null;
-      packet.recorded = false;
+  function findPassedSlit(barrierY: number, params: DoubleSlitParams): number | null {
+    if (barrierY < scene.top || barrierY > scene.bottom) return null;
+    const halfGap = slitHalfGapPx();
+    const centers = slitYsFor(params);
+    for (let index = 0; index < centers.length; index += 1) {
+      if (Math.abs(barrierY - centers[index]!) <= halfGap) return index;
     }
+    return null;
   }
 
+  function sampleOutgoingTarget(
+    packet: Wavepacket,
+    params: DoubleSlitParams,
+  ): number {
+    const model = currentModel();
+    if (model === 'decoupled' && packet.slitIndex !== null) {
+      const centers = slitCenters(params.slitCount, params.slitDistance);
+      const center = centers[packet.slitIndex] ?? 0;
+      return sampleLocalizedSlitPosition(
+        rng,
+        HALF_SCREEN_M,
+        params.slitDistance,
+        center,
+      );
+    }
+    return sampleScreenPosition(
+      rng,
+      HALF_SCREEN_M,
+      params,
+      physicsModelFor(model),
+    );
+  }
+
+  /**
+   * Spawn a particle from the emitter aimed at the barrier. If the sampled
+   * barrier coordinate lies inside an open slit it passes through that slit;
+   * otherwise it is absorbed by the opaque barrier at splitT.
+   */
   function spawnPacket(params: DoubleSlitParams): void {
     if (activeCount >= MAX_ACTIVE_PACKETS) return;
     const packet = packets[activeCount]!;
-    samplePacket(packet, params);
+    const edge = 2;
+    const barrierY = lerp(scene.top + edge, scene.bottom - edge, rng());
+    const slitIndex = findPassedSlit(barrierY, params);
     packet.t = 0;
     packet.jitter = rng();
+    packet.entryY = barrierY;
+    packet.recorded = false;
+    packet.observed = observedMode();
+    if (slitIndex === null) {
+      packet.blocked = true;
+      packet.slitIndex = null;
+      packet.targetYM = 0;
+    } else {
+      packet.blocked = false;
+      packet.slitIndex = slitIndex;
+      packet.targetYM = sampleOutgoingTarget(packet, params);
+    }
     activeCount += 1;
   }
 
   function retargetPackets(params: DoubleSlitParams): void {
-    const measured = observedMode();
+    const observed = observedMode();
     for (let index = 0; index < activeCount; index += 1) {
       const packet = packets[index]!;
-      samplePacket(packet, params);
-      if (measured && packet.t >= scene.splitT) packet.recorded = true;
+      packet.observed = observed;
+      if (packet.blocked || packet.slitIndex === null) continue;
+      packet.targetYM = sampleOutgoingTarget(packet, params);
+    }
+  }
+
+  function addBarrierAbsorption(yPx: number): void {
+    const index = barrierFlashCursor;
+    barrierFlashY[index] = yPx;
+    barrierFlashAt[index] = waveTime;
+    barrierFlashCursor = (barrierFlashCursor + 1) % MAX_BARRIER_FLASHES;
+    barrierFlashCount = Math.min(MAX_BARRIER_FLASHES, barrierFlashCount + 1);
+  }
+
+  function removePacketAt(index: number): void {
+    activeCount -= 1;
+    if (index !== activeCount) {
+      const last = packets[activeCount]!;
+      packets[activeCount] = packets[index]!;
+      packets[index] = last;
     }
   }
 
@@ -550,6 +635,7 @@ export function mountDoubleSlitStage(
     // Wave phase advances at a fixed rate in every state and flux setting.
     waveTime += dt;
     const params = currentParams();
+    if (isWaveMode()) return;
 
     // Flux controls only the emission rate, never propagation speed.
     spawnAccumulator += dt * flux;
@@ -562,33 +648,37 @@ export function mountDoubleSlitStage(
     }
 
     const detectorsOn = detectorIsActive(runState);
-    const observed = observedMode();
     const splitT = scene.splitT;
+    const step = dt / FIXED_TRAVEL_SECONDS;
     for (let index = activeCount - 1; index >= 0; index -= 1) {
       const packet = packets[index]!;
-      packet.t += dt / FIXED_TRAVEL_SECONDS;
+      const previousT = packet.t;
+      packet.t += step;
+
+      if (packet.blocked) {
+        // Absorbed on the opaque barrier: no packet emerges on the far side.
+        if (packet.t >= splitT) {
+          addBarrierAbsorption(packet.entryY);
+          removePacketAt(index);
+        }
+        continue;
+      }
 
       if (
         detectorsOn &&
         !packet.recorded &&
-        packet.slitIndex !== null &&
+        previousT < splitT &&
         packet.t >= splitT
       ) {
         packet.recorded = true;
-        if (packet.slitIndex >= 0 && packet.slitIndex < MAX_SLITS) {
+        if (packet.slitIndex !== null && packet.slitIndex < MAX_SLITS) {
           detectorFlash[packet.slitIndex] = waveTime;
         }
       }
 
       if (packet.t >= 1) {
-        addHit(packet.targetYM, packet.jitter, observed);
-        // Swap-remove keeps the pool bounded with no array growth.
-        activeCount -= 1;
-        if (index !== activeCount) {
-          const last = packets[activeCount]!;
-          packets[activeCount] = packet;
-          packets[index] = last;
-        }
+        addHit(packet.targetYM, packet.jitter, packet.observed);
+        removePacketAt(index);
       }
     }
   }
@@ -669,7 +759,7 @@ export function mountDoubleSlitStage(
 
   function drawDetectorEffects(params: DoubleSlitParams): void {
     if (!detectorIsActive(runState)) return;
-    const gap = SLIT_GAP_PX;
+    const gap = slitHalfGapPx();
     const pulse = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(waveTime * 5.5));
     ctx.save();
     for (const module of detectorModules(params)) {
@@ -769,7 +859,7 @@ export function mountDoubleSlitStage(
     ctx.restore();
 
     // Barrier segments around the open apertures.
-    const gap = SLIT_GAP_PX;
+    const gap = slitHalfGapPx();
     const gapCenters = slitYsFor(params).sort((a, b) => a - b);
     ctx.strokeStyle = palette.borderStrong;
     ctx.lineWidth = 3;
@@ -810,18 +900,18 @@ export function mountDoubleSlitStage(
   }
 
   function drawWaveField(params: DoubleSlitParams): void {
-    const model = currentModel();
+    if (!isWaveMode()) return;
     const spacing = waveArcSpacing();
     const phaseOffset = (waveTime * PHASE_SPEED_PX_PER_S) % spacing;
 
-    // Incident coherent wavefunction between emitter and barrier.
+    // Incident coherent wavefronts emerging from the emitter toward the barrier.
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, scene.top, scene.barrierX, scene.bottom - scene.top);
     ctx.clip();
     ctx.strokeStyle = palette.accent;
     ctx.lineWidth = 1.15;
-    ctx.globalAlpha = 0.17;
+    ctx.globalAlpha = 0.22;
     ctx.beginPath();
     const maxSourceRadius =
       Math.hypot(scene.barrierX - scene.sourceX, height / 2) + 8;
@@ -838,12 +928,7 @@ export function mountDoubleSlitStage(
     ctx.stroke();
     ctx.restore();
 
-    // Measured paths have collapsed at the barrier: no coherent arcs propagate
-    // between the slits and the screen. Only localized collapsed wavepackets
-    // continue to the phosphor plate.
-    if (model === 'decoupled') return;
-
-    // Coherent spatial wave from every open slit, clipped to the chamber.
+    // Huygens-Fresnel secondary circular ripples from every open slit.
     const slitYs = slitYsFor(params);
     const chamberWidth = scene.plateX - scene.barrierX;
     const maxRadius =
@@ -851,7 +936,7 @@ export function mountDoubleSlitStage(
         chamberWidth,
         Math.max(scene.centerY - scene.top, scene.bottom - scene.centerY),
       ) + 10;
-    const alpha = model === 'single' ? 0.22 : params.slitCount >= 3 ? 0.19 : 0.22;
+    const alpha = params.slitCount >= 3 ? 0.24 : 0.29;
     ctx.save();
     ctx.beginPath();
     ctx.rect(scene.barrierX, scene.top, chamberWidth, scene.bottom - scene.top);
@@ -870,64 +955,116 @@ export function mountDoubleSlitStage(
     ctx.restore();
   }
 
-  function drawWavepacketBlob(x: number, y: number, alpha: number): void {
-    if (x < scene.sourceX - 6 || x > scene.plateX + 2) return;
+  /**
+   * Classical continuous-wave regime: the phosphor plate displays the exact
+   * intensity I(theta) as a continuous vertical light gradient, with no quanta.
+   */
+  function drawWaveScreenGradient(params: DoubleSlitParams): void {
+    if (!isWaveMode()) return;
+    const model: PhysicsDensityModel =
+      params.slitCount === 1 ? 'single' : 'coherent';
+    const span = scene.bottom - scene.top;
+    const slices = Math.max(96, Math.min(220, Math.round(span)));
     ctx.save();
-    ctx.strokeStyle = palette.accent;
+    ctx.beginPath();
+    ctx.rect(
+      scene.plateX + 1,
+      scene.top + 1,
+      scene.plateWidth - 2,
+      span - 2,
+    );
+    ctx.clip();
     ctx.fillStyle = palette.accent;
-    ctx.globalAlpha = alpha;
-    ctx.lineWidth = 1.05;
-    ctx.beginPath();
-    ctx.arc(x, y, 3.2, 0, TAU);
-    ctx.stroke();
-    ctx.globalAlpha = alpha * 0.55;
-    ctx.beginPath();
-    ctx.arc(x, y, 6, 0, TAU);
-    ctx.stroke();
-    ctx.globalAlpha = alpha * 0.9;
-    ctx.beginPath();
-    ctx.arc(x, y, 1.15, 0, TAU);
-    ctx.fill();
+    for (let index = 0; index < slices; index += 1) {
+      const y0 = scene.top + (span * index) / slices;
+      const y1 = scene.top + (span * (index + 1)) / slices;
+      const yPx = (y0 + y1) / 2;
+      const yM = ((yPx - scene.centerY) / scene.halfHeightPx) * HALF_SCREEN_M;
+      const intensity = Math.max(0, Math.min(1, densityAt(yM, params, model)));
+      if (intensity <= 0.002) continue;
+      ctx.globalAlpha = 0.03 + 0.9 * intensity;
+      ctx.fillRect(scene.plateX + 1, y0, scene.plateWidth - 2, y1 - y0 + 0.75);
+    }
     ctx.restore();
   }
 
-  function drawWavepackets(params: DoubleSlitParams): void {
-    if (activeCount === 0) return;
-    const model = currentModel();
+  function drawParticles(): void {
+    if (isWaveMode() || activeCount === 0) return;
     const splitT = scene.splitT;
-    const slitYs = slitYsFor(params);
-
+    const dotRadius = width < 480 ? 1.5 : 1.75;
+    ctx.save();
+    ctx.lineCap = 'round';
     for (let index = 0; index < activeCount; index += 1) {
       const packet = packets[index]!;
+      const color = packet.observed ? palette.text : palette.accent;
+      let x: number;
+      let y: number;
+      let prevX: number;
+      let prevY: number;
+
       if (packet.t < splitT) {
         const u = Math.min(1, packet.t / splitT);
-        const x = lerp(scene.sourceX, scene.barrierX, u);
-        const fade = Math.sin(Math.min(1, u) * Math.PI) * 0.35 + 0.2;
-        drawWavepacketBlob(x, scene.centerY, fade);
-        continue;
-      }
-
-      const u = Math.min(1, (packet.t - splitT) / (1 - splitT));
-      const targetY = mapY(packet.targetYM);
-      const x = lerp(scene.barrierX, scene.plateX, u);
-
-      if (model === 'decoupled') {
-        const slitY = slitYs[packet.slitIndex ?? 0] ?? scene.centerY;
-        const y = lerp(slitY, targetY, u);
-        drawWavepacketBlob(x, y, 0.52);
-      } else if (model === 'single') {
-        const y = lerp(slitYs[0] ?? scene.centerY, targetY, u);
-        drawWavepacketBlob(x, y, 0.5);
+        x = lerp(scene.sourceX, scene.barrierX, u);
+        y = lerp(scene.centerY, packet.entryY, u);
+        const u0 = Math.max(0, u - 0.1);
+        prevX = lerp(scene.sourceX, scene.barrierX, u0);
+        prevY = lerp(scene.centerY, packet.entryY, u0);
       } else {
-        // Coherent superposition: every path amplitude remains present until
-        // one localized click occurs at the screen.
-        const alpha = params.slitCount >= 3 ? 0.28 : 0.34;
-        for (const slitY of slitYs) {
-          const y = lerp(slitY, targetY, u);
-          drawWavepacketBlob(x, y, alpha);
-        }
+        if (packet.blocked) continue;
+        const u = Math.min(1, (packet.t - splitT) / (1 - splitT));
+        const targetY = mapY(packet.targetYM);
+        x = lerp(scene.barrierX, scene.plateX, u);
+        y = lerp(packet.entryY, targetY, u);
+        const u0 = Math.max(0, u - 0.075);
+        prevX = lerp(scene.barrierX, scene.plateX, u0);
+        prevY = lerp(packet.entryY, targetY, u0);
       }
+
+      // Short flight streak for tracking localized trajectories.
+      ctx.globalAlpha = 0.3;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(prevX, prevY);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+
+      // Localized particle dot with a restrained halo.
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.2;
+      ctx.beginPath();
+      ctx.arc(x, y, dotRadius * 2.5, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = 0.96;
+      ctx.beginPath();
+      ctx.arc(x, y, dotRadius, 0, TAU);
+      ctx.fill();
     }
+    ctx.restore();
+  }
+
+  function drawBarrierAbsorptions(): void {
+    if (isWaveMode() || barrierFlashCount === 0) return;
+    ctx.save();
+    for (let index = 0; index < barrierFlashCount; index += 1) {
+      const age = waveTime - barrierFlashAt[index]!;
+      if (age < 0 || age >= ABSORPTION_FLASH_SECONDS) continue;
+      const progress = age / ABSORPTION_FLASH_SECONDS;
+      const fade = 1 - progress;
+      const y = barrierFlashY[index]!;
+      ctx.strokeStyle = palette.textSecondary;
+      ctx.globalAlpha = fade * 0.7;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(scene.barrierX, y, 1.5 + progress * 5, 0, TAU);
+      ctx.stroke();
+      ctx.fillStyle = palette.muted;
+      ctx.globalAlpha = fade;
+      ctx.beginPath();
+      ctx.arc(scene.barrierX, y, 1.1, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   function drawHitLayerImage(): void {
@@ -1022,12 +1159,29 @@ export function mountDoubleSlitStage(
       ctx.restore();
     }
 
-    // Exact theoretical density P(y), peak normalized to 1. Amber in the
-    // unobserved regime, cool gray/white when the path is measured.
-    const theoryColor = observedMode() ? palette.text : palette.accent;
+    // Continuous-field regime: a faint fill under the exact I(theta) curve.
+    if (isWaveMode()) {
+      ctx.save();
+      ctx.fillStyle = palette.accent;
+      ctx.globalAlpha = 0.12;
+      ctx.beginPath();
+      ctx.moveTo(left, curveTop);
+      for (let index = 0; index < curvePoints.length; index += 1) {
+        const py = lerp(curveTop, curveBottom, index / (curvePoints.length - 1));
+        const px = left + curvePoints[index]! * reach;
+        ctx.lineTo(px, py);
+      }
+      ctx.lineTo(left, curveBottom);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Exact theoretical density P(y) / I(theta), peak normalized to 1, drawn
+    // as the white reference curve so it matches the hit histogram directly.
     ctx.save();
-    ctx.strokeStyle = theoryColor;
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = palette.text;
+    ctx.lineWidth = 1.6;
     ctx.lineJoin = 'round';
     ctx.globalAlpha = 0.96;
     ctx.beginPath();
@@ -1049,9 +1203,14 @@ export function mountDoubleSlitStage(
     ctx.save();
     ctx.textBaseline = 'middle';
 
-    // Top-left regime readout tied to the active probability law.
+    // Top-left regime readout tied to the active source/measurement regime.
+    const wave = isWaveMode();
     let regimeLabel: string;
-    if (n === 1) {
+    if (wave) {
+      regimeLabel = narrow
+        ? `N=${n} · CW FIELD`
+        : `N=${n} · CLASSICAL WAVE · CONTINUOUS FIELD`;
+    } else if (n === 1) {
       regimeLabel = narrow ? 'N=1 · LOCKED' : 'N=1 · DETECTOR LOCKED';
     } else if (runState.detector === 'coherent') {
       regimeLabel = narrow ? `N=${n} · D=0` : `N=${n} · D=0 · COHERENT`;
@@ -1069,7 +1228,13 @@ export function mountDoubleSlitStage(
     ctx.fillStyle = palette.textSecondary;
     ctx.textAlign = 'right';
     ctx.fillText(
-      narrow ? `P(y) · ${hitCount} HITS` : `P(y) CURVE · ${hitCount} HITS`,
+      wave
+        ? narrow
+          ? 'I(θ) · CONTINUOUS'
+          : 'P(y) CURVE · CONTINUOUS I(θ)'
+        : narrow
+          ? `P(y) · ${hitCount} HITS`
+          : `P(y) CURVE · ${hitCount} HITS`,
       width - 8,
       scene.headerY,
     );
@@ -1079,7 +1244,13 @@ export function mountDoubleSlitStage(
     ctx.font = `500 ${fontSize}px ${palette.fontMono}`;
     ctx.textAlign = 'center';
     ctx.fillText(
-      compact ? 'SOURCE' : 'ELECTRON SOURCE',
+      wave
+        ? compact
+          ? 'LASER'
+          : 'LASER / CW SOURCE'
+        : compact
+          ? 'SOURCE'
+          : 'QUANTIZED SOURCE',
       scene.sourceX,
       scene.labelY,
     );
@@ -1090,7 +1261,13 @@ export function mountDoubleSlitStage(
       scene.labelY,
     );
     ctx.fillText(
-      compact ? 'P(y) & HITS' : 'P(y) & HIT HISTOGRAM',
+      wave
+        ? compact
+          ? 'I(θ)'
+          : 'I(θ) INTENSITY CURVE'
+        : compact
+          ? 'P(y) & HITS'
+          : 'P(y) & HIT HISTOGRAM',
       scene.plotBaseX + scene.plotReach / 2,
       scene.labelY,
     );
@@ -1106,11 +1283,13 @@ export function mountDoubleSlitStage(
     const params = currentParams();
     drawStructure(params);
     drawWaveField(params);
-    drawWavepackets(params);
-    drawHitLayerImage();
+    drawWaveScreenGradient(params);
+    drawParticles();
+    if (!isWaveMode()) drawHitLayerImage();
+    drawBarrierAbsorptions();
     drawDetectorHardware(params);
     drawDetectorEffects(params);
-    drawFlashes();
+    if (!isWaveMode()) drawFlashes();
     drawDistribution();
     drawApparatusLabels();
   }
@@ -1187,6 +1366,8 @@ export function mountDoubleSlitStage(
 
   const unsubscribeRunState = controller.subscribeRunState((next) => {
     const previous = runState;
+    const sourceChanged =
+      sourceRegimeOf(next) !== sourceRegimeOf(previous);
     const slitsChanged = next.slits !== previous.slits;
     const detectorChanged = next.detector !== previous.detector;
     runState = next;
@@ -1194,16 +1375,17 @@ export function mountDoubleSlitStage(
     updateReadout();
     rebuildTheory();
 
-    if (slitsChanged) {
-      // Geometry changed: clear old impacts and in-flight packets immediately,
-      // but keep the clock and transport running so nothing freezes.
+    if (slitsChanged || sourceChanged) {
+      // Geometry or regime changed: clear old impacts and in-flight packets
+      // immediately, but keep the clock and transport running.
       clearAccumulator();
       activeCount = 0;
       spawnAccumulator = 0;
+      detectorFlash.fill(-Infinity);
     } else if (detectorChanged) {
       // Keep accumulated hits so amber stripes and new gray clumps coexist;
-      // re-target in-flight packets under the new probability law without
-      // changing their speed, cadence, or current travel fraction.
+      // re-target in-flight transmitted packets under the new probability law
+      // without changing their speed, cadence, or current travel fraction.
       detectorFlash.fill(-Infinity);
       retargetPackets(currentParams());
     }

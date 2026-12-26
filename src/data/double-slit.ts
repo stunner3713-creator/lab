@@ -2,10 +2,12 @@ import type {
   SimulationParameter,
   SimulationReference,
 } from '../lib/lesson-content';
-import type {
-  DetectorState,
-  DoubleSlitRunState,
-  SlitCount,
+import {
+  sourceRegimeOf,
+  type DetectorState,
+  type DoubleSlitRunState,
+  type SlitCount,
+  type SourceRegime,
 } from '../lib/explorable-state';
 import { visibleFringeCount } from '../physics/double-slit';
 
@@ -57,6 +59,23 @@ export const DOUBLE_SLIT_CONFIGURATIONS: readonly {
     id: 3,
     label: '3 Slits',
     detail: 'Multi-path interference',
+  },
+];
+
+export const DOUBLE_SLIT_SOURCES: readonly {
+  id: SourceRegime;
+  label: string;
+  detail: string;
+}[] = [
+  {
+    id: 'wave',
+    label: 'Laser / Continuous Wave',
+    detail: 'Classical continuous field · I(θ) gradient',
+  },
+  {
+    id: 'particle',
+    label: 'Quantized Particles (Single Electrons/Photons)',
+    detail: 'Localized impacts · Born-rule statistics',
   },
 ];
 
@@ -127,6 +146,9 @@ export const DOUBLE_SLIT_BRIEF = {
 } as const;
 
 export function detectorStatusText(state: DoubleSlitRunState): string {
+  if (sourceRegimeOf(state) === 'wave') {
+    return 'Classical continuous wave: which-way detection is locked; no quanta are emitted.';
+  }
   if (state.slits === 1) return SINGLE_SLIT_DETECTOR_NOTE;
   if (state.detector === 'coherent') {
     return 'Which-way OFF (D = 0): all N paths stay coherent.';
@@ -135,9 +157,12 @@ export function detectorStatusText(state: DoubleSlitRunState): string {
 }
 
 export const SINGLE_SLIT_HARDWARE_STATUS = 'PATH UNAMBIGUOUS';
+export const CLASSICAL_WAVE_HARDWARE_STATUS =
+  'CLASSICAL WAVE (CONTINUOUS FIELD)';
 
 /** Compact instrument-panel status for the which-way detector hardware. */
 export function detectorHardwareStatus(state: DoubleSlitRunState): string {
+  if (sourceRegimeOf(state) === 'wave') return CLASSICAL_WAVE_HARDWARE_STATUS;
   if (state.slits === 1) return SINGLE_SLIT_HARDWARE_STATUS;
   if (state.detector === 'coherent') {
     return 'SENSOR BYPASS · D = 0 · COHERENT SUPERPOSITION';
@@ -146,8 +171,8 @@ export function detectorHardwareStatus(state: DoubleSlitRunState): string {
 }
 
 export interface DoubleSlitBanner {
-  regime: 'coherent' | 'measured';
-  tag: '[COHERENT]' | '[MEASURED]';
+  regime: 'wave' | 'coherent' | 'measured';
+  tag: '[CLASSICAL WAVE]' | '[COHERENT]' | '[MEASURED]';
   text: string;
 }
 
@@ -162,6 +187,27 @@ export function doubleSlitBanner(
 ): DoubleSlitBanner {
   const wavelengthPm = params.wavelengthPm ?? DOUBLE_SLIT_CONFIG.wavelength.defaultPm;
   const slitDistanceUm = params.slitDistanceUm ?? DOUBLE_SLIT_CONFIG.slitDistance.defaultUm;
+  const wave = sourceRegimeOf(state) === 'wave';
+  if (wave) {
+    if (state.slits === 1) {
+      return {
+        regime: 'wave',
+        tag: '[CLASSICAL WAVE]',
+        text: '1 Slit -> Continuous Field -> Diffraction Intensity Gradient I(θ)',
+      };
+    }
+    const fringeCount = visibleFringeCount(
+      DOUBLE_SLIT_CONFIG.screenHalfHeightUm * 1e-6,
+      DOUBLE_SLIT_CONFIG.screenDistanceM,
+      wavelengthPm * 1e-12,
+      slitDistanceUm * 1e-6,
+    );
+    return {
+      regime: 'wave',
+      tag: '[CLASSICAL WAVE]',
+      text: `${state.slits} Slits -> Continuous Field -> ${fringeCount} Fringes (I(θ) Intensity Gradient)`,
+    };
+  }
   if (state.slits === 1) {
     return {
       regime: 'coherent',
@@ -191,6 +237,12 @@ export function doubleSlitBanner(
 
 /** Short status sentence that explains the current slit/detector regime. */
 export function doubleSlitHint(state: DoubleSlitRunState): string {
+  if (sourceRegimeOf(state) === 'wave') {
+    if (state.slits === 1) {
+      return 'Laser / continuous wave, 1 slit: coherent Huygens-Fresnel wavefronts produce the continuous single-slit intensity gradient I(θ) ∝ sinc²(β); which-way detection is locked.';
+    }
+    return `Laser / continuous wave, ${state.slits} slits: coherent Huygens-Fresnel wavefronts interfere and the phosphor screen shows the continuous intensity I(θ); which-way detection is locked.`;
+  }
   if (state.slits === 1) {
     return '1 slit (control): no which-way alternative; the screen shows the single-slit diffraction envelope sinc²(β).';
   }
@@ -278,6 +330,19 @@ export const DOUBLE_SLIT_REFERENCE: SimulationReference = {
         'Decohered sum of three independent probabilities: every cross term is zero.',
     },
     {
+      when: { slits: '2', detector: 'coherent' },
+      latex:
+        'I(\\theta) = I_0 \\cos^2\\!\\left(\\frac{\\pi d \\sin\\theta}{\\lambda}\\right)\\operatorname{sinc}^2\\!\\left(\\frac{\\pi a \\sin\\theta}{\\lambda}\\right)',
+      caption:
+        'Exact two-slit Fraunhofer intensity: cos² is the two-path interference factor and sinc² is the finite-width single-slit envelope, with sinθ = y/√(y² + L²), a = 5 µm, and d the slit separation.',
+    },
+    {
+      when: { slits: '2', detector: 'decoupled' },
+      latex: 'I(\\theta) = I_1(\\theta) + I_2(\\theta)',
+      caption:
+        'Classical measured sum: no cross term survives after path detection. The simulation draws the two localized branch envelopes as a schematic P(y) = |ψ₁|² + |ψ₂|² behind the slits.',
+    },
+    {
       when: { slits: ['2', '3'] },
       latex:
         '\\operatorname{Tr}_{\\mathrm{det}}(\\rho) \\;\\Longrightarrow\\; \\text{interference terms} \\to 0',
@@ -287,7 +352,7 @@ export const DOUBLE_SLIT_REFERENCE: SimulationReference = {
     {
       when: { detector: 'coherent' },
       latex:
-        'I(y) \\propto \\operatorname{sinc}^2(\\beta), \\qquad \\beta = \\frac{\\pi a \\sin\\theta}{\\lambda}',
+        'I(\\theta) \\propto \\operatorname{sinc}^2(\\beta), \\qquad \\beta = \\frac{\\pi a \\sin\\theta}{\\lambda}',
       caption:
         'Coherent finite-slit diffraction envelope; a is the fixed slit width and θ is the angle from the optical axis.',
     },
@@ -332,7 +397,11 @@ export const DOUBLE_SLIT_REFERENCE: SimulationReference = {
       label: 'Interpretation',
       text: 'Quantum mechanics predicts probabilities for localized detections through the Born rule. Interpretations differ on what happens between emission and detection; this simulation reports the measured statistics and does not choose an interpretation.',
     },
+    {
+      label: 'Source regime',
+      text: 'Laser / Continuous Wave is a classical continuous field: Huygens-Fresnel wavefronts pass through the open slits and interfere, and the phosphor screen shows the continuous intensity gradient I(θ) with no quanta. Which-way detection is locked in this regime because there is no localized particle path to record. Quantized Particles (Single Electrons/Photons) is the quantum regime: localized impacts accumulate point-by-point. With Which-Way BYPASS, emerging trajectories sample the interference density P(y) = |Σ ψ_n|²; with Which-Way ACTIVE, the cross terms vanish and impacts build independent classical envelopes behind the active slits. Quantized particles aimed at the opaque barrier are absorbed; only those entering an open slit emerge on the far side.',
+    },
   ],
   approximations:
-    'Paraxial far-field (Fraunhofer) model in one transverse screen coordinate y at L = 1 m; screen spans ±30 µm. Monochromatic scalar electron wave with de Broglie wavelength λ; ideal infinitely thin barrier with 1, 2, or 3 identical rectangular slits of fixed width a = 5 µm, equally spaced by d. Coherent N-slit density: P(y) ∝ sinc²(β) |(1/N) Σ exp(i 2π x_n sinθ / λ)|², with slit centres x_n = (n − (N − 1)/2)d and sinθ = y/√(y² + L²). For N = 2 this reduces to sinc²(β) cos²(Δφ/2); for N = 3 it gives principal maxima separated by Lλ/d with one secondary maximum between them. Measured N-slit density: the incoherent sum P(y) = Σ |ψ_n(y)|² is drawn with each branch as a localized Gaussian envelope (σ = 0.16 d) centred behind its geometric slit projection x_n; this is a schematic visualization of decohered impacts behind each slit, not the far-field Fraunhofer limit, where every branch would share the same broad envelope. Electron propagation is shown at fixed visual speed and the emission cadence depends only on flux, never on detector state; barrier and screen are not drawn to scale. Scattering inside a detector, finite coherence length, and detector back-action dynamics are not modeled.',
+    'Paraxial far-field (Fraunhofer) model in one transverse screen coordinate y at L = 1 m; screen spans ±30 µm. Monochromatic scalar matter wave with de Broglie wavelength λ; ideal infinitely thin barrier with 1, 2, or 3 identical rectangular slits of fixed width a = 5 µm, equally spaced by d. Coherent N-slit density: P(y) ∝ sinc²(β) |(1/N) Σ exp(i 2π x_n sinθ / λ)|², with slit centres x_n = (n − (N − 1)/2)d and sinθ = y/√(y² + L²). For N = 2 this reduces to sinc²(β) cos²(π d sinθ / λ); for N = 3 it gives principal maxima separated by Lλ/d with one secondary maximum between them. Classical continuous-wave mode uses the same coherent N-slit intensity I(θ) to draw the continuous phosphor-screen gradient and white curve, without quantized impacts. Measured N-slit density: the incoherent sum P(y) = Σ |ψ_n(y)|² is drawn with each branch as a localized Gaussian envelope (σ = 0.16 d) centred behind its geometric slit projection x_n; this is a schematic visualization of decohered impacts behind each slit, not the far-field Fraunhofer limit, where every branch would share the same broad envelope. In quantized mode, source-to-barrier and slit-to-screen trajectories are schematic straight-line guides, not computed Bohmian or Feynman paths: a fixed fraction of emitted particles strikes the opaque barrier and is absorbed, while each transmitted particle enters strictly inside an open slit and then reaches a screen position sampled from the active probability density. Propagation is shown at fixed visual speed and the emission cadence depends only on flux, never on detector state; barrier and screen are not drawn to scale. Scattering inside a detector, finite coherence length, and detector back-action dynamics are not modeled.',
 };

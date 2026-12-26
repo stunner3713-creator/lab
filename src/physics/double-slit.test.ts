@@ -143,6 +143,21 @@ describe('coherent N-slit interference', () => {
     expect(coherentIntensity(0, THREE_SLITS)).toBeCloseTo(1, 12);
   });
 
+  it('matches the exact two-slit Fraunhofer formula I(theta)', () => {
+    for (const y of [-24e-6, -9e-6, -2e-6, 0, 3e-6, 11e-6, 27e-6]) {
+      const sinTheta =
+        y / Math.hypot(y, TWO_SLITS.screenDistance);
+      const envelope = sincSquared(
+        (Math.PI * TWO_SLITS.slitWidth * sinTheta) / TWO_SLITS.wavelength,
+      );
+      const interference = Math.cos(
+        (Math.PI * TWO_SLITS.slitDistance * sinTheta) / TWO_SLITS.wavelength,
+      );
+      const expected = envelope * interference * interference;
+      expect(coherentIntensity(y, TWO_SLITS)).toBeCloseTo(expected, 12);
+    }
+  });
+
   it('places principal maxima at the fringe spacing L lambda / d', () => {
     expect(SPACING).toBeCloseTo(11.11111111111111e-6, 15);
     for (const params of [TWO_SLITS, THREE_SLITS]) {

@@ -3,15 +3,18 @@ import {
   DOUBLE_SLIT_CONFIG,
   DOUBLE_SLIT_CONFIGURATIONS,
   DOUBLE_SLIT_PARAMETERS,
+  DOUBLE_SLIT_SOURCES,
   detectorHardwareStatus,
   doubleSlitBanner,
 } from '../data/double-slit';
-import { DEFAULT_RUN_STATE } from '../lib/explorable-state';
+import { DEFAULT_RUN_STATE, sourceRegimeOf } from '../lib/explorable-state';
 import { fringeSpacing } from '../physics/double-slit';
 
 const initialBanner = doubleSlitBanner(DEFAULT_RUN_STATE);
 const initialDetectorStatus = detectorHardwareStatus(DEFAULT_RUN_STATE);
-const defaultDetectorDisabled = DEFAULT_RUN_STATE.slits === 1;
+const initialSource = sourceRegimeOf(DEFAULT_RUN_STATE);
+const defaultDetectorDisabled =
+  DEFAULT_RUN_STATE.slits === 1 || initialSource === 'wave';
 const initialSpacingUm =
   fringeSpacing(
     DOUBLE_SLIT_CONFIG.screenDistanceM,
@@ -34,11 +37,45 @@ function formatParam(
   data-control-deck
   data-detector-state="coherent"
   data-slit-count={String(DEFAULT_RUN_STATE.slits)}
+  data-source={initialSource}
 >
   <div class="effect-banner" data-callout data-banner data-regime={initialBanner.regime} role="status" aria-live="polite">
     <span class="banner-led" aria-hidden="true"></span>
     <span class="banner-tag" data-callout-tag>{initialBanner.tag}</span>
     <span class="banner-flow" data-callout-text>{initialBanner.text}</span>
+  </div>
+
+  <div class="deck-source">
+    <span class="control-label" id="source-label">Beam / Source Regime</span>
+    <div
+      class="segmented segmented-2 source-grid"
+      role="radiogroup"
+      aria-labelledby="source-label"
+      data-sources-group
+    >
+      {
+        DOUBLE_SLIT_SOURCES.map((source) => {
+          const checked = source.id === initialSource;
+          return (
+            <button
+              type="button"
+              class="seg-btn source-btn"
+              role="radio"
+              aria-checked={checked ? 'true' : 'false'}
+              data-source={source.id}
+              tabindex={checked ? 0 : -1}
+              title={source.detail}
+            >
+              <span class="seg-pip" aria-hidden="true"></span>
+              <span class="source-copy">
+                <span class="seg-title">{source.label}</span>
+                <span class="source-detail">{source.detail}</span>
+              </span>
+            </button>
+          );
+        })
+      }
+    </div>
   </div>
 
   <div class="deck-primary">
@@ -174,7 +211,7 @@ function formatParam(
     <div class="color-key" aria-label="Phosphor hit color key">
       <span class="color-key-item">
         <span class="key-dot key-dot-coherent" aria-hidden="true"></span>
-        Coherent hits · amber
+        <span data-key-coherent>Coherent hits · amber</span>
       </span>
       <span class="color-key-item">
         <span class="key-dot key-dot-observed" aria-hidden="true"></span>
@@ -239,6 +276,49 @@ function formatParam(
     min-width: 0;
     color: var(--color-text);
     overflow-wrap: anywhere;
+  }
+
+  .deck-source {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 0.9rem 1rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .segmented-2,
+  .source-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .source-btn {
+    justify-content: flex-start;
+    align-items: flex-start;
+    text-align: left;
+    padding: 0.55rem 0.7rem;
+    min-height: 3.1rem;
+  }
+
+  .source-btn .seg-pip {
+    margin-top: 0.28rem;
+  }
+
+  .source-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+    min-width: 0;
+  }
+
+  .source-detail {
+    font-size: 0.6rem;
+    font-weight: 400;
+    line-height: 1.3;
+    color: var(--color-muted);
+  }
+
+  .source-btn[aria-checked='true'] .source-detail {
+    color: var(--color-text-secondary);
   }
 
   .deck-primary {
@@ -365,7 +445,8 @@ function formatParam(
     color: var(--color-accent);
   }
 
-  .control-deck[data-slit-count='1'] .toggle-label {
+  .control-deck[data-slit-count='1'] .toggle-label,
+  .control-deck[data-source='wave'] .toggle-label {
     opacity: 0.45;
   }
 
@@ -465,6 +546,11 @@ function formatParam(
   .sensor-led[data-state='bypass'] {
     background: var(--color-text-secondary);
     border-color: var(--color-text-secondary);
+  }
+
+  .sensor-led[data-state='locked'] {
+    background: var(--color-border-strong);
+    border-color: var(--color-muted);
   }
 
   .deck-params {
@@ -653,9 +739,14 @@ function formatParam(
       color 140ms ease;
   }
 
-  .transport-btn:hover {
+  .transport-btn:hover:not(:disabled) {
     border-color: var(--color-accent);
     color: var(--color-accent);
+  }
+
+  .transport-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 
   .transport-btn-primary {
@@ -717,7 +808,14 @@ function formatParam(
     }
   }
 
+  @container (max-width: 520px) {
+    .source-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   @container (max-width: 560px) {
+    .deck-source,
     .deck-primary,
     .deck-params,
     .deck-secondary {

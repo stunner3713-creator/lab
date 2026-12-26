@@ -2,6 +2,21 @@ const TAU = Math.PI * 2;
 const MOBILE_BREAKPOINT = 768;
 const MAX_PIXEL_RATIO = 1.5;
 
+interface TextRect { left: number; right: number; top: number; bottom: number }
+
+export function routeWaveAroundText(x: number, y: number, rect: TextRect, padding = 14): number {
+  const top = rect.top - padding;
+  const bottom = rect.bottom + padding;
+  if (x < rect.left - padding || x > rect.right + padding || y < top || y > bottom) return y;
+
+  const leftProgress = Math.max(0, Math.min(1, (x - (rect.left - padding)) / padding));
+  const rightProgress = Math.max(0, Math.min(1, ((rect.right + padding) - x) / padding));
+  const smooth = (value: number) => value * value * (3 - 2 * value);
+  const strength = Math.min(smooth(leftProgress), smooth(rightProgress));
+  const boundary = y - top <= bottom - y ? top : bottom;
+  return y + (boundary - y) * strength;
+}
+
 /**
  * Lightweight decorative wave lattice for the gallery hero.
  * It has no physical meaning: it only reacts to pointer motion.
@@ -62,6 +77,19 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
 
     const px = pointer.x * width;
     const py = pointer.y * height;
+    const canvasRect = canvas.getBoundingClientRect();
+    const hero = canvas.closest('.hero');
+    const protectedRects = Array.from(
+      hero?.querySelectorAll<HTMLElement>('[data-hero-copy], .field-tabs, .field-panel:not([hidden])') ?? [],
+    ).map((element) => {
+      const rect = element.getBoundingClientRect();
+      return {
+        left: rect.left - canvasRect.left,
+        right: rect.right - canvasRect.left,
+        top: rect.top - canvasRect.top,
+        bottom: rect.bottom - canvasRect.top,
+      };
+    });
     // Keep the accent halo tight around the pointer so it stays a local cue.
     const haloSigma = Math.max(48, Math.min(width, height) * 0.09);
 
@@ -140,6 +168,7 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
         Math.exp(-(dist * dist) / (2 * haloSigma * haloSigma));
       const ripple = Math.sin(dist * 0.055 - time * 3.6) * halo * 11;
       if (dist > 0.001) y += (dy / dist) * ripple * 0.55;
+      for (const rect of protectedRects) y = routeWaveAroundText(x, y, rect, 56);
 
       if (x === -4) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);

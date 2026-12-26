@@ -12,7 +12,7 @@ export function mountShipControls(root:HTMLElement):ShipController {
   root.querySelector('[data-material-a]')!.textContent=`${100-percent}%`;
   root.querySelector('[data-material-b]')!.textContent=`${percent}%`;
   root.querySelector('[data-ship-status]')!.textContent=percent===100
-   ? 'Both ships now exist: A preserves continuous service; B contains all 20 original hull panels.'
+   ? 'Both ships now exist: A preserves continuous service; B contains all 20 original blueprint parts.'
    : percent===0
     ? 'At 0%: Ship A holds the original matter; Ship B is an empty ghost frame.'
     : `${percent}% replaced: ${state.replaced} original ${state.replaced === 1 ? 'component has' : 'components have'} migrated into Ship B’s matching slots.`;

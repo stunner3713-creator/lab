@@ -163,6 +163,7 @@ export function fieldSlug(field: string): string {
 
 /** Short uppercase monogram used by the collapsed sidebar rail. */
 export function fieldMonogram(field: string): string {
+  if (field.trim().toLowerCase() === 'philosophy') return 'PI';
   const words = field.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return '?';
   if (words.length >= 2) {

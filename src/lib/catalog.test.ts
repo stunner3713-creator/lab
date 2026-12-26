@@ -121,7 +121,9 @@ describe('fieldMonogram', () => {
   it('uses initials for multi-word fields and two letters for single words', () => {
     expect(fieldMonogram('Computer Science')).toBe('CS');
     expect(fieldMonogram('Physics')).toBe('PH');
+    expect(fieldMonogram('Philosophy')).toBe('PI');
     expect(fieldMonogram('Mathematics')).toBe('MA');
+    expect(new Set(['Physics', 'Mathematics', 'Computer Science', 'Biology', 'Philosophy'].map(fieldMonogram)).size).toBe(5);
     expect(fieldMonogram('  ')).toBe('?');
   });
 });

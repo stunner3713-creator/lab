@@ -2,6 +2,15 @@ import type { ShipController } from '../lib/ship-of-theseus-client';
 import { COMPONENT_COUNT, replacePart } from '../lib/ship-of-theseus-state';
 
 interface ShipRow { x: number; y: number; scale: number }
+const STRAKE_COUNT = 12;
+
+function hullTop(u: number): number {
+  return 73 + 6 * Math.sin(Math.PI * u) - 13 * u ** 4;
+}
+
+function hullDepth(u: number): number {
+  return 12 + 43 * Math.sin(Math.PI * u) ** 0.78;
+}
 
 export function shipLayout(width: number, height: number) {
   const desiredScale = width * (width < 500 ? 0.8 : 0.76) / 600;
@@ -18,6 +27,50 @@ export function shipLayout(width: number, height: number) {
     topY,
     bottomY,
   };
+}
+
+export function shipPartAtPoint(
+  px: number,
+  py: number,
+  shipLeft: number,
+  shipTop: number,
+  scale: number,
+): number | undefined {
+  if (scale <= 0) return undefined;
+  const localX = (px - shipLeft) / scale;
+  const localY = (py - shipTop) / scale;
+
+  if (localY >= 27 && localY <= 67 && localX >= 250 && localX <= 350) {
+    const column = localX >= 300 ? 1 : 0;
+    const row = localY >= 47 ? 1 : 0;
+    return 14 + row * 2 + column;
+  }
+  if (localY >= 15 && localY <= 24 && localX >= 224 && localX <= 376) return 13;
+  if (localY >= 9 && localY <= 78 && Math.abs(localX - 300) <= 4) return 12;
+
+  const u = (localX - 54) / 484;
+  if (u >= 0 && u <= 1) {
+    const depth = hullDepth(u);
+    const offset = localY - hullTop(u);
+    if (offset >= 0 && offset <= depth) {
+      return Math.min(STRAKE_COUNT - 1, Math.floor(offset / depth * STRAKE_COUNT));
+    }
+  }
+
+  const distanceToSegment = (x1: number, y1: number, x2: number, y2: number) => {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const t = Math.max(0, Math.min(1, ((localX - x1) * dx + (localY - y1) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(localX - (x1 + t * dx), localY - (y1 + t * dy));
+  };
+  if (distanceToSegment(73, 78, 50, 137) <= 8 || distanceToSegment(50, 137, 37, 145) <= 8) return 19;
+  for (let oar = 0; oar < 6; oar += 1) {
+    const oarU = 0.16 + oar * 0.135;
+    const startX = 54 + 484 * oarU;
+    const startY = hullTop(oarU) + 7;
+    if (distanceToSegment(startX, startY, startX + 14, 139) <= 7) return 18;
+  }
+  return undefined;
 }
 
 export function mountShipStage(canvas: HTMLCanvasElement, controller: ShipController) {
@@ -39,80 +92,115 @@ export function mountShipStage(canvas: HTMLCanvasElement, controller: ShipContro
 
   const drawShip = (row: ShipRow, ship: 'A' | 'B', replaced: Set<number>) => {
     const { x, y, scale } = row;
-    const startX = x + 56 * scale;
-    const endX = x + 548 * scale;
-    const upper = (u: number) => y + (72 - 18 * Math.sin(Math.PI * u)) * scale;
-    const lower = (u: number) => y + (92 + 38 * Math.sin(Math.PI * u)) * scale;
     const partColor = (index: number) => ship === 'A'
       ? replaced.has(index) ? colors.replacement : colors.original
       : replaced.has(index) ? colors.original : colors.ghost;
 
-    // Twenty vertical plank panels share the same curved top and keel line on both ships.
-    for (let panel = 0; panel < COMPONENT_COUNT; panel += 1) {
-      const index = panel;
-      const u0 = panel / COMPONENT_COUNT;
-      const u1 = (panel + 1) / COMPONENT_COUNT;
-      const um = (u0 + u1) / 2;
-      const x0 = startX + (endX - startX) * u0;
-      const x1 = startX + (endX - startX) * u1;
-      context.beginPath();
-      context.moveTo(x0, upper(u0));
-      context.quadraticCurveTo(startX + (endX - startX) * um, upper(um), x1, upper(u1));
-      context.lineTo(x1, lower(u1));
-      context.quadraticCurveTo(startX + (endX - startX) * um, lower(um), x0, lower(u0));
-      context.closePath();
+    const beginPart = (index: number) => {
       context.strokeStyle = partColor(index);
       context.fillStyle = partColor(index);
-      if (ship === 'A' || replaced.has(index)) {
-        context.globalAlpha = 0.16;
+      context.lineWidth = Math.max(1.15, 1.45 * scale);
+      context.setLineDash(ship === 'B' && !replaced.has(index) ? [3 * scale, 4 * scale] : []);
+    };
+
+    // Twelve longitudinal strakes follow the same tapered, curved galley hull.
+    for (let strake = 0; strake < STRAKE_COUNT; strake += 1) {
+      context.beginPath();
+      for (let sample = 0; sample <= 32; sample += 1) {
+        const u = sample / 32;
+        const px = x + (54 + 484 * u) * scale;
+        const py = y + (hullTop(u) + hullDepth(u) * strake / STRAKE_COUNT) * scale;
+        if (sample === 0) context.moveTo(px, py);
+        else context.lineTo(px, py);
+      }
+      for (let sample = 32; sample >= 0; sample -= 1) {
+        const u = sample / 32;
+        const px = x + (54 + 484 * u) * scale;
+        const py = y + (hullTop(u) + hullDepth(u) * (strake + 1) / STRAKE_COUNT) * scale;
+        context.lineTo(px, py);
+      }
+      context.closePath();
+      beginPart(strake);
+      if (ship === 'A' || replaced.has(strake)) {
+        context.globalAlpha = 0.1;
         context.fill();
         context.globalAlpha = 1;
       }
-      context.setLineDash(ship === 'B' && !replaced.has(index) ? [3 * scale, 4 * scale] : []);
-      context.lineWidth = Math.max(1.15, 1.5 * scale);
       context.stroke();
     }
 
-    // Neutral profile frame: swept stern, deck beam, pointed rostrum, keel, mast and oars.
-    context.save();
-    context.setLineDash(ship === 'B' ? [4 * scale, 5 * scale] : []);
-    context.strokeStyle = colors.line;
-    context.lineWidth = Math.max(1.3, 1.8 * scale);
+    // Stern, gunwale, keel and bronze ram establish the vessel's side profile.
     context.beginPath();
-    context.moveTo(startX, upper(0));
-    context.quadraticCurveTo(x + 30 * scale, y + 52 * scale, x + 48 * scale, y + 8 * scale);
-    context.moveTo(startX, lower(0));
-    context.lineTo(x + 84 * scale, lower(0));
-    context.moveTo(endX, upper(1));
-    context.lineTo(x + 572 * scale, y + 88 * scale);
-    context.lineTo(x + 598 * scale, y + 86 * scale);
-    context.lineTo(x + 574 * scale, y + 96 * scale);
-    context.moveTo(x + 84 * scale, lower(0));
-    context.quadraticCurveTo(x + 300 * scale, y + 151 * scale, x + 520 * scale, lower(1));
-    context.moveTo(x + 56 * scale, y + 68 * scale);
-    context.lineTo(x + 548 * scale, y + 68 * scale);
+    context.moveTo(x + 72 * scale, y + hullTop(0) * scale);
+    context.quadraticCurveTo(x + 48 * scale, y + 59 * scale, x + 45 * scale, y + 28 * scale);
+    context.lineTo(x + 37 * scale, y + 20 * scale);
+    context.moveTo(x + 72 * scale, y + hullTop(0) * scale);
+    context.lineTo(x + 92 * scale, y + hullTop(0) * scale);
+    context.moveTo(x + 538 * scale, y + hullTop(1) * scale);
+    context.lineTo(x + 574 * scale, y + 72 * scale);
+    context.lineTo(x + 598 * scale, y + 73 * scale);
+    context.lineTo(x + 568 * scale, y + 85 * scale);
+    context.moveTo(x + 54 * scale, y + (hullTop(0) + hullDepth(0)) * scale);
+    context.quadraticCurveTo(x + 292 * scale, y + 145 * scale, x + 538 * scale, y + (hullTop(1) + hullDepth(1)) * scale);
+    context.moveTo(x + 54 * scale, y + hullTop(0) * scale);
+    context.quadraticCurveTo(x + 300 * scale, y + 82 * scale, x + 538 * scale, y + hullTop(1) * scale);
+    beginPart(0);
     context.stroke();
 
+    // Rigging parts: mast (12), yardarm (13), then four independently replaced sail panels (14–17).
+    const sailLeft = x + 250 * scale;
+    const sailTop = y + 27 * scale;
+    const sailWidth = 100 * scale;
+    const sailHeight = 40 * scale;
+    for (let panel = 0; panel < 4; panel += 1) {
+      const col = panel % 2;
+      const rowIndex = Math.floor(panel / 2);
+      const left = sailLeft + col * sailWidth / 2;
+      const top = sailTop + rowIndex * sailHeight / 2;
+      const panelWidth = sailWidth / 2;
+      const panelHeight = sailHeight / 2;
+      context.beginPath();
+      context.rect(left, top, panelWidth, panelHeight);
+      beginPart(14 + panel);
+      if (ship === 'A' || replaced.has(14 + panel)) {
+        context.globalAlpha = 0.08;
+        context.fill();
+        context.globalAlpha = 1;
+      }
+      context.stroke();
+    }
     context.beginPath();
-    context.moveTo(x + 300 * scale, y + 68 * scale);
-    context.lineTo(x + 300 * scale, y + 4 * scale);
-    context.moveTo(x + 225 * scale, y + 27 * scale);
-    context.lineTo(x + 375 * scale, y + 27 * scale);
-    context.moveTo(x + 106 * scale, y + 77 * scale);
-    context.lineTo(x + 84 * scale, y + 150 * scale);
-    context.moveTo(x + 184 * scale, y + 71 * scale);
-    context.lineTo(x + 170 * scale, y + 151 * scale);
-    context.moveTo(x + 262 * scale, y + 64 * scale);
-    context.lineTo(x + 260 * scale, y + 152 * scale);
-    context.moveTo(x + 340 * scale, y + 64 * scale);
-    context.lineTo(x + 350 * scale, y + 152 * scale);
-    context.moveTo(x + 418 * scale, y + 71 * scale);
-    context.lineTo(x + 440 * scale, y + 151 * scale);
-    context.moveTo(x + 495 * scale, y + 77 * scale);
-    context.lineTo(x + 520 * scale, y + 149 * scale);
+    context.moveTo(x + 300 * scale, y + 78 * scale);
+    context.lineTo(x + 300 * scale, y + 9 * scale);
+    beginPart(12);
+    context.lineWidth = Math.max(1.5, 2 * scale);
     context.stroke();
-    context.restore();
+    context.beginPath();
+    context.moveTo(x + 224 * scale, y + 20 * scale);
+    context.lineTo(x + 376 * scale, y + 20 * scale);
+    beginPart(13);
+    context.stroke();
 
+    // Oar bank (18) and the stern steering oar (19).
+    beginPart(18);
+    context.lineWidth = Math.max(1.1, 1.25 * scale);
+    for (let oar = 0; oar < 6; oar += 1) {
+      const u = 0.16 + oar * 0.135;
+      const px = x + (54 + 484 * u) * scale;
+      const py = y + (hullTop(u) + 7) * scale;
+      context.beginPath();
+      context.moveTo(px, py);
+      context.lineTo(px + 14 * scale, y + 139 * scale);
+      context.stroke();
+    }
+    context.beginPath();
+    context.moveTo(x + 73 * scale, y + 78 * scale);
+    context.lineTo(x + 50 * scale, y + 137 * scale);
+    context.lineTo(x + 37 * scale, y + 145 * scale);
+    beginPart(19);
+    context.stroke();
+
+    context.setLineDash([]);
     context.fillStyle = colors.line;
     context.font = `600 11px ${style.getPropertyValue('--font-mono').trim() || 'ui-monospace, monospace'}`;
     context.textAlign = 'left';
@@ -153,12 +241,9 @@ export function mountShipStage(canvas: HTMLCanvasElement, controller: ShipContro
     const { shipLeft, scale, topY } = shipLayout(rect.width, rect.height);
     const px = event.clientX - rect.left;
     const py = event.clientY - rect.top;
-    const lowerBound = topY + 152 * scale;
-    if (py < topY + 50 * scale || py > lowerBound || px < shipLeft + 56 * scale || px > shipLeft + 548 * scale) return;
-    const startX = shipLeft + 56 * scale;
-    const endX = shipLeft + 548 * scale;
-    const index = Math.floor((px - startX) / ((endX - startX) / COMPONENT_COUNT));
-    if (index >= 0 && index < COMPONENT_COUNT) {
+    if (py < topY || py > topY + 150 * scale) return;
+    const index = shipPartAtPoint(px, py, shipLeft, topY, scale);
+    if (index !== undefined && index < COMPONENT_COUNT) {
       controller.set(replacePart({ ...controller.getState(), mode: 'step' }, index));
     }
   };

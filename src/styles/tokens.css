@@ -20,7 +20,7 @@
   --color-overlay: color-mix(in srgb, var(--color-bg) 72%, transparent);
 
   /* Console geometry shared by the header, shell, rail, and content columns. */
-  --app-header-height: 3.5rem;
+  --app-header-height: calc(3.5rem + env(safe-area-inset-top, 0px));
   --sidebar-expanded-width: 18rem;
   --sidebar-collapsed-width: 4rem;
   --sidebar-icon-rail: 4rem;
@@ -38,6 +38,7 @@
 }
 
 html {
+  scroll-padding-top: calc(var(--app-header-height) + 0.75rem);
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-sans);
@@ -50,6 +51,7 @@ html {
 
 body {
   margin: 0;
+  min-height: 100vh;
   min-height: 100dvh;
   background: var(--color-bg);
   color: var(--color-text);
@@ -66,6 +68,7 @@ h2,
 h3 {
   line-height: 1.2;
   margin-block: 0 0.75rem;
+  scroll-margin-top: calc(var(--app-header-height) + 0.75rem);
 }
 
 h1 {

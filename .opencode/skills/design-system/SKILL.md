@@ -171,3 +171,7 @@ explorables.
   changes for visual effect.
 - Avoid horizontal overflow at narrow widths; labels may wrap but controls must
   remain usable at 360px-wide content columns.
+- In-app browsers (Telegram, Instagram): no `100vh` alone (use `100dvh`/`svh`
+  with fallback), respect `env(safe-area-inset-top)`, keep sticky top bars with
+  correct top offsets and heading `scroll-margin-top`, prevent horizontal
+  overflow, and make KaTeX blocks scroll inside their container.

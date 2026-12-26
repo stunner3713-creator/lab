@@ -258,22 +258,20 @@ describe('scientific card', () => {
       '|\\psi(y)\\rangle = \\frac{1}{\\sqrt{2}}\\left(\\psi_1(y) + \\psi_2(y)\\right)',
     );
     expect(coherent).toContain(
-      'P(y) = |\\psi_1 + \\psi_2|^2 = |\\psi_1|^2 + |\\psi_2|^2 + 2\\operatorname{Re}(\\psi_1^*\\psi_2)',
+      '\\begin{aligned}\nP(y) &= |\\psi_1 + \\psi_2|^2 \\\\\n&= |\\psi_1|^2 + |\\psi_2|^2 \\\\\n&\\quad + 2\\operatorname{Re}(\\psi_1^*\\psi_2)\n\\end{aligned}',
     );
     expect(coherent).not.toContain('P(y) = |\\psi_1|^2 + |\\psi_2|^2');
 
     expect(observed).toContain(
       'P(y) = |\\psi_1|^2 + |\\psi_2|^2',
     );
-    expect(observed).not.toContain(
-      'P(y) = |\\psi_1 + \\psi_2|^2 = |\\psi_1|^2 + |\\psi_2|^2 + 2\\operatorname{Re}(\\psi_1^*\\psi_2)',
-    );
+    expect(observed.join('\n')).not.toMatch(/P\(y\)[^=]*= \|\\psi_1 \+ \\psi_2\|\^2/);
     expect(observed.some((line) => line.includes('|D_1\\rangle'))).toBe(true);
     expect(
-      coherent.some((line) =>
-        line.includes(
-          'I(\\theta) = I_0 \\cos^2\\!\\left(\\frac{\\pi d \\sin\\theta}{\\lambda}\\right)\\operatorname{sinc}^2\\!\\left(\\frac{\\pi a \\sin\\theta}{\\lambda}\\right)',
-        ),
+      coherent.some(
+        (line) =>
+          line.includes('I(\\theta) &= I_0 \\cos^2\\!\\left(\\frac{\\pi d \\sin\\theta}{\\lambda}\\right)') &&
+          line.includes('\\operatorname{sinc}^2\\!\\left(\\frac{\\pi a \\sin\\theta}{\\lambda}\\right)'),
       ),
     ).toBe(true);
     expect(observed).toContain('I(\\theta) = I_1(\\theta) + I_2(\\theta)');
@@ -295,7 +293,7 @@ describe('scientific card', () => {
     ).toBe(true);
     expect(
       threeCoherent.some((line) =>
-        line.includes('P(y) = |\\psi_1 + \\psi_2 + \\psi_3|^2'),
+        line.includes('P(y) &= |\\psi_1 + \\psi_2 + \\psi_3|^2'),
       ),
     ).toBe(true);
 
@@ -310,7 +308,7 @@ describe('scientific card', () => {
     );
     expect(
       threeObserved.some((line) =>
-        line.includes('P(y) = |\\psi_1 + \\psi_2 + \\psi_3|^2'),
+        line.includes('P(y) &= |\\psi_1 + \\psi_2 + \\psi_3|^2'),
       ),
     ).toBe(false);
   });
@@ -365,14 +363,17 @@ describe('scientific card', () => {
   });
 
   it('frames measurement as distinguishable which-way information, not disturbance', () => {
-    expect(DOUBLE_SLIT_BRIEF.lead).toMatch(
-      /not a physical disturbance by a clumsy probe/,
-    );
-    expect(DOUBLE_SLIT_BRIEF.lead).toMatch(
+    const detailText = DOUBLE_SLIT_BRIEF.details
+      .map((detail) => detail.paragraphs.join(' '))
+      .join(' ');
+    expect(detailText).toMatch(/not a physical disturbance by a clumsy probe/);
+    expect(detailText).toMatch(
       /distinguishable which-way information creating entanglement with the environment/,
     );
-    expect(DOUBLE_SLIT_BRIEF.points).toHaveLength(3);
-    expect(DOUBLE_SLIT_BRIEF.points.join(' ')).toMatch(/1, 2, or 3|three slits/i);
+    expect(DOUBLE_SLIT_BRIEF.takeaway.split('.').filter(Boolean)).toHaveLength(1);
+    expect(DOUBLE_SLIT_BRIEF.prompts).toHaveLength(4);
+    expect(DOUBLE_SLIT_BRIEF.legend.length).toBeGreaterThanOrEqual(4);
+    expect(detailText).toMatch(/1, 2, or 3|three slits/i);
     const measurement = DOUBLE_SLIT_REFERENCE.paragraphs.find(
       (paragraph) => paragraph.label === 'Measurement',
     );

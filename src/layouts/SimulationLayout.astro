@@ -9,10 +9,21 @@ import type {
 import { relativeBase } from '../lib/routes';
 import { pageTitle } from '../lib/site';
 
+interface BriefLegendItem {
+  label: string;
+  text: string;
+}
+
+interface BriefDetail {
+  summary: string;
+  paragraphs: readonly string[];
+}
+
 interface Brief {
-  title: string;
-  lead?: string;
-  points?: readonly string[];
+  takeaway: string;
+  prompts?: readonly string[];
+  legend?: readonly BriefLegendItem[];
+  details?: readonly BriefDetail[];
 }
 
 interface Props {
@@ -75,24 +86,24 @@ const base = relativeBase(Astro.url.pathname);
 <AppShell
   title={pageTitle(title)}
   description={description}
-  active="lesson"
+  active="experiment"
   activeTopic={activeTopic}
 >
-  <div class="lesson" data-explorable>
-    <header class="lesson-header">
-      <div class="lesson-width">
-        <div class="lesson-topline">
+  <div class="experiment" data-explorable>
+    <header class="experiment-header">
+      <div class="experiment-width">
+        <div class="experiment-topline">
           <a class="backlink" href={base}>Gallery</a>
           <span class="discipline">{discipline}</span>
         </div>
-        <div class="lesson-heading">
+        <div class="experiment-heading">
           <h1>{title}</h1>
-          {summary && <p class="lesson-summary">{summary}</p>}
+          {summary && <p class="experiment-summary">{summary}</p>}
         </div>
       </div>
     </header>
 
-    <main class="lesson-main">
+    <main class="experiment-main">
       <section class="stage" aria-label="Interactive stage">
         <div class="stage-frame" data-stage-frame>
           <slot />
@@ -102,23 +113,51 @@ const base = relativeBase(Astro.url.pathname);
         </div>
       </section>
 
-      <div class="lesson-body lesson-width">
+      <div class="experiment-body experiment-width">
         {
           brief && (
-            <section class="explanation" aria-labelledby="core-paradox-heading">
-              <h2 id="core-paradox-heading">{brief.title}</h2>
-              {brief.lead && <p class="brief-lead">{brief.lead}</p>}
-              {brief.points && brief.points.length > 0 && (
-                <ol class="paradox-list">
-                  {brief.points.map((point, index) => (
-                    <li>
-                      <span class="paradox-number" aria-hidden="true">
-                        {String(index + 1).padStart(2, '0')}
-                      </span>
-                      <p>{point}</p>
-                    </li>
+            <section class="explanation" aria-labelledby="experiment-summary-heading">
+              <h2 id="experiment-summary-heading" class="sr-only">
+                Experiment summary
+              </h2>
+              <p class="brief-takeaway">{brief.takeaway}</p>
+
+              {brief.prompts && brief.prompts.length > 0 && (
+                <div class="brief-block">
+                  <h3 class="brief-title">What to try</h3>
+                  <ul class="brief-prompts">
+                    {brief.prompts.map((prompt) => (
+                      <li>{prompt}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {brief.legend && brief.legend.length > 0 && (
+                <div class="brief-block">
+                  <h3 class="brief-title">What you are seeing</h3>
+                  <ul class="brief-legend">
+                    {brief.legend.map((item) => (
+                      <li>
+                        <span class="legend-label">{item.label}</span>
+                        <span class="legend-text">{item.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {brief.details && brief.details.length > 0 && (
+                <div class="brief-details">
+                  {brief.details.map((detail) => (
+                    <details class="explanation-details">
+                      <summary>{detail.summary}</summary>
+                      {detail.paragraphs.map((paragraph) => (
+                        <p>{paragraph}</p>
+                      ))}
+                    </details>
                   ))}
-                </ol>
+                </div>
               )}
             </section>
           )
@@ -137,26 +176,34 @@ const base = relativeBase(Astro.url.pathname);
                     hidden={formula.hidden}
                     data-formula-when={formula.when ? JSON.stringify(formula.when) : undefined}
                   >
-                    <div set:html={formula.html} />
+                    <div class="formula-math" set:html={formula.html} />
                     {formula.caption && <p class="formula-caption">{formula.caption}</p>}
                   </div>
                 ))}
               </div>
 
-              <div class="reference-copy">
-                {preparedReference.paragraphs.map((paragraph) => (
-                  <div class="reference-block">
-                    <h3>{paragraph.label}</h3>
-                    <p>{paragraph.text}</p>
-                  </div>
-                ))}
-              </div>
+              {(preparedReference.paragraphs.length > 0 ||
+                preparedReference.approximations) && (
+                <details class="reference-details">
+                  <summary>Model notes, interpretation, and approximations</summary>
+                  {preparedReference.paragraphs.length > 0 && (
+                    <div class="reference-copy">
+                      {preparedReference.paragraphs.map((paragraph) => (
+                        <div class="reference-block">
+                          <h3>{paragraph.label}</h3>
+                          <p>{paragraph.text}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
-              {preparedReference.approximations && (
-                <div class="approximations">
-                  <h3>Approximations</h3>
-                  <p>{preparedReference.approximations}</p>
-                </div>
+                  {preparedReference.approximations && (
+                    <div class="approximations">
+                      <h3>Approximations</h3>
+                      <p>{preparedReference.approximations}</p>
+                    </div>
+                  )}
+                </details>
               )}
             </section>
           )
@@ -167,21 +214,21 @@ const base = relativeBase(Astro.url.pathname);
 </AppShell>
 
 <style>
-  .lesson {
+  .experiment {
     padding-bottom: 4rem;
   }
 
-  .lesson-width {
+  .experiment-width {
     width: min(100% - 2rem, 64rem);
     margin-inline: auto;
   }
 
-  .lesson-header {
+  .experiment-header {
     padding-block: 0.75rem 0.9rem;
     border-bottom: 1px solid var(--color-border);
   }
 
-  .lesson-topline {
+  .experiment-topline {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -210,29 +257,31 @@ const base = relativeBase(Astro.url.pathname);
     line-height: 1.4;
   }
 
-  .lesson-heading h1 {
+  .experiment-heading h1 {
     font-size: clamp(1.75rem, 4vw, 2.75rem);
     letter-spacing: -0.02em;
     margin-bottom: 0.5rem;
   }
 
-  .lesson-summary {
+  .experiment-summary {
     max-width: 64ch;
     color: var(--color-muted);
     margin-bottom: 0;
   }
 
-  .lesson-main {
+  .experiment-main {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
+    min-width: 0;
     padding-block: 0.85rem 0;
   }
 
-  .lesson-body {
+  .experiment-body {
     display: flex;
     flex-direction: column;
     gap: 1rem;
+    min-width: 0;
   }
 
   /* Instrument Layout Standard v2: viewport is full-width, controls below. */
@@ -265,11 +314,11 @@ const base = relativeBase(Astro.url.pathname);
 
   @media (min-width: 1024px) {
     /* Compact title row so title + summary stay within ~120px above viewport. */
-    .lesson-header {
+    .experiment-header {
       padding-block: 0.35rem 0.4rem;
     }
 
-    .lesson-topline {
+    .experiment-topline {
       gap: 0.55rem;
       margin-bottom: 0.15rem;
       line-height: 1.2;
@@ -285,21 +334,21 @@ const base = relativeBase(Astro.url.pathname);
       line-height: 1.25;
     }
 
-    .lesson-heading {
+    .experiment-heading {
       display: flex;
       align-items: baseline;
       gap: 0.85rem;
       min-width: 0;
     }
 
-    .lesson-heading h1 {
+    .experiment-heading h1 {
       flex: 0 0 auto;
       margin: 0;
       font-size: clamp(1.2rem, 1.65vw, 1.45rem);
       line-height: 1.15;
     }
 
-    .lesson-summary {
+    .experiment-summary {
       min-width: 0;
       flex: 1 1 auto;
       max-width: none;
@@ -311,7 +360,7 @@ const base = relativeBase(Astro.url.pathname);
       line-height: 1.25;
     }
 
-    .lesson-main {
+    .experiment-main {
       gap: 0.65rem;
       padding-block: 0.35rem 0;
     }
@@ -328,85 +377,176 @@ const base = relativeBase(Astro.url.pathname);
 
   .explanation,
   .reference {
-    padding: clamp(1.125rem, 3vw, 1.75rem);
+    min-width: 0;
+    max-width: 100%;
+    padding: clamp(0.9rem, 2.5vw, 1.25rem);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: 12px;
   }
 
   .explanation {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
     border-left: 2px solid var(--color-accent);
   }
 
-  .explanation h2,
-  .reference h2 {
-    font-size: clamp(1.35rem, 2.5vw, 1.75rem);
-    margin-bottom: 0.85rem;
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
-  .brief-lead {
-    max-width: 74ch;
-    margin-bottom: 1rem;
-    padding-bottom: 0.9rem;
-    font-size: 1.02rem;
+  .brief-takeaway {
+    margin: 0;
+    font-size: clamp(0.95rem, 1.8vw, 1.04rem);
+    line-height: 1.45;
     color: var(--color-text);
-    border-bottom: 1px solid var(--color-border);
   }
 
-  .paradox-list {
+  .brief-block {
+    min-width: 0;
+  }
+
+  .brief-title {
+    margin: 0 0 0.3rem;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+  }
+
+  .brief-prompts,
+  .brief-legend {
     display: grid;
-    gap: 0.65rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.25rem 0.95rem;
     margin: 0;
     padding: 0;
     list-style: none;
-    counter-reset: paradox;
+    min-width: 0;
   }
 
-  .paradox-list li {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.8rem;
-    align-items: baseline;
+  .brief-prompts li {
+    position: relative;
+    min-width: 0;
+    padding-left: 0.85rem;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    color: var(--color-text-secondary);
   }
 
-  .paradox-number {
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
+  .brief-prompts li::before {
+    content: '→';
+    position: absolute;
+    left: 0;
     color: var(--color-accent);
-    font-variant-numeric: tabular-nums;
+    font-family: var(--font-mono);
   }
 
-  .paradox-list p {
-    max-width: 68ch;
-    margin: 0;
+  .brief-legend li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.4rem;
+    min-width: 0;
+    font-size: 0.78rem;
+    line-height: 1.4;
+  }
+
+  .legend-label {
+    flex: 0 0 auto;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
     color: var(--color-text);
   }
 
-  .formula-list {
-    display: grid;
-    gap: 0.75rem;
-    margin-top: 1rem;
+  .legend-text {
+    min-width: 0;
+    color: var(--color-text-secondary);
   }
 
-  .formula {
-    padding: 0.85rem 1rem;
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-    overflow-x: auto;
+  .brief-details {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+    padding-top: 0.45rem;
+    border-top: 1px solid var(--color-border);
   }
 
-  .formula :global(.katex-display) {
-    margin: 0;
+  .explanation-details,
+  .reference-details {
+    min-width: 0;
   }
 
-  .formula-caption {
-    margin: 0.4rem 0 0;
-    font-size: 0.8125rem;
-    color: var(--color-muted);
-    text-align: center;
+  .explanation-details summary,
+  .reference-details summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    min-height: 2rem;
+    padding: 0.25rem 0;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .explanation-details summary::-webkit-details-marker,
+  .reference-details summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .explanation-details summary::after,
+  .reference-details summary::after {
+    content: '+';
+    flex: 0 0 auto;
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
+  }
+
+  .explanation-details[open] > summary::after,
+  .reference-details[open] > summary::after {
+    content: '−';
+  }
+
+  .explanation-details summary:focus-visible,
+  .reference-details summary:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .explanation-details p {
+    margin: 0 0 0.55rem;
+    font-size: 0.84rem;
+    line-height: 1.55;
+    color: var(--color-text-secondary);
+  }
+
+  .explanation-details p:last-child {
+    margin-bottom: 0.15rem;
+  }
+
+  .reference h2 {
+    font-size: clamp(1.2rem, 2.4vw, 1.55rem);
+    margin-bottom: 0.65rem;
   }
 
   .reference .eyebrow {
@@ -418,44 +558,116 @@ const base = relativeBase(Astro.url.pathname);
     color: var(--color-accent);
   }
 
+  .formula-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.65rem;
+    min-width: 0;
+    margin-top: 0.85rem;
+  }
+
+  .formula {
+    min-width: 0;
+    max-width: 100%;
+    padding: 0.75rem 0.85rem;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .formula[hidden] {
+    display: none;
+  }
+
+  .formula-math {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .formula-math :global(.katex-display) {
+    margin: 0;
+  }
+
+  .formula-caption {
+    margin: 0.35rem 0 0;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: var(--color-text-secondary);
+    text-align: center;
+  }
+
+  .reference-details {
+    margin-top: 0.9rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--color-border);
+  }
+
   .reference-copy {
     display: grid;
-    gap: 0.9rem;
-    margin-top: 1.25rem;
-    padding-top: 1rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    min-width: 0;
+    margin-top: 0.65rem;
+    padding-top: 0.65rem;
     border-top: 1px solid var(--color-border);
   }
 
   .reference-block h3,
   .approximations h3 {
-    margin-bottom: 0.4rem;
-    font-size: 0.72rem;
+    margin-bottom: 0.3rem;
+    font-size: 0.68rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--color-muted);
+    color: var(--color-text-secondary);
   }
 
   .reference-block p,
   .approximations p {
     max-width: 72ch;
     margin: 0;
+    font-size: 0.85rem;
+    line-height: 1.55;
+    color: var(--color-text-secondary);
   }
 
   .approximations {
-    margin-top: 1rem;
-    padding-top: 1rem;
+    margin-top: 0.75rem;
+    padding-top: 0.65rem;
     border-top: 1px solid var(--color-border);
   }
 
   .approximations p {
-    font-size: 0.85rem;
-    color: var(--color-muted);
+    font-size: 0.82rem;
+  }
+
+  @media (max-width: 767px) {
+    .brief-prompts,
+    .brief-legend {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   @media (max-width: 639px) {
     .stage-frame {
       width: min(100%, calc(60vh * 4 / 3));
       aspect-ratio: 4 / 3;
+    }
+
+    .formula {
+      padding: 0.65rem 0.6rem;
+    }
+
+    .formula-math :global(.katex) {
+      font-size: 0.88em;
+    }
+
+    .formula-caption {
+      font-size: 0.74rem;
     }
   }
 </style>

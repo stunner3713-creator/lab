@@ -42,6 +42,9 @@ reference on the same stable page.
   the experiment. Page URLs are permanent; internal links are relative.
 - Mobile first. Fast load. Controls and text render first; canvas simulation
   mounts progressively and stops when hidden or off-screen.
+- All pages must work in in-app browsers (Telegram, Instagram): no 100vh,
+  safe-area insets, no horizontal overflow, KaTeX blocks scroll inside their
+  container.
 
 ## Simulation Design Philosophy
 

@@ -2,7 +2,6 @@
 import { getCollection } from 'astro:content';
 import AppShell from '../layouts/AppShell.astro';
 import {
-  DIFFICULTY_LABELS,
   fieldMonogram,
   fieldSlug,
   fieldTagline,
@@ -10,13 +9,10 @@ import {
   STATUS_LABELS,
 } from '../lib/catalog';
 import { relativeBase, topicHref } from '../lib/routes';
-import { SITE_DESCRIPTION, SITE_TAGLINE, SITE_TITLE } from '../lib/site';
+import { SITE_DESCRIPTION, SITE_TITLE } from '../lib/site';
 
 const topics = await getCollection('topics');
 const fields = groupTopicsByHierarchy(topics);
-const availableTopics = fields
-  .flatMap((field) => field.topics)
-  .filter((topic) => topic.data.status === 'available');
 const base = relativeBase(Astro.url.pathname);
 const categoryCount = fields.reduce(
   (sum, field) => sum + field.categories.length,
@@ -62,12 +58,9 @@ const categoryCount = fields.reduce(
 
         <div class="hero-grid">
           <div class="hero-copy">
-            <p class="eyebrow">{SITE_TAGLINE}</p>
-            <h1 id="hero-title">Explore science paradoxes by changing the model.</h1>
+            <h1 id="hero-title">Interactive science paradoxes</h1>
             <p class="hero-lead">
-              Each lesson pairs a short explanation with a simulation you control.
-              Assumptions are stated on the page, and experimental results stay
-              separate from interpretations.
+              Play with simulations and see what experiments actually show.
             </p>
             <p class="hero-meta">
               {fields.length} fields · {categoryCount} categories · {topics.length} paradoxes
@@ -129,35 +122,6 @@ const categoryCount = fields.reduce(
       </div>
     </section>
 
-    {
-      availableTopics.length > 0 && (
-        <section class="landing-body" aria-label="Available lessons">
-          <div class="lesson-cards">
-            {availableTopics.map((topic) => (
-              <div class="quick-start">
-                <div class="quick-copy">
-                  <p class="eyebrow">Interactive lesson</p>
-                  <h2>{topic.data.title}</h2>
-                  <p>{topic.data.summary}</p>
-                  <ul class="quick-meta" aria-label="Lesson details">
-                    <li class="pill pill-ready">{STATUS_LABELS[topic.data.status]}</li>
-                    <li class="pill">{DIFFICULTY_LABELS[topic.data.difficulty]}</li>
-                    <li class="pill">{topic.data.field}</li>
-                  </ul>
-                </div>
-                <a
-                  class="button-primary"
-                  href={topicHref(base, topic)}
-                  aria-label={`Open lesson: ${topic.data.title}`}
-                >
-                  Open lesson
-                </a>
-              </div>
-            ))}
-          </div>
-        </section>
-      )
-    }
   </main>
 
   <script>
@@ -182,19 +146,11 @@ const categoryCount = fields.reduce(
     padding: 0;
   }
 
-  .eyebrow {
-    margin: 0 0 0.45rem;
-    font-size: 0.68rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-accent);
-  }
-
   .hero {
     position: relative;
     display: flex;
     overflow: hidden;
+    min-height: clamp(38rem, 100vh, 58rem);
     min-height: clamp(38rem, 100dvh, 58rem);
     padding-block: clamp(1.5rem, 4vh, 2.75rem) clamp(4rem, 11vh, 7rem);
   }
@@ -390,94 +346,6 @@ const categoryCount = fields.reduce(
     border-radius: 999px;
   }
 
-  .landing-body {
-    width: min(100% - 2rem, 72rem);
-    margin-inline: auto;
-    padding-block: clamp(0.5rem, 2vw, 1.25rem) clamp(2.5rem, 6vw, 4.5rem);
-  }
-
-  .lesson-cards {
-    display: grid;
-    gap: 0.75rem;
-  }
-
-  .quick-start {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 1rem 2rem;
-    padding: 1.15rem 1.25rem;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 10px;
-  }
-
-  .quick-copy {
-    flex: 1 1 28rem;
-    min-width: 0;
-  }
-
-  .quick-copy h2 {
-    margin: 0 0 0.4rem;
-    font-size: 1.35rem;
-    letter-spacing: -0.015em;
-  }
-
-  .quick-copy p:not(.eyebrow) {
-    max-width: 62ch;
-    margin: 0;
-    font-size: 0.9rem;
-    color: var(--color-muted);
-  }
-
-  .quick-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    margin: 0.8rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .pill {
-    padding: 0.15rem 0.5rem;
-    font-size: 0.68rem;
-    line-height: 1.45;
-    color: var(--color-muted);
-    border: 1px solid var(--color-border);
-    border-radius: 999px;
-  }
-
-  .pill-ready {
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--color-accent);
-    background: var(--color-accent-soft);
-    border-color: var(--color-accent-line);
-  }
-
-  .button-primary {
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 2.5rem;
-    padding: 0.5rem 0.95rem;
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--color-bg);
-    background: var(--color-accent);
-    border: 1px solid var(--color-accent);
-    border-radius: 8px;
-    text-decoration: none;
-  }
-
-  .button-primary:hover {
-    border-color: var(--color-text);
-  }
-
   @media (max-width: 1120px) {
     .hero-grid {
       grid-template-columns: minmax(0, 1fr);
@@ -514,10 +382,6 @@ const categoryCount = fields.reduce(
 
     .hero h1 {
       font-size: clamp(2.15rem, 10vw, 2.9rem);
-    }
-
-    .button-primary {
-      width: 100%;
     }
   }
 </style>

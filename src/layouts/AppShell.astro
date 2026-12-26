@@ -8,7 +8,7 @@ import { SITE_NAME, SITE_TAGLINE } from '../lib/site';
 interface Props {
   title: string;
   description: string;
-  active: 'gallery' | 'lesson';
+  active: 'gallery' | 'experiment';
   activeTopic?: string;
 }
 
@@ -105,6 +105,7 @@ const base = relativeBase(Astro.url.pathname);
   .app-shell {
     display: flex;
     flex-direction: column;
+    min-height: 100vh;
     min-height: 100dvh;
   }
 
@@ -118,6 +119,7 @@ const base = relativeBase(Astro.url.pathname);
     flex: 0 0 auto;
     gap: 0.35rem;
     height: var(--app-header-height);
+    padding-top: env(safe-area-inset-top, 0px);
     padding-inline: clamp(0.65rem, 2vw, 1rem);
     background: var(--color-surface);
     border-bottom: 1px solid var(--color-border);
@@ -205,6 +207,7 @@ const base = relativeBase(Astro.url.pathname);
     align-self: flex-start;
     flex: 0 0 auto;
     width: var(--sidebar-expanded-width);
+    height: calc(100vh - var(--app-header-height));
     height: calc(100dvh - var(--app-header-height));
     min-width: 0;
     background: var(--color-surface);

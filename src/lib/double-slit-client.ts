@@ -229,7 +229,7 @@ export function mountDoubleSlit(root: HTMLElement): DoubleSlitController {
       if (!key) continue;
       next.searchParams.set(key, String(params[key] ?? input.value));
     }
-    // Remove legacy lesson parameters so shared URLs stay canonical.
+    // Remove legacy experiment parameters so shared URLs stay canonical.
     next.searchParams.delete('barrier');
     next.searchParams.delete('beam');
     next.searchParams.delete('regime');

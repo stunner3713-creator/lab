@@ -145,12 +145,53 @@ export const DOUBLE_SLIT_PARAMETERS: readonly SimulationParameter[] = [
 ];
 
 export const DOUBLE_SLIT_BRIEF = {
-  title: 'The Core Quantum Measurement Problem',
-  lead: 'Measurement is not a physical disturbance by a clumsy probe; it is the acquisition of distinguishable which-way information creating entanglement with the environment.',
-  points: [
-    'The electron is described by a wavefunction ψ(y, t) that propagates as a coherent spatial wave and is detected only as a localized, probabilistic event via the Born rule.',
-    'Unobserved, N open slits add as amplitudes: P(y) = |Σ ψ_n|² includes pairwise cross terms. One slit has only the diffraction envelope; two slits give the canonical fringes; three slits add a secondary maximum between principal maxima.',
-    'Observed, each slit path becomes entangled with an orthogonal detector record. Tracing out the detector states removes every cross term, so P(y) = Σ |ψ_n|² and impacts accumulate behind individual slits.',
+  takeaway:
+    'Which-way information destroys interference; with no which-way record, the fringes survive.',
+  prompts: [
+    'Set Which-Way to Active: the fringes collapse into two clumps.',
+    'Set Which-Way to Bypass: the full interference pattern returns.',
+    'Switch to 3 Slits: a secondary peak appears between principal fringes.',
+    'Choose Continuous Wave: which-way locks and a smooth intensity gradient appears.',
+  ],
+  legend: [
+    {
+      label: 'Source',
+      text: 'Amber points are single quanta; no points in continuous-wave mode.',
+    },
+    {
+      label: 'Barrier',
+      text: 'Open slits pass the wave or particle; the opaque wall absorbs hits.',
+    },
+    {
+      label: 'Detector Dₙ',
+      text: 'Bypass keeps paths coherent; Active records which slit was used.',
+    },
+    {
+      label: 'Phosphor plate',
+      text: 'Amber hits are unobserved; gray hits are measured.',
+    },
+    {
+      label: 'P(y) curve',
+      text: 'White line is the theoretical density; bars are accumulated hits.',
+    },
+  ],
+  details: [
+    {
+      summary: 'Why measurement removes the fringes',
+      paragraphs: [
+        'Measurement is not a physical disturbance by a clumsy probe; it is the acquisition of distinguishable which-way information creating entanglement with the environment.',
+        'Unobserved, N open slits add as amplitudes: P(y) = |Σ ψₙ|² includes pairwise cross terms. One slit has only the diffraction envelope; two slits give the canonical fringes; three slits add a secondary maximum between principal maxima.',
+        'Observed, each slit path becomes entangled with an orthogonal detector record. Tracing out the detector states removes every cross term, so P(y) = Σ |ψₙ|² and impacts accumulate behind individual slits.',
+      ],
+    },
+    {
+      summary: 'How the simulation models the experiment',
+      paragraphs: [
+        'The electron is described by a wavefunction ψ(y, t) that propagates as a coherent spatial wave and is detected only as a localized, probabilistic event via the Born rule.',
+        'Quantized particles are absorbed by the opaque barrier; only those entering an open slit emerge on the far side. Emission flux changes the arrival rate, not the probability law or propagation speed.',
+        'Interpretations differ on what happens between emission and detection; the simulation reports measured statistics and does not choose an interpretation.',
+      ],
+    },
   ],
 } as const;
 
@@ -287,14 +328,14 @@ export const DOUBLE_SLIT_REFERENCE: SimulationReference = {
     {
       when: { slits: '2', detector: 'decoupled' },
       latex:
-        '|\\Psi\\rangle = \\frac{1}{\\sqrt{2}}\\left(|\\psi_1\\rangle|D_1\\rangle + |\\psi_2\\rangle|D_2\\rangle\\right)',
+        '\\begin{aligned}\n|\\Psi\\rangle = \\frac{1}{\\sqrt{2}}\\Bigl(&|\\psi_1\\rangle|D_1\\rangle \\\\\n&+ |\\psi_2\\rangle|D_2\\rangle\\Bigr)\n\\end{aligned}',
       caption:
         'Path detection entangles the electron with two distinguishable, orthogonal detector records.',
     },
     {
       when: { slits: '3', detector: 'coherent' },
       latex:
-        '|\\psi(y)\\rangle = \\frac{1}{\\sqrt{3}}\\left(\\psi_1(y) + \\psi_2(y) + \\psi_3(y)\\right)',
+        '\\begin{aligned}\n|\\psi(y)\\rangle = \\frac{1}{\\sqrt{3}}\\Bigl(&\\psi_1(y) + \\psi_2(y) \\\\\n&+ \\psi_3(y)\\Bigr)\n\\end{aligned}',
       caption:
         'Three-slit superposition: all three path amplitudes add coherently before detection.',
     },
@@ -315,7 +356,7 @@ export const DOUBLE_SLIT_REFERENCE: SimulationReference = {
     {
       when: { slits: '2', detector: 'coherent' },
       latex:
-        'P(y) = |\\psi_1 + \\psi_2|^2 = |\\psi_1|^2 + |\\psi_2|^2 + 2\\operatorname{Re}(\\psi_1^*\\psi_2)',
+        '\\begin{aligned}\nP(y) &= |\\psi_1 + \\psi_2|^2 \\\\\n&= |\\psi_1|^2 + |\\psi_2|^2 \\\\\n&\\quad + 2\\operatorname{Re}(\\psi_1^*\\psi_2)\n\\end{aligned}',
       caption:
         'Born rule with the two-path interference cross term; detection positions follow this density.',
     },
@@ -328,7 +369,7 @@ export const DOUBLE_SLIT_REFERENCE: SimulationReference = {
     {
       when: { slits: '3', detector: 'coherent' },
       latex:
-        'P(y) = |\\psi_1 + \\psi_2 + \\psi_3|^2 = \\sum_{n=1}^{3}|\\psi_n|^2 + 2\\sum_{m<n}\\operatorname{Re}(\\psi_m^*\\psi_n)',
+        '\\begin{aligned}\nP(y) &= |\\psi_1 + \\psi_2 + \\psi_3|^2 \\\\\n&= \\sum_{n=1}^{3}|\\psi_n|^2 \\\\\n&\\quad + 2\\sum_{m<n}\\operatorname{Re}(\\psi_m^*\\psi_n)\n\\end{aligned}',
       caption:
         'Three-path Born rule with three pairwise cross terms (m < n).',
     },
@@ -341,7 +382,7 @@ export const DOUBLE_SLIT_REFERENCE: SimulationReference = {
     {
       when: { slits: '2', detector: 'coherent' },
       latex:
-        'I(\\theta) = I_0 \\cos^2\\!\\left(\\frac{\\pi d \\sin\\theta}{\\lambda}\\right)\\operatorname{sinc}^2\\!\\left(\\frac{\\pi a \\sin\\theta}{\\lambda}\\right)',
+        '\\begin{aligned}\nI(\\theta) &= I_0 \\cos^2\\!\\left(\\frac{\\pi d \\sin\\theta}{\\lambda}\\right) \\\\\n&\\quad \\times \\operatorname{sinc}^2\\!\\left(\\frac{\\pi a \\sin\\theta}{\\lambda}\\right)\n\\end{aligned}',
       caption:
         'Exact two-slit Fraunhofer intensity: cos² is the two-path interference factor and sinc² is the finite-width single-slit envelope, with sinθ = y/√(y² + L²), a = 5 µm, and d the slit separation.',
     },
@@ -354,21 +395,21 @@ export const DOUBLE_SLIT_REFERENCE: SimulationReference = {
     {
       when: { slits: ['2', '3'] },
       latex:
-        '\\operatorname{Tr}_{\\mathrm{det}}(\\rho) \\;\\Longrightarrow\\; \\text{interference terms} \\to 0',
+        '\\begin{aligned}\n\\operatorname{Tr}_{\\mathrm{det}}(\\rho) &\\;\\Longrightarrow\\; \\text{interference terms} \\\\\n&\\qquad \\to 0\n\\end{aligned}',
       caption:
         'Tracing over orthogonal detector records (⟨Dₘ|Dₙ⟩ = 0) removes all off-diagonal path coherence.',
     },
     {
       when: { detector: 'coherent' },
       latex:
-        'I(\\theta) \\propto \\operatorname{sinc}^2(\\beta), \\qquad \\beta = \\frac{\\pi a \\sin\\theta}{\\lambda}',
+        '\\begin{aligned}\nI(\\theta) &\\propto \\operatorname{sinc}^2(\\beta) \\\\\n\\beta &= \\frac{\\pi a \\sin\\theta}{\\lambda}\n\\end{aligned}',
       caption:
         'Coherent finite-slit diffraction envelope; a is the fixed slit width and θ is the angle from the optical axis.',
     },
     {
       when: { detector: 'decoupled' },
       latex:
-        'P(y) \\propto \\sum_{n=1}^{N}\\exp\\!\\left(-\\frac{(y-x_n)^2}{2\\sigma^2}\\right), \\qquad \\sigma = 0.16\\,d',
+        '\\begin{aligned}\nP(y) &\\propto \\sum_{n=1}^{N}\\exp\\!\\left(-\\frac{(y-x_n)^2}{2\\sigma^2}\\right) \\\\\n\\sigma &= 0.16\\,d\n\\end{aligned}',
       caption:
         'Schematic localized branch envelopes centred at x_n = (n − (N + 1)/2)d; a visualization of P = Σ|ψ_n|², not the far-field Fraunhofer distribution.',
     },

@@ -27,7 +27,7 @@ export async function getStaticPaths() {
 const { entry } = Astro.props;
 
 if (entry.id !== 'double-slit') {
-  throw new Error(`No lesson is registered for "${entry.id}".`);
+  throw new Error(`No experiment is registered for "${entry.id}".`);
 }
 ---
 

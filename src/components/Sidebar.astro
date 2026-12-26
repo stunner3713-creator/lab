@@ -10,7 +10,7 @@ import { topicHref } from '../lib/routes';
 
 interface Props {
   base: string;
-  active: 'gallery' | 'lesson';
+  active: 'gallery' | 'experiment';
   activeTopic?: string;
 }
 
@@ -489,7 +489,9 @@ const totalCategories = fields.reduce(
       left: 0;
       z-index: 45;
       width: min(20rem, 88vw);
+      height: 100vh;
       height: 100dvh;
+      padding-top: env(safe-area-inset-top, 0px);
       background: var(--color-surface);
       border-right: 1px solid var(--color-border);
       transform: translateX(-100%);

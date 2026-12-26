@@ -8,8 +8,8 @@ export const QUANTUM_SPIN_BRIEF = {
     'Run the Z→X→Z train to compare sequential projective measurements.',
   ],
   legend: [
-    { label: 'State vector', text: 'The gold arrow encodes the pure spin-1/2 state on an isometric Bloch sphere. The phase trail shows the selected Larmor precession interval.' },
-    { label: 'Born gauges', text: 'Cyan and amber bars show exact Z-basis probabilities |α|² and |β|².' },
+    { label: 'State vector', text: 'The gold arrow encodes the pure spin-1/2 state on a camera-rotatable Bloch sphere. The phase trail follows the constant-θ latitude swept by Larmor precession.' },
+    { label: 'Born gauges', text: 'Cyan and amber bars show exact probabilities for the selected X, Y, or Z measurement basis.' },
     { label: 'Collapse histogram', text: 'Grouped event bins show accumulated projective outcomes for the selected analyzer axis.' },
   ],
   details: [
@@ -32,7 +32,7 @@ export const QUANTUM_SPIN_REFERENCE: SimulationReference = {
   paragraphs: [
     { label: 'Measurement model', text: 'An ideal analyzer projects a pure spin-1/2 state onto one of two eigenstates along its selected axis. The gauge values are Born probabilities; the histogram contains finite sampled measurement outcomes.' },
   ],
-  approximations: 'Ideal spin-1/2 projective measurements have unit efficiency and no decoherence. The Born gauges are exact for the current pure state; the collapse histogram is a finite random sample whose counts persist until Reset. The phase trail represents precession in a uniform Bz = 1 mT field over the selected 0–36 ns interval and is a visual trace, not another probability distribution. In the Z→X→Z train, stage 1 blocks the −Z channel; stages 2 and 3 operate on the transmitted +Z ensemble.',
+  approximations: 'Ideal spin-1/2 projective measurements have unit efficiency and no decoherence. The Born gauges are exact for the current pure state; the collapse histogram is a finite random sample whose counts persist until Reset. The precession control applies φ(t)=φ₀+ωt in a uniform Bz = 100 pT field (Larmor period ≈0.357 s); the camera rotation is a view change only. The phase trail follows a constant-θ latitude and becomes the equator at θ=90°. In the Z→X→Z train, stage 1 blocks the −Z channel; stages 2 and 3 operate on the transmitted +Z ensemble.',
   sources: [
     { label: 'W. Gerlach and O. Stern, “Der experimentelle Nachweis der Richtungsquantelung im Magnetfeld,” Zeitschrift für Physik 9 (1922)', url: 'https://doi.org/10.1007/BF01326983' },
     { label: 'P. A. M. Dirac, The Principles of Quantum Mechanics (1930)' },

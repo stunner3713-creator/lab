@@ -3,13 +3,13 @@ import type { SpinAxis, SpinState } from '../physics/quantum-spin';
 export interface QuantumSpinRunState {
   spin: SpinState;
   axis: SpinAxis;
-  elapsedNs: number;
+  elapsedSeconds: number;
 }
 
 export const DEFAULT_QUANTUM_SPIN_STATE: QuantumSpinRunState = {
   spin: { theta: Math.PI / 2, phi: Math.PI / 2 },
   axis: 'z',
-  elapsedNs: 0,
+  elapsedSeconds: 0,
 };
 
 const finite = (value: string | null, fallback: number) => {
@@ -26,7 +26,7 @@ export function normalizeQuantumSpinState(state: QuantumSpinRunState): QuantumSp
       phi: Number.isFinite(state.spin.phi) ? wrapPhi : DEFAULT_QUANTUM_SPIN_STATE.spin.phi,
     },
     axis: state.axis === 'x' || state.axis === 'y' ? state.axis : 'z',
-    elapsedNs: Math.min(36, Math.max(0, Number.isFinite(state.elapsedNs) ? state.elapsedNs : 0)),
+    elapsedSeconds: Math.min(86_400, Math.max(0, Number.isFinite(state.elapsedSeconds) ? state.elapsedSeconds : 0)),
   };
 }
 
@@ -38,7 +38,7 @@ export function parseQuantumSpinState(params: URLSearchParams): QuantumSpinRunSt
       phi: finite(params.get('phi'), DEFAULT_QUANTUM_SPIN_STATE.spin.phi * 180 / Math.PI) * Math.PI / 180,
     },
     axis: axis === 'x' || axis === 'y' || axis === 'z' ? axis : 'z',
-    elapsedNs: finite(params.get('t'), 0),
+    elapsedSeconds: finite(params.get('tau'), finite(params.get('t'), 0) * 1e-9),
   });
 }
 
@@ -46,7 +46,8 @@ export function serializeQuantumSpinState(params: URLSearchParams, state: Quantu
   const normalized = normalizeQuantumSpinState(state);
   params.set('theta', (normalized.spin.theta * 180 / Math.PI).toFixed(1));
   params.set('phi', (normalized.spin.phi * 180 / Math.PI).toFixed(1));
-  params.set('t', normalized.elapsedNs.toFixed(1));
+  params.set('tau', normalized.elapsedSeconds.toFixed(6));
+  params.delete('t');
   params.set('axis', normalized.axis);
   params.delete('orbital');
   return params;

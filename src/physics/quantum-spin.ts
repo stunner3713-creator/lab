@@ -16,9 +16,13 @@ export interface BlochVector {
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /** Spin phase after elapsed time in a uniform B field along +z. */
+export function larmorAngularFrequency(fieldTesla: number): number {
+  return ELECTRON_G_FACTOR * BOHR_MAGNETON * fieldTesla / REDUCED_PLANCK_CONSTANT;
+}
+
 export function precessSpin(state: SpinState, elapsedSeconds: number, fieldTesla: number): SpinState {
-  const omega = ELECTRON_G_FACTOR * BOHR_MAGNETON * fieldTesla / REDUCED_PLANCK_CONSTANT;
-  return { theta: state.theta, phi: state.phi - omega * elapsedSeconds };
+  const omega = larmorAngularFrequency(fieldTesla);
+  return { theta: state.theta, phi: state.phi + omega * elapsedSeconds };
 }
 
 export function blochVector(state: SpinState): BlochVector {

@@ -15,15 +15,16 @@ const presets: SegmentOption[] = [
   { value: 'plus', label: '|+⟩', title: 'Spin up along X', data: { 'data-preset': 'plus' } },
   { value: 'minus', label: '|−⟩', title: 'Spin down along X', data: { 'data-preset': 'minus' } },
   { value: 'equal', label: 'Superposition', title: 'Equal single-qubit amplitudes with relative phase π/2', data: { 'data-preset': 'equal' } },
+  { value: 'custom', label: 'Custom', title: 'Keep the state set by the angle controls', data: { 'data-preset': 'custom' } },
 ];
 ---
 <div class="spin-deck" data-spin-deck>
   <section class="control-row prepare-row" aria-label="Quantum state preparation">
-    <SegmentedControl label="Prepare state" labelId="spin-preset-label" options={presets} selected="equal" groupData={{ 'data-preset-group': '' }} />
+    <SegmentedControl label="Prepare state" labelId="spin-preset-label" options={presets} selected="equal" class="preset-segments" groupData={{ 'data-preset-group': '' }} />
     <div class="angle-row" role="group" aria-label="Spin state angles">
       <label class="angle-control"><span>Polar angle θ <output data-theta-readout>90.0°</output></span><input data-angle="theta" type="range" min="0" max="180" step="1" value="90" aria-label="Polar angle theta in degrees" /></label>
       <label class="angle-control"><span>Phase φ <output data-phi-readout>90.0°</output></span><input data-angle="phi" type="range" min="0" max="360" step="1" value="90" aria-label="Phase angle phi in degrees" /></label>
-      <label class="angle-control time-control" title="Uniform Bz = 1 mT; electron Larmor precession"><span>Precession τ <output data-time-readout>0.0 ns</output></span><input data-precession-time type="range" min="0" max="36" step="0.1" value="0" aria-label="Elapsed precession time in nanoseconds at one millitesla" /></label>
+      <div class="angle-control precession-control" title="Live Larmor evolution in a uniform Bz = 100 pT field"><span>Precession τ <output data-time-readout>0.000 s</output></span><button type="button" data-action="precession" aria-pressed="false">Play</button></div>
     </div>
   </section>
 
@@ -38,7 +39,7 @@ const presets: SegmentOption[] = [
   </section>
 
   <section class="telemetry-grid" aria-label="Quantum state telemetry" aria-live="polite" role="status">
-    <div class="telemetry-readout"><h3>Born probabilities</h3><p>P(↑) = |α|² <output data-prob-up>0.500</output></p><p>P(↓) = |β|² <output data-prob-down>0.500</output></p></div>
+    <div class="telemetry-readout"><h3>Born probabilities</h3><p data-prob-up-label>P(|↑z⟩) <output data-prob-up>0.500</output></p><p data-prob-down-label>P(|↓z⟩) <output data-prob-down>0.500</output></p></div>
     <div class="telemetry-readout"><h3>Entropy / coherence</h3><p>Sᵥₙ(ρ) <output data-vn-entropy>0.000 bit</output></p><p>Cᶻ (pure state) <output data-coherence>1.000 bit</output></p></div>
     <div class="telemetry-readout"><h3>Detector counts</h3><p>Clicks <output data-clicks>0 · +z 0 / −z 0</output></p><p>Accumulated outcomes</p></div>
     <div class="telemetry-readout"><h3>Measured state</h3><p data-eigenstate>SUPERPOSITION</p><p class="sequence-status" data-sequence-status>Single analyzer · current axis Z</p></div>
@@ -54,6 +55,8 @@ const presets: SegmentOption[] = [
   .angle-control span{display:flex;justify-content:space-between;gap:.3rem;white-space:nowrap}
   .angle-control output{color:var(--color-accent);font-variant-numeric:tabular-nums}
   .angle-control input{width:100%;min-width:0;accent-color:var(--color-accent)}
+  .precession-control button{justify-self:start;min-width:4rem;min-height:1.55rem;padding:.1rem .5rem;border:1px solid var(--color-border-strong);border-radius:4px;background:var(--color-surface-raised);color:var(--color-text);font:600 .64rem var(--font-mono);cursor:pointer}
+  .precession-control button[aria-pressed="true"]{border-color:var(--color-accent);color:var(--color-accent)}
   .measure-row{grid-template-columns:minmax(12rem,.7fr) minmax(0,1.8fr);align-items:end;padding-top:.65rem;border-top:1px solid var(--color-border)}
   .action-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.45rem;min-width:0}
   .action-row button{min-width:0;min-height:2.25rem;padding:.35rem .5rem;border:1px solid var(--color-border-strong);border-radius:6px;background:var(--color-bg);color:var(--color-text);font:600 .66rem var(--font-mono);cursor:pointer}
@@ -66,5 +69,5 @@ const presets: SegmentOption[] = [
   .telemetry-readout output{white-space:nowrap;color:var(--color-accent)}
   .sequence-status{display:block!important;color:var(--color-muted)!important;font-size:.57rem;line-height:1.4!important}
   @media(max-width:900px){.prepare-row{grid-template-columns:1fr}.measure-row{grid-template-columns:1fr}.telemetry-grid{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:.6rem}.telemetry-readout:nth-child(2){border-right:0}.telemetry-readout:nth-child(3){padding-left:.2rem}}
-  @media(max-width:560px){.spin-deck{padding:.55rem}.angle-row{grid-template-columns:1fr}.angle-control,.action-row button{min-height:44px}.action-row{grid-template-columns:repeat(2,minmax(0,1fr))}.telemetry-readout{padding-inline:.4rem;font-size:.59rem}}
+  @media(max-width:560px){.spin-deck{padding:.55rem}.angle-row{grid-template-columns:1fr}.angle-control,.action-row button{min-height:44px}.action-row{grid-template-columns:repeat(2,minmax(0,1fr))}.telemetry-readout{padding-inline:.4rem;font-size:.59rem}:global(.segmented-control.preset-segments){grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blochVector, precessSpin, projectSpin, sampleSternGerlachCascade, sequentialProbabilities, spinProbabilities } from './quantum-spin';
+import { blochVector, measureSpin, precessSpin, projectSpin, sampleSternGerlachCascade, sequentialProbabilities, spinProbabilities } from './quantum-spin';
 
 describe('spin-1/2 projective measurement', () => {
   it('returns Born probabilities for the parameterized state', () => {
@@ -11,6 +11,20 @@ describe('spin-1/2 projective measurement', () => {
 
   it('maps spherical angles to Bloch projection coordinates', () => {
     expect(blochVector({ theta: Math.PI / 2, phi: Math.PI / 2 })).toEqual({ x: expect.closeTo(0), y: expect.closeTo(1), z: expect.closeTo(0) });
+  });
+
+  it('computes the Born rule in each selected analyzer basis', () => {
+    const state = { theta: Math.PI / 2, phi: Math.PI / 3 };
+    expect(spinProbabilities(state, 'z').up).toBeCloseTo(0.5, 12);
+    expect(spinProbabilities(state, 'x').up).toBeCloseTo((1 + Math.cos(Math.PI / 3)) / 2, 12);
+    expect(spinProbabilities(state, 'y').up).toBeCloseTo((1 + Math.sin(Math.PI / 3)) / 2, 12);
+  });
+
+  it('collapses measurements onto the selected X, Y, or Z eigenstate', () => {
+    const state = { theta: 1.2, phi: 0.7 };
+    expect(measureSpin(state, 'x', () => 0).state).toEqual({ theta: Math.PI / 2, phi: 0 });
+    expect(measureSpin(state, 'y', () => 0).state).toEqual({ theta: Math.PI / 2, phi: Math.PI / 2 });
+    expect(measureSpin(state, 'z', () => 0).state).toEqual({ theta: 0, phi: 0 });
   });
 
   it('projects to the selected eigenstate and gives 50/50 final Z after Z-X-Z', () => {
@@ -26,7 +40,7 @@ describe('spin-1/2 projective measurement', () => {
     const omega = 1.76085963023e11 * field;
     const elapsed = Math.PI / omega;
     const state = precessSpin({ theta: Math.PI / 2, phi: 0 }, elapsed, field);
-    expect(state.phi).toBeCloseTo(-Math.PI, 7);
+    expect(state.phi).toBeCloseTo(Math.PI, 7);
     expect(state.theta).toBeCloseTo(Math.PI / 2, 12);
   });
 

@@ -105,7 +105,7 @@ const base = relativeBase(Astro.url.pathname);
 
     <main class="experiment-main">
       <section class="stage" aria-label="Interactive stage">
-        <div class="stage-frame" data-stage-frame>
+        <div class:list={['stage-frame', activeTopic === 'ship-of-theseus' && 'ship-of-theseus-frame']} data-stage-frame>
           <slot />
         </div>
         <div class="stage-controls" data-stage-controls>
@@ -113,7 +113,7 @@ const base = relativeBase(Astro.url.pathname);
         </div>
       </section>
 
-      <div class="experiment-body experiment-width">
+      <div class:list={['experiment-body', 'experiment-width', activeTopic === 'ship-of-theseus' && 'ship-of-theseus-body']}>
         {
           brief && (
             <section class="explanation" aria-labelledby="experiment-summary-heading">
@@ -343,6 +343,12 @@ const base = relativeBase(Astro.url.pathname);
     min-width: 0;
   }
 
+  @media (max-width: 1023px) {
+    .ship-of-theseus-body {
+      padding-bottom: 6rem;
+    }
+  }
+
   /* Instrument Layout Standard v2: viewport is full-width, controls below. */
   .stage {
     display: flex;
@@ -363,6 +369,17 @@ const base = relativeBase(Astro.url.pathname);
     border: 1px solid var(--color-border);
     border-radius: 12px;
     overflow: hidden;
+  }
+
+  .stage-frame.ship-of-theseus-frame {
+    display: block;
+    width: 100%;
+    aspect-ratio: auto;
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
   }
 
   .stage-controls {

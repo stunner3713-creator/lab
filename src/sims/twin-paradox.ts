@@ -6,7 +6,6 @@ import type {
 import type { TwinParadoxRunState } from '../lib/twin-paradox-state';
 import {
   earthSignalArrivalYears,
-  gamma,
   travellerEmissionEvent,
   travellerPositionAtEarthTimeYears,
   travellerSignalArrivalYears,
@@ -1062,6 +1061,7 @@ export function mountTwinParadoxStage(
     target.fill();
 
     // Physical annotations tied to the events.
+    target.textBaseline = 'middle';
     if (scene.desktop) {
       const labelSize = 12;
       const knockoutLabel = (
@@ -1085,28 +1085,29 @@ export function mountTwinParadoxStage(
         target.fillText(text, x, y);
       };
 
+      // Turnaround label sits outside the yellow wedge, to the right of the
+      // vertex, so the worldline can never cross the letters.
       knockoutLabel(
         'TURNAROUND',
-        px(L) + 10,
+        px(L) + 14,
         py(tHalf),
         'left',
         palette!.accent,
       );
+      // Reunion sits above the top vertex, clear of the white Earth worldline
+      // and the top axis tick label.
       knockoutLabel(
         'REUNION',
-        px(0) + 8,
-        py(total),
-        'left',
+        px(0),
+        py(total) - 16,
+        'center',
         palette!.text,
       );
+      // Launch sits left of the origin, clear of the white Earth worldline.
       target.font = mono(500, 12);
       target.fillStyle = palette!.muted;
       target.textAlign = 'right';
-      target.fillText(
-        'LAUNCH',
-        px(0) - 8,
-        Math.max(scene.yTop + 10, py(0) - 14),
-      );
+      target.fillText('LAUNCH', px(0) - 12, py(0));
       target.restore();
       return;
     }
@@ -1114,29 +1115,21 @@ export function mountTwinParadoxStage(
     const fontSize = scene.compact ? 6.8 : 8.2;
     target.font = mono(600, fontSize);
     target.fillStyle = palette!.accent;
-    target.textAlign = 'right';
-    target.textBaseline = 'middle';
-    target.fillText(
-      'TURNAROUND',
-      px(L) - 7,
-      Math.max(scene.yTop + 4, py(tHalf) - (scene.compact ? 14 : 15)),
-    );
+    target.textAlign = 'left';
+    target.fillText('TURNAROUND', px(L) + 14, py(tHalf));
 
     target.fillStyle = palette!.text;
-    target.textAlign = 'left';
+    target.textAlign = 'right';
     target.fillText(
       'REUNION',
-      px(0) + 7,
-      Math.min(scene.yBottom - 6, py(total) - 7),
+      px(0) - (scene.compact ? 7 : 9),
+      py(total) - (scene.compact ? 12 : 15),
     );
+
     target.font = mono(500, fontSize * 0.9);
     target.fillStyle = palette!.muted;
     target.textAlign = 'right';
-    target.fillText(
-      'LAUNCH',
-      px(0) - (scene.compact ? 6 : 8),
-      py(0) - 9,
-    );
+    target.fillText('LAUNCH', px(0) - (scene.compact ? 10 : 12), py(0));
     target.restore();
   }
 
@@ -1324,7 +1317,6 @@ export function mountTwinParadoxStage(
         beta,
       );
       const nowY = py(nowT);
-      const g = gamma(beta);
 
       // Earth-frame "now" slice at constant coordinate time t.
       ctx.strokeStyle = palette!.borderStrong;
@@ -1351,193 +1343,6 @@ export function mountTwinParadoxStage(
       ctx.arc(px(nowX), nowY, compact ? 3.6 : 4.4, 0, TAU);
       ctx.fill();
       ctx.stroke();
-
-      // Earth-frame time and traveller proper time at the slice, drawn next
-      // to the moving traveller marker rather than at the panel edge.
-      const label = `t ${nowT.toFixed(2)} yr · τ ${(nowT / g).toFixed(2)} yr`;
-      const fontSize = scene.desktop ? 12 : compact ? 6.4 : 7.4;
-      const offset = scene.desktop ? 16 : 9;
-      const belowOffset = scene.desktop ? 20 : 11;
-      const gap = 10;
-      const platePadX = 4;
-      ctx.globalAlpha = 1;
-      ctx.font = mono(500, fontSize);
-      const textW = ctx.measureText(label).width;
-      const markerX = px(nowX);
-      const margin = scene.desktop ? 8 : 4;
-      const plateH = fontSize + 5;
-      const halfPlate = plateH / 2;
-
-      // Build rectangles for fixed labels and the marker so the moving tag
-      // never clips an annotation or covers the playhead it describes.
-      type Box = { x0: number; y0: number; x1: number; y1: number };
-      const forbidden: Box[] = [];
-      const addLabel = (
-        text: string,
-        x: number,
-        baseline: number,
-        align: 'left' | 'right' | 'center',
-        weight: number,
-        size: number,
-      ): void => {
-        ctx.font = mono(weight, size);
-        const w = ctx.measureText(text).width;
-        const left = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
-        const halfH = size * 0.7 + 1.5;
-        forbidden.push({
-          x0: left - 3,
-          y0: baseline - halfH,
-          x1: left + w + 3,
-          y1: baseline + halfH,
-        });
-      };
-      const { originX, originY, plotW, x0, yTop, yBottom } = scene;
-      const tEnd = Math.min(runState.L, total);
-      if (scene.desktop) {
-        addLabel('TURNAROUND', px(runState.L) + 10, py(total / 2), 'left', 600, 12);
-        addLabel('REUNION', originX + 8, py(total), 'left', 600, 12);
-        addLabel(
-          'LAUNCH',
-          originX - 8,
-          Math.max(yTop + 10, py(0) - 14),
-          'right',
-          500,
-          12,
-        );
-        addLabel('TIME t (yr)', x0, 19, 'left', 600, 12);
-        for (const t of [total / 2, total]) {
-          addLabel(t.toFixed(1), originX - 8, py(t), 'right', 500, 12);
-        }
-        ctx.font = mono(500, 12);
-        const distanceWidth = ctx.measureText(`${runState.L} ly`).width;
-        ctx.font = mono(600, 12);
-        const xTitleWidth = ctx.measureText('SPACE x (ly)').width;
-        const xTitleX =
-          plotW < 46 ? originX + plotW + 6 + distanceWidth + 12 : originX + plotW + 19;
-        addLabel(
-          'SPACE x (ly)',
-          Math.min(xTitleX, scene.x1 - xTitleWidth),
-          originY + 12,
-          'left',
-          600,
-          12,
-        );
-      } else {
-        const annoSize = compact ? 6.8 : 8.2;
-        addLabel(
-          'TURNAROUND',
-          px(runState.L) - 7,
-          Math.max(yTop + 4, py(total / 2) - (compact ? 14 : 15)),
-          'right',
-          600,
-          annoSize,
-        );
-        addLabel(
-          'REUNION',
-          originX + 7,
-          Math.min(yBottom - 6, py(total) - 7),
-          'left',
-          600,
-          annoSize,
-        );
-        addLabel(
-          'LAUNCH',
-          originX - (compact ? 6 : 8),
-          py(0) - 9,
-          'right',
-          500,
-          annoSize * 0.9,
-        );
-        addLabel(
-          'TIME t (yr)',
-          Math.max(x0, originX + 8),
-          Math.max(20, yTop - 16),
-          'left',
-          600,
-          compact ? 7 : 8.5,
-        );
-      }
-      const xAxisLabelBand = scene.desktop ? 4 : 3;
-      forbidden.push({
-        x0: scene.x0,
-        y0: originY + xAxisLabelBand,
-        x1: scene.panelX - margin,
-        y1: height,
-      });
-      if (tEnd > 0 && plotW >= 24) {
-        forbidden.push({
-          x0: Math.min(scene.x1 - 10, px(tEnd) + 4) - 2,
-          y0: py(tEnd) - (scene.desktop ? 10 : 6) - 6,
-          x1: Math.min(scene.x1 - 10, px(tEnd) + 4) + 10,
-          y1: py(tEnd) - (scene.desktop ? 10 : 6) + 6,
-        });
-      }
-      const markerRadius = compact ? 5 : 6;
-      forbidden.push({
-        x0: markerX - markerRadius,
-        y0: nowY - markerRadius,
-        x1: markerX + markerRadius,
-        y1: nowY + markerRadius,
-      });
-
-      const minTagX = x0 + platePadX + 2;
-      const maxTagX = Math.max(
-        minTagX,
-        panelX - margin - platePadX - textW,
-      );
-      const minCenterY = halfPlate + (scene.desktop ? 13 : 8);
-      const maxCenterY = height - (scene.desktop ? 12 : 8) - halfPlate;
-      const clamp = (value: number, min: number, max: number): number =>
-        Math.max(min, Math.min(max, value));
-      const rawCandidates: Array<{ x: number; y: number }> = [
-        { x: markerX + gap, y: nowY - offset },
-        { x: markerX - gap - textW, y: nowY - offset },
-        { x: markerX + gap, y: nowY + belowOffset },
-        { x: markerX - gap - textW, y: nowY + belowOffset },
-        { x: markerX - textW / 2, y: nowY - offset },
-        { x: markerX - textW / 2, y: nowY + belowOffset },
-        { x: markerX + gap, y: nowY },
-        { x: markerX - gap - textW, y: nowY },
-      ];
-      const overlapArea = (a: Box, b: Box): number => {
-        const overlapX = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
-        const overlapY = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
-        return overlapX > 0 && overlapY > 0 ? overlapX * overlapY : 0;
-      };
-      const scoreCandidate = (box: Box): number => {
-        let score = 0;
-        for (const rect of forbidden) score += overlapArea(box, rect);
-        const outOfBounds =
-          box.x0 < scene.x0 ||
-          box.x1 > panelX - margin + 1 ||
-          box.y0 < 2 ||
-          box.y1 > height - 2;
-        return score + (outOfBounds ? 1e6 : 0);
-      };
-      const evaluated = rawCandidates.map((candidate) => {
-        const x = clamp(candidate.x, minTagX, maxTagX);
-        const y = clamp(candidate.y, minCenterY, maxCenterY);
-        const box: Box = {
-          x0: x - platePadX,
-          y0: y - halfPlate,
-          x1: x + textW + platePadX,
-          y1: y + halfPlate,
-        };
-        return { x, y, score: scoreCandidate(box) };
-      });
-      const chosen =
-        evaluated.find((candidate) => candidate.score === 0) ??
-        evaluated.reduce((best, candidate) =>
-          candidate.score < best.score ? candidate : best,
-        );
-      const { x: tagX, y: tagY } = chosen;
-      ctx.fillStyle = palette!.viewport;
-      ctx.globalAlpha = 0.9;
-      ctx.fillRect(tagX - platePadX, tagY - halfPlate, textW + platePadX * 2, plateH);
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = palette!.textSecondary;
-      ctx.textAlign = 'left';
-      ctx.fillText(label, tagX, tagY);
     }
     ctx.restore();
   }

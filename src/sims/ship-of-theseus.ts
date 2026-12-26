@@ -3,17 +3,20 @@ import { COMPONENT_COUNT, replacePart } from '../lib/ship-of-theseus-state';
 
 interface ShipRow { x: number; y: number; scale: number }
 
-function shipLayout(width: number, height: number) {
-  const compact = width < 500;
-  const desiredScale = width * (compact ? 0.8 : 0.76) / 600;
-  const scale = Math.min(desiredScale, height * 0.34 / 160);
+export function shipLayout(width: number, height: number) {
+  const desiredScale = width * (width < 500 ? 0.8 : 0.76) / 600;
+  // Reserve room for two 152-unit ship profiles, their labels, and 24px
+  // breathing room at both canvas boundaries.
+  const scale = Math.min(desiredScale, Math.max(0, (height - 104) / 304));
   const shipWidth = scale * 600;
+  const topY = 40;
+  const bottomY = height - 24 - 152 * scale;
   return {
     scale,
     shipWidth,
     shipLeft: (width - shipWidth) / 2,
-    topY: height * (compact ? 0.14 : 0.1),
-    bottomY: height * (compact ? 0.57 : 0.56),
+    topY,
+    bottomY,
   };
 }
 
@@ -109,6 +112,12 @@ export function mountShipStage(canvas: HTMLCanvasElement, controller: ShipContro
     context.lineTo(x + 520 * scale, y + 149 * scale);
     context.stroke();
     context.restore();
+
+    context.fillStyle = colors.line;
+    context.font = `600 11px ${style.getPropertyValue('--font-mono').trim() || 'ui-monospace, monospace'}`;
+    context.textAlign = 'left';
+    context.textBaseline = 'alphabetic';
+    context.fillText(`SHIP ${ship}`, x + 56 * scale, y - 5);
   };
 
   const render = () => {

@@ -13,6 +13,9 @@
   --color-text-secondary: #9da3ae;
   --color-muted: #636a75;
   --color-accent: #e5a93c;
+  /* Scientific false-color ramp used only by the hydrogen density plot. */
+  --color-orbital: #38bdf8;
+  --color-orbital-deep: #0284c7;
   --color-ship-original: #f59e0b;
   --color-ship-replacement: #38bdf8;
   --color-ship-ghost: #1e293b;

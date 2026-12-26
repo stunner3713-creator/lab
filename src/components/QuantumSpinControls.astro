@@ -1,35 +1,70 @@
 ---
 import SegmentedControl from './SegmentedControl.astro';
 import type { SegmentOption } from '../lib/segmented-control';
-const axes: SegmentOption[] = (['z','x','y'] as const).map((axis) => ({ value:axis, label:axis.toUpperCase(), data:{'data-axis':axis} }));
+
+const axes: SegmentOption[] = (['z', 'x', 'y'] as const).map((axis) => ({
+  value: axis,
+  label: `Axis ${axis.toUpperCase()}`,
+  title: `Measure spin along the ${axis.toUpperCase()} axis`,
+  data: { 'data-axis': axis },
+}));
+
 const presets: SegmentOption[] = [
-  { value:'0', label:'|0⟩', title:'Spin up along Z', data:{'data-preset':'0'} },
-  { value:'1', label:'|1⟩', title:'Spin down along Z', data:{'data-preset':'1'} },
-  { value:'plus', label:'|+⟩', title:'Spin up along X', data:{'data-preset':'plus'} },
-  { value:'minus', label:'|−⟩', title:'Spin down along X', data:{'data-preset':'minus'} },
-  { value:'equal', label:'Equal', title:'Single-qubit equal amplitudes with relative phase π/2', data:{'data-preset':'equal'} },
+  { value: 'up', label: '|0⟩', hint: '|↑⟩', title: 'Spin up along Z', data: { 'data-preset': 'up' } },
+  { value: 'down', label: '|1⟩', hint: '|↓⟩', title: 'Spin down along Z', data: { 'data-preset': 'down' } },
+  { value: 'plus', label: '|+⟩', title: 'Spin up along X', data: { 'data-preset': 'plus' } },
+  { value: 'minus', label: '|−⟩', title: 'Spin down along X', data: { 'data-preset': 'minus' } },
+  { value: 'equal', label: 'Equal', hint: 'Superposition', title: 'Equal single-qubit amplitudes with relative phase π/2', data: { 'data-preset': 'equal' } },
 ];
 ---
 <div class="spin-deck" data-spin-deck>
-  <div class="spin-controls">
-    <SegmentedControl label="Analyzer axis" labelId="spin-axis-label" options={axes} selected="z" groupData={{'data-axis-group':''}} />
-    <SegmentedControl label="Prepare state" labelId="spin-preset-label" options={presets} selected="equal" groupData={{'data-preset-group':''}} />
-    <label class="angle-control"><span>θ <output data-theta-readout>90.0°</output></span><input data-angle="theta" type="range" min="0" max="180" step="1" value="90" aria-label="Polar angle theta in degrees" /></label>
-    <label class="angle-control"><span>φ <output data-phi-readout>90.0°</output></span><input data-angle="phi" type="range" min="-180" max="180" step="1" value="90" aria-label="Phase angle phi in degrees" /></label>
-    <label class="angle-control"><span>τ <output data-time-readout>0.0 ns</output></span><input data-precession-time type="range" min="0" max="36" step="0.1" value="0" aria-label="Elapsed precession time in nanoseconds at one millitesla" title="Uniform Bz = 1 mT; electron Larmor precession" /></label>
-  </div>
-  <div class="action-row">
-    <button type="button" data-action="measure">Trigger Single Measurement</button>
-    <button type="button" data-action="stream">Continuous Stream (1000 events)</button>
-    <button type="button" data-action="sequence">Run Z → X → Z train</button>
-    <button type="button" data-action="reset">Reset</button>
-  </div>
-  <div class="telemetry" aria-live="polite" role="status">
-    <span>|α|² <output data-prob-up>0.500</output></span><span>|β|² <output data-prob-down>0.500</output></span><span>Entropy <output data-entropy>1.000 bit</output></span><span>Clicks <output data-clicks>0</output></span><span>Eigenstate <output data-eigenstate>SUPERPOSITION</output></span>
-  </div>
-  <p class="sequence-status" data-sequence-status>Single analyzer mode · current axis Z</p>
+  <section class="control-row prepare-row" aria-label="Quantum state preparation">
+    <SegmentedControl label="Prepare state" labelId="spin-preset-label" options={presets} selected="equal" groupData={{ 'data-preset-group': '' }} />
+    <div class="angle-row" role="group" aria-label="Spin state angles">
+      <label class="angle-control"><span>Polar angle θ <output data-theta-readout>90.0°</output></span><input data-angle="theta" type="range" min="0" max="180" step="1" value="90" aria-label="Polar angle theta in degrees" /></label>
+      <label class="angle-control"><span>Phase φ <output data-phi-readout>90.0°</output></span><input data-angle="phi" type="range" min="0" max="360" step="1" value="90" aria-label="Phase angle phi in degrees" /></label>
+      <label class="angle-control time-control" title="Uniform Bz = 1 mT; electron Larmor precession"><span>Precession τ <output data-time-readout>0.0 ns</output></span><input data-precession-time type="range" min="0" max="36" step="0.1" value="0" aria-label="Elapsed precession time in nanoseconds at one millitesla" /></label>
+    </div>
+  </section>
+
+  <section class="control-row measure-row" aria-label="Measurement and analysis">
+    <SegmentedControl label="Analyzer axis" labelId="spin-axis-label" options={axes} selected="z" groupData={{ 'data-axis-group': '' }} />
+    <div class="action-row" role="group" aria-label="Measurement actions">
+      <button type="button" data-action="measure" title="Trigger one projective spin measurement">Single measurement</button>
+      <button type="button" data-action="stream" title="Measure 1000 independently prepared states">Stream 1000×</button>
+      <button type="button" data-action="sequence" title="Measure Z, then X, then Z for 1000 independently prepared states">Run Z → X → Z train</button>
+      <button type="button" data-action="reset" title="Clear accumulated detector events">Reset</button>
+    </div>
+  </section>
+
+  <section class="telemetry-grid" aria-label="Quantum state telemetry" aria-live="polite" role="status">
+    <div class="telemetry-readout"><h3>Born probabilities</h3><p>P(↑) = |α|² <output data-prob-up>0.500</output></p><p>P(↓) = |β|² <output data-prob-down>0.500</output></p></div>
+    <div class="telemetry-readout"><h3>Entropy / coherence</h3><p>Sᵥₙ(ρ) <output data-vn-entropy>0.000 bit</output></p><p>Cᶻ (pure state) <output data-coherence>1.000 bit</output></p></div>
+    <div class="telemetry-readout"><h3>Detector counts</h3><p>Clicks <output data-clicks>0 · +z 0 / −z 0</output></p><p>Accumulated outcomes</p></div>
+    <div class="telemetry-readout"><h3>Measured state</h3><p data-eigenstate>SUPERPOSITION</p><p class="sequence-status" data-sequence-status>Single analyzer · current axis Z</p></div>
+  </section>
 </div>
+
 <style>
-  .spin-deck{width:100%;padding:.65rem;background:var(--color-surface);border:1px solid var(--color-border);border-radius:12px;display:grid;gap:.55rem;min-width:0}.spin-controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.6rem;align-items:end}.angle-control{display:flex;align-items:center;gap:.5rem;min-width:0;height:2.25rem;padding:0 .55rem;border:1px solid var(--color-border);border-radius:7px;background:var(--color-bg);font:600 .68rem var(--font-mono)}.angle-control span{white-space:nowrap}.angle-control output{color:var(--color-accent);font-variant-numeric:tabular-nums}.angle-control input{width:100%;min-width:2rem;accent-color:var(--color-accent)}.action-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem}.action-row button{min-width:0;min-height:2.25rem;padding:.35rem .5rem;border:1px solid var(--color-border-strong);border-radius:6px;background:var(--color-bg);color:var(--color-text);font:600 .68rem var(--font-mono);cursor:pointer}.action-row button:hover{border-color:var(--color-accent);color:var(--color-accent)}.telemetry{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.35rem;border-top:1px solid var(--color-border);padding-top:.45rem;color:var(--color-text-secondary);font: .65rem var(--font-mono)}.telemetry span{white-space:nowrap}.telemetry output{color:var(--color-text);font-variant-numeric:tabular-nums}.sequence-status{margin:0;color:var(--color-muted);font: .65rem var(--font-mono)}
-  @media(max-width:700px){.spin-controls{grid-template-columns:1fr 1fr}.action-row{grid-template-columns:1fr 1fr}.telemetry{grid-template-columns:repeat(2,minmax(0,1fr))}.angle-control,.action-row button{min-height:44px}}
+  .spin-deck{width:100%;padding:.7rem;background:var(--color-surface);border:1px solid var(--color-border);border-radius:12px;display:grid;gap:.7rem;min-width:0}
+  .control-row{display:grid;align-items:end;gap:1rem;min-width:0}
+  .prepare-row{grid-template-columns:minmax(0,1.08fr) minmax(0,1.2fr)}
+  .angle-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;min-width:0}
+  .angle-control{display:grid;grid-template-rows:auto auto;gap:.18rem;min-width:0;padding:.3rem .5rem;background:var(--color-bg);border:1px solid var(--color-border);border-radius:6px;color:var(--color-text-secondary);font:600 .64rem var(--font-mono)}
+  .angle-control span{display:flex;justify-content:space-between;gap:.3rem;white-space:nowrap}
+  .angle-control output{color:var(--color-accent);font-variant-numeric:tabular-nums}
+  .angle-control input{width:100%;min-width:0;accent-color:var(--color-accent)}
+  .measure-row{grid-template-columns:minmax(12rem,.7fr) minmax(0,1.8fr);align-items:end;padding-top:.65rem;border-top:1px solid var(--color-border)}
+  .action-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.45rem;min-width:0}
+  .action-row button{min-width:0;min-height:2.25rem;padding:.35rem .5rem;border:1px solid var(--color-border-strong);border-radius:6px;background:var(--color-bg);color:var(--color-text);font:600 .66rem var(--font-mono);cursor:pointer}
+  .action-row button:hover{border-color:var(--color-accent);color:var(--color-accent)}
+  .telemetry-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--color-border);padding-top:.6rem}
+  .telemetry-readout{min-width:0;padding:.1rem .75rem;border-right:1px solid var(--color-border);font: .66rem var(--font-mono);font-variant-numeric:tabular-nums}
+  .telemetry-readout:first-child{padding-left:.2rem}.telemetry-readout:last-child{padding-right:.1rem;border-right:0}
+  .telemetry-readout h3{margin:0 0 .35rem;color:var(--color-text-secondary);font:600 .58rem var(--font-mono);letter-spacing:.06em;text-transform:uppercase}
+  .telemetry-readout p{display:flex;justify-content:space-between;gap:.3rem;margin:0;color:var(--color-text);line-height:1.55}
+  .telemetry-readout output{white-space:nowrap;color:var(--color-accent)}
+  .sequence-status{display:block!important;color:var(--color-muted)!important;font-size:.57rem;line-height:1.4!important}
+  @media(max-width:900px){.prepare-row{grid-template-columns:1fr}.measure-row{grid-template-columns:1fr}.telemetry-grid{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:.6rem}.telemetry-readout:nth-child(2){border-right:0}.telemetry-readout:nth-child(3){padding-left:.2rem}}
+  @media(max-width:560px){.spin-deck{padding:.55rem}.angle-row{grid-template-columns:1fr}.angle-control,.action-row button{min-height:44px}.action-row{grid-template-columns:repeat(2,minmax(0,1fr))}.telemetry-readout{padding-inline:.4rem;font-size:.59rem}}
 </style>

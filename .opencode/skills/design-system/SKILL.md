@@ -36,11 +36,15 @@ Core tokens:
 | `--color-text-secondary`| `#9da3ae` | Supporting copy and labels                   |
 | `--color-muted`         | `#636a75` | Overlines, units, caption metadata           |
 | `--color-accent`        | `#e5a93c` | The single amber accent: highlights, focus, unobserved/coherent hits |
+| `--color-orbital`       | `#38bdf8` | High-density end of the scientific hydrogen false-color ramp |
+| `--color-orbital-deep`  | `#0284c7` | Low-density end of the scientific hydrogen false-color ramp |
 
 Rules:
 
-- 3–4 colors max in use on any screen: obsidian surfaces, neutral charcoal
-  borders, cool light text, and one amber accent (`#e5a93c`).
+- 3–4 interface colors max in use on any screen: obsidian surfaces, neutral
+  charcoal borders, cool light text, and one amber accent (`#e5a93c`).
+  Scientific data visualizations may use a separate tokenized false-color ramp
+  when color maps data magnitude; keep those colors off UI surfaces and controls.
 - NO gradients on UI surfaces. NO glassmorphism/blur/translucency panels.
 - NO stock icons, NO emoji in UI, NO three-card feature grids, NO marketing
   cards, NO dashboard/chart chrome.

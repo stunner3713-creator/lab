@@ -139,8 +139,10 @@ Read `.opencode/skills/design-system/SKILL.md` before UI or simulation work, and
 
 - Dark theme by default. Palette: matte obsidian `#0c0d0e`, deep obsidian
   instrument viewport `#050607`, neutral charcoal borders, cool light text, one
-  amber accent `#e5a93c`, crisp 1px borders. 3–4 colors max, defined as tokens
-  in one file.
+  amber accent `#e5a93c`, crisp 1px borders. Keep interface colors to 3–4
+  tokens. Scientific data visualizations may use a separate false-color ramp
+  when its colors encode magnitude; keep those tokens off controls and UI
+  surfaces.
 - NO gradients on UI surfaces, NO glassmorphism, NO stock icons, NO three-card
   feature grids, NO emoji in UI, NO reading-time or progress/stepper chrome.
 - Every simulation is a hardware instrument, not a generic website card.

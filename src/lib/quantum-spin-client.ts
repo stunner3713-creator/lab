@@ -16,6 +16,7 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
   const phiInput = query<HTMLInputElement>('[data-angle="phi"]');
   const timeReadout = query<HTMLOutputElement>('[data-time-readout]');
   const precessionButton = query<HTMLButtonElement>('[data-action="precession"]');
+  const sequenceExplanation = query<HTMLParagraphElement>('[data-sequence-explanation]');
   const axisGroup = query<HTMLElement>('[data-axis-group]');
   const presetGroup = query<HTMLElement>('[data-preset-group]');
   const axisButtons = Array.from(axisGroup.querySelectorAll<HTMLButtonElement>('[data-axis]'));
@@ -98,7 +99,9 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
     const z = spinProbabilities(state, 'z');
     const coherence = [z.up, z.down].reduce((sum, probability) => sum - (probability ? probability * Math.log2(probability) : 0), 0);
     query<HTMLOutputElement>('[data-theta-readout]').value = `${(baseState.theta / degrees).toFixed(1)}°`;
-    query<HTMLOutputElement>('[data-phi-readout]').value = `${((baseState.phi % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) / degrees).toFixed(1)}°`;
+    const displayedPhaseDegrees = (state.phi % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) / degrees;
+    phiInput.value = displayedPhaseDegrees.toFixed(1);
+    query<HTMLOutputElement>('[data-phi-readout]').value = `${displayedPhaseDegrees.toFixed(1)}°`;
     timeReadout.value = `${elapsedSeconds.toFixed(3)} s`;
     query<HTMLOutputElement>('[data-prob-up]').value = selectedAxis.up.toFixed(3);
     query<HTMLOutputElement>('[data-prob-down]').value = selectedAxis.down.toFixed(3);
@@ -115,6 +118,7 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
       ? `+${axis.toUpperCase()} EIGENSTATE`
       : Math.abs(selectedAxis.up) < 1e-9 ? `−${axis.toUpperCase()} EIGENSTATE` : 'SUPERPOSITION';
     query<HTMLElement>('[data-sequence-status]').textContent = sequenceMode ? sequence : `Single analyzer · current axis ${axis.toUpperCase()}`;
+    sequenceExplanation.hidden = !sequenceMode;
     query<HTMLElement>('[data-axis-summary]').textContent = `${axis.toUpperCase()}-BASIS · EXACT PROBABILITY / ACCUMULATED EVENTS`;
     precessionButton.textContent = playing ? 'Pause' : 'Play';
     precessionButton.setAttribute('aria-pressed', String(playing));
@@ -127,7 +131,8 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
     sequenceMode = false;
     selectCustomPreset();
     baseState = { theta: Number(thetaInput.value) * degrees, phi: Number(phiInput.value) * degrees };
-    state = precessSpin(baseState, elapsedSeconds, fieldTesla);
+    elapsedSeconds = 0;
+    state = { ...baseState };
     sync();
   };
   thetaInput.addEventListener('input', onAngles);

@@ -172,12 +172,15 @@ function drawProbabilityGauge(context: CanvasRenderingContext2D, x: number, y: n
 
 function drawCollapseHistogram(context: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, axis: SpinAxis, events: readonly (1 | -1)[], counts: { total: number; plus: number }, cyan: string, amber: string, primary: string, secondary: string, border: string, mono: string) {
   context.font = `9px ${mono}`;
-  label(context, `COLLAPSE EVENTS · S_${axis.toUpperCase()} · N=${counts.total}`, x, y, primary);
-  label(context, `${counts.plus} +   ${counts.total - counts.plus} −`, x + width, y, secondary, 'right');
+  label(context, `COLLAPSE EVENTS · S_${axis.toUpperCase()}`, x, y, primary);
+  label(context, `+${counts.plus}   −${counts.total - counts.plus}`, x + width, y, secondary, 'right');
+  const axisLabelWidth = 12;
+  const plotX = x + axisLabelWidth;
+  const plotWidth = Math.max(1, width - axisLabelWidth);
   const top = y + 14;
-  const plotHeight = Math.max(12, height - 19);
+  const plotHeight = Math.max(12, height - 34);
   const bins = Math.min(24, Math.max(1, events.length));
-  const binWidth = width / bins;
+  const binWidth = plotWidth / bins;
   const groupSize = Math.ceil(events.length / bins);
   const samples = Array.from({ length: bins }, (_, index) => {
     const group = events.slice(index * groupSize, (index + 1) * groupSize);
@@ -186,10 +189,10 @@ function drawCollapseHistogram(context: CanvasRenderingContext2D, x: number, y: 
   const maxCount = Math.max(1, ...samples.map((sample) => sample.total));
   context.strokeStyle = border;
   context.lineWidth = 1;
-  context.beginPath(); context.moveTo(x, top + plotHeight); context.lineTo(x + width, top + plotHeight); context.stroke();
+  context.beginPath(); context.moveTo(plotX, top + plotHeight); context.lineTo(plotX + plotWidth, top + plotHeight); context.stroke();
   samples.forEach((sample, index) => {
     if (!sample.total) return;
-    const left = x + index * binWidth + 1;
+    const left = plotX + index * binWidth + 1;
     const usable = Math.max(0, plotHeight - 3);
     const barHeight = (sample.total / maxCount) * usable;
     const plusHeight = sample.total ? barHeight * sample.plus / sample.total : 0;
@@ -199,7 +202,12 @@ function drawCollapseHistogram(context: CanvasRenderingContext2D, x: number, y: 
     context.fillStyle = cyan;
     context.fillRect(left, top + plotHeight - barHeight, Math.max(1, binWidth - 2), plusHeight);
   });
-  if (!events.length) label(context, 'Trigger a measurement to build the event histogram', x + width / 2, top + plotHeight / 2 + 3, secondary, 'center');
+  context.font = `600 9px ${mono}`;
+  label(context, '+', x + 2, top + 8, cyan);
+  label(context, '−', x + 2, top + plotHeight, amber);
+  context.font = `8px ${mono}`;
+  label(context, `TRIAL COUNT →  N=${counts.total}`, plotX + plotWidth / 2, top + plotHeight + 13, secondary, 'center');
+  if (!events.length) label(context, 'Trigger a measurement to build the event histogram', plotX + plotWidth / 2, top + plotHeight / 2 + 3, secondary, 'center');
 }
 
 /** Interactive Bloch state and exact Born probabilities in the selected measurement basis. */
@@ -256,6 +264,6 @@ export function drawQuantumStateAnalyzer(canvas: HTMLCanvasElement, state: SpinS
   context.font = `8px ${mono}`;
   label(context, `${axis.toUpperCase()}-BASIS · EXACT BORN RULE`, gaugeX, gaugeTop + (stacked ? 71 : 93), secondary);
   const histogramY = gaugeTop + (stacked ? 86 : 116);
-  const histogramHeight = Math.max(38, rightY + rightHeight - histogramY - 17);
+  const histogramHeight = Math.max(46, rightY + rightHeight - histogramY - 17);
   drawCollapseHistogram(context, gaugeX, histogramY, rightWidth - margin * 2, histogramHeight, axis, readouts.events, readouts.counts, cyan, amber, primary, secondary, border, mono);
 }

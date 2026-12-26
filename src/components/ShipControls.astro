@@ -2,55 +2,61 @@
 import { DEFAULT_SHIP_STATE } from '../lib/ship-of-theseus-state';
 ---
 <div class="deck" data-control-deck>
-  <div class="telemetry" aria-label="Identity criteria comparison">
+  <div class="telemetry" aria-label="Ship identity comparison">
     <section class="criterion" aria-labelledby="ship-a-criterion">
       <h2 id="ship-a-criterion">Ship A: spatio-temporal continuity</h2>
-      <div class="criterion-reading"><span>Continuous service</span><output data-continuity>100%</output></div>
+      <div class="criterion-reading"><span>Continuous service</span><output>100%</output></div>
       <div class="criterion-reading"><span>Original matter</span><output data-material-a>100%</output></div>
-      <p>Unbroken working history through successive repairs.</p>
     </section>
     <section class="dilemma" aria-labelledby="ship-dilemma-heading">
       <span class="instrument-label">Core dilemma</span>
       <h2 id="ship-dilemma-heading">Which ship is Theseus’?</h2>
-      <p data-ship-status>At 0%: Ship A holds the original matter; Ship B is an empty frame.</p>
-      <p>Locke’s continuity criterion favors A. Hobbes’ reassembled planks favor B. With both ships present, the criteria conflict.</p>
+      <p data-ship-status role="status" aria-live="polite">At 0%: Ship A holds the original matter; Ship B is an empty ghost frame.</p>
+      <p>Locke’s continuity criterion favors A. Hobbes’ reassembled planks favor B.</p>
     </section>
     <section class="criterion" aria-labelledby="ship-b-criterion">
       <h2 id="ship-b-criterion">Ship B: material constitution</h2>
-      <div class="criterion-reading"><span>Continuous service</span><output data-continuity-b>0%</output></div>
+      <div class="criterion-reading"><span>Continuous service</span><output>0%</output></div>
       <div class="criterion-reading"><span>Original matter</span><output data-material-b>0%</output></div>
-      <p>Original parts arrive in their matching anatomical slots.</p>
     </section>
   </div>
-  <label class="range-row">
-    <span>Parts replaced</span>
-    <output data-parts-output>0%</output>
-    <input data-parts type="range" min="0" max="100" step="1" value={DEFAULT_SHIP_STATE.replaced} aria-label="Parts replaced percentage" />
-  </label>
-  <div class="actions" role="group" aria-label="Ship replacement controls">
-    <button type="button" data-step>Replace next component</button>
-    <button type="button" data-reset>Reset ships</button>
+  <div class="controls-row">
+    <label class="range-row">
+      <span>Parts replaced</span>
+      <output data-parts-output>0%</output>
+      <input data-parts type="range" min="0" max="100" step="1" value={DEFAULT_SHIP_STATE.replaced} aria-label="Parts replaced percentage" />
+    </label>
+    <div class="actions" role="group" aria-label="Ship replacement controls">
+      <button type="button" data-step>Replace next component</button>
+      <button type="button" data-reset>Reset</button>
+    </div>
   </div>
-  <p class="meter-note">Thirty schematic components: keel, 12 hull planks, 8 ribs, 6 oars, stern post, bow ram, and mast.</p>
 </div>
 <style>
-  .deck { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.08fr) minmax(0,1fr); gap:.55rem; padding:.65rem; background:var(--color-surface); border:1px solid var(--color-border); border-top:0; }
-  .telemetry { grid-column:1/-1; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr); border:1px solid var(--color-border-strong); background:var(--color-viewport); }
-  .criterion,.dilemma { min-width:0; padding:.58rem .68rem; }
+  .deck { display:grid; gap:.55rem; padding:.65rem; background:var(--color-surface); border:1px solid var(--color-border); border-top:0; }
+  .telemetry { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border:1px solid var(--color-border-strong); background:var(--color-viewport); }
+  .criterion,.dilemma { min-width:0; padding:.65rem .75rem; }
   .criterion + .dilemma,.dilemma + .criterion { border-left:1px solid var(--color-border); }
-  h2 { margin:0 0 .4rem; color:var(--color-text); font:600 .68rem/1.3 var(--font-mono); }
-  .criterion-reading { display:flex; justify-content:space-between; align-items:baseline; gap:.3rem; padding:.14rem 0; color:var(--color-text-secondary); font:.64rem var(--font-mono); }
-  output { color:var(--color-text); font:600 .82rem var(--font-mono); font-variant-numeric:tabular-nums; white-space:nowrap; }
-  p { margin:.28rem 0 0; color:var(--color-text-secondary); font-size:.65rem; line-height:1.4; }
-  .instrument-label { color:var(--color-accent); font:600 .61rem var(--font-mono); }
+  h2 { margin:0 0 .45rem; color:var(--color-text); font:600 12px/1.35 var(--font-mono); }
+  .criterion-reading { display:flex; justify-content:space-between; align-items:baseline; gap:.4rem; padding:.17rem 0; color:var(--color-text-secondary); font:12px/1.35 var(--font-mono); }
+  output { color:var(--color-text); font:600 14px/1.3 var(--font-mono); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  p { margin:.3rem 0 0; color:var(--color-text-secondary); font:12px/1.4 var(--font-sans); }
+  .instrument-label { color:var(--color-accent); font:600 12px/1.35 var(--font-mono); }
   .dilemma h2 { margin:.18rem 0; }
-  .range-row { min-width:0; display:grid; grid-template-columns:auto auto; align-items:center; gap:.2rem .5rem; color:var(--color-text-secondary); font:.68rem var(--font-mono); }
+  .controls-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:1rem; }
+  .range-row { min-width:0; display:grid; grid-template-columns:auto auto; align-items:center; gap:.25rem .6rem; color:var(--color-text-secondary); font:12px/1.35 var(--font-mono); }
   .range-row output { justify-self:end; }
   input { grid-column:1/-1; width:100%; min-height:36px; accent-color:var(--color-accent); }
-  .actions { display:flex; align-items:center; justify-content:flex-end; gap:.4rem; }
-  button { min-height:36px; padding:.35rem .65rem; border:1px solid var(--color-border-strong); border-radius:4px; background:var(--color-surface-raised); color:var(--color-text); font:.66rem var(--font-mono); cursor:pointer; }
+  .actions { display:flex; align-items:center; gap:.45rem; }
+  button { min-height:36px; padding:.35rem .7rem; border:1px solid var(--color-border-strong); border-radius:4px; background:var(--color-surface-raised); color:var(--color-text); font:12px/1.3 var(--font-mono); cursor:pointer; }
   button:hover:not(:disabled) { border-color:var(--color-accent); }
-  button:disabled { opacity:.5; cursor:not-allowed; }
-  .meter-note { grid-column:1/-1; margin:0; font:.62rem/1.35 var(--font-mono); }
-  @media(max-width:800px) { .deck { grid-template-columns:1fr; } .telemetry { grid-template-columns:1fr; } .criterion + .dilemma,.dilemma + .criterion { border-left:0; border-top:1px solid var(--color-border); } .actions { justify-content:stretch; } button { flex:1; min-height:44px; } input { min-height:44px; } }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  @media(max-width:800px) {
+    .telemetry { grid-template-columns:minmax(0,1fr); }
+    .criterion + .dilemma,.dilemma + .criterion { border-left:0; border-top:1px solid var(--color-border); }
+    .controls-row { grid-template-columns:minmax(0,1fr); gap:.45rem; }
+    .actions { justify-content:stretch; }
+    button { flex:1; min-height:44px; }
+    input { min-height:44px; }
+  }
 </style>

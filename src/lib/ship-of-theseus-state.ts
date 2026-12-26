@@ -1,6 +1,6 @@
 export type OverhaulMode = 'gradual' | 'step';
 export interface ShipState { replaced: number; mode: OverhaulMode; reassembly: boolean; replacedParts: number[] }
-export const COMPONENT_COUNT = 30;
+export const COMPONENT_COUNT = 20;
 export const DEFAULT_SHIP_STATE: ShipState = { replaced: 0, mode: 'gradual', reassembly: false, replacedParts: [] };
 export function normalizeShipState(value: Partial<ShipState>): ShipState {
   const replacedParts = Array.isArray(value.replacedParts) ? [...new Set(value.replacedParts.filter((i) => Number.isInteger(i) && i >= 0 && i < COMPONENT_COUNT))].sort((a,b)=>a-b) : [];

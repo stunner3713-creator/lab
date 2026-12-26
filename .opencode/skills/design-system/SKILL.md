@@ -172,6 +172,8 @@ explorables.
 - Avoid horizontal overflow at narrow widths; labels may wrap but controls must
   remain usable at 360px-wide content columns.
 - In-app browsers (Telegram, Instagram): no `100vh` alone (use `100dvh`/`svh`
-  with fallback), respect `env(safe-area-inset-top)`, keep sticky top bars with
-  correct top offsets and heading `scroll-margin-top`, prevent horizontal
-  overflow, and make KaTeX blocks scroll inside their container.
+  with fallback), respect `env(safe-area-inset-top)` as padding inside the
+  opaque sticky header (never as its `top` offset or margin), keep heading
+  `scroll-padding-top`/`scroll-margin-top` equal to the header-height variable,
+  prevent horizontal overflow, and make KaTeX blocks scroll inside their
+  container.

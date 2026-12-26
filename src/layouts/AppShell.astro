@@ -109,7 +109,11 @@ const base = relativeBase(Astro.url.pathname);
     min-height: 100dvh;
   }
 
-  /* One sticky header across viewports: trigger on the left, brand beside it. */
+  /*
+   * One sticky header across viewports: trigger on the left, brand beside it.
+   * The safe-area inset pads the inside of the header and is never a sticky
+   * top/margin offset; its opaque background covers the padded zone.
+   */
   .app-header {
     position: sticky;
     top: 0;
@@ -121,7 +125,8 @@ const base = relativeBase(Astro.url.pathname);
     height: var(--app-header-height);
     padding-top: env(safe-area-inset-top, 0px);
     padding-inline: clamp(0.65rem, 2vw, 1rem);
-    background: var(--color-surface);
+    background-color: var(--color-surface);
+    background-clip: border-box;
     border-bottom: 1px solid var(--color-border);
   }
 

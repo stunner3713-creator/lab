@@ -45,6 +45,9 @@ reference on the same stable page.
 - All pages must work in in-app browsers (Telegram, Instagram): no 100vh,
   safe-area insets, no horizontal overflow, KaTeX blocks scroll inside their
   container.
+- Sticky header: use `position: sticky; top: 0`; apply safe-area insets only as
+  padding inside the opaque header, never as a sticky top offset or margin.
+  Headings use a shared header-height variable for scroll offsets.
 
 ## Simulation Design Philosophy
 

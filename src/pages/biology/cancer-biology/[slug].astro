@@ -1,0 +1,49 @@
+---
+import { getCollection } from 'astro:content';
+import SimulationLayout from '../../../layouts/SimulationLayout.astro';
+import PetosParadoxStage from '../../../components/PetosParadoxStage.astro';
+import PetosParadoxControls from '../../../components/PetosParadoxControls.astro';
+import {
+  PETOS_PARADOX_BRIEF,
+  PETOS_PARADOX_REFERENCE,
+} from '../../../data/petos-paradox';
+import {
+  DEFAULT_RUN_STATE,
+  formulaStateFor,
+} from '../../../lib/petos-paradox-state';
+
+export async function getStaticPaths() {
+  const topics = await getCollection(
+    'topics',
+    (entry) =>
+      entry.data.status === 'available' &&
+      entry.data.field === 'Biology' &&
+      entry.data.category === 'Cancer Biology',
+  );
+
+  return topics.map((entry) => ({
+    params: { slug: entry.id },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+
+if (entry.id !== 'petos-paradox') {
+  throw new Error(`No experiment is registered for "${entry.id}".`);
+}
+---
+
+<SimulationLayout
+  title={entry.data.title}
+  discipline={`${entry.data.field} · ${entry.data.category}`}
+  description={entry.data.summary}
+  summary={entry.data.summary}
+  brief={PETOS_PARADOX_BRIEF}
+  reference={PETOS_PARADOX_REFERENCE}
+  initialState={formulaStateFor(DEFAULT_RUN_STATE)}
+  activeTopic={entry.id}
+>
+  <PetosParadoxStage />
+  <PetosParadoxControls slot="controls" />
+</SimulationLayout>

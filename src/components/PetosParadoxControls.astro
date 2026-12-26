@@ -1,0 +1,775 @@
+---
+import SegmentedControl from './SegmentedControl.astro';
+import {
+  INITIAL_TELEMETRY,
+  PETOS_PARADOX_PARAMETERS,
+  SPECIES_OPTIONS,
+  formatParameterValue,
+  petosBanner,
+  petosModelReadouts,
+  petosTelemetryCopy,
+} from '../data/petos-paradox';
+import { DEFAULT_RUN_STATE } from '../lib/petos-paradox-state';
+
+const initialBanner = petosBanner(DEFAULT_RUN_STATE);
+const initialModel = petosModelReadouts(DEFAULT_RUN_STATE);
+const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
+---
+
+<div
+  class="control-deck"
+  data-control-deck
+  data-species={DEFAULT_RUN_STATE.species}
+  data-copies={String(DEFAULT_RUN_STATE.copies)}
+>
+  <div
+    class="effect-banner"
+    data-callout
+    data-banner
+    data-regime={initialBanner.regime}
+    role="status"
+    aria-live="polite"
+  >
+    <span class="banner-led" aria-hidden="true"></span>
+    <span class="banner-tag" data-callout-tag>{initialBanner.tag}</span>
+    <span class="banner-flow" data-callout-text>{initialBanner.text}</span>
+  </div>
+
+  <div class="telemetry-bank" role="group" aria-label="Live tissue telemetry">
+    <div class="telemetry">
+      <span class="telemetry-label">Total cells · N</span>
+      <output class="telemetry-value" data-telemetry="cells">
+        {initialCopy.cellsValue}
+      </output>
+      <span class="telemetry-sub" data-telemetry="cells-sub">
+        {initialCopy.cellsSub}
+      </span>
+    </div>
+    <div class="telemetry">
+      <span class="telemetry-label">Active mutations</span>
+      <output class="telemetry-value" data-telemetry="mutations">
+        {initialCopy.mutationsValue}
+      </output>
+      <span class="telemetry-sub" data-telemetry="mutations-sub">
+        {initialCopy.mutationsSub}
+      </span>
+    </div>
+    <div class="telemetry">
+      <span class="telemetry-label">Apoptosis rate</span>
+      <output class="telemetry-value" data-telemetry="apoptosis">
+        {initialCopy.apoptosisValue}
+      </output>
+      <span class="telemetry-sub" data-telemetry="apoptosis-sub">
+        {initialCopy.apoptosisSub}
+      </span>
+    </div>
+    <div class="telemetry">
+      <span class="telemetry-label">Observed cancer probability</span>
+      <output class="telemetry-value" data-telemetry="risk">
+        {initialCopy.riskValue}
+      </output>
+      <span class="telemetry-sub" data-telemetry="risk-sub">
+        {initialCopy.riskSub}
+      </span>
+    </div>
+  </div>
+
+  <div class="species-block">
+    <SegmentedControl
+      label="Species preset"
+      labelId="species-label"
+      options={SPECIES_OPTIONS}
+      selected={DEFAULT_RUN_STATE.species}
+      groupData={{ 'data-species-group': 'true' }}
+    />
+    <p class="species-facts" data-species-facts>
+      {initialModel.speciesFacts} · effective μ {initialModel.effectiveRate}
+    </p>
+  </div>
+
+  <div class="deck-params" role="group" aria-label="Tumour suppression parameters">
+    {
+      PETOS_PARADOX_PARAMETERS.map((parameter) => {
+        const decimals = parameter.decimals ?? 0;
+        const detailTitle = [
+          parameter.label,
+          parameter.hint,
+          `Range ${parameter.min.toFixed(decimals)}–${parameter.max.toFixed(decimals)} ${parameter.unit === '×' ? '×' : parameter.unit}`,
+        ]
+          .filter(Boolean)
+          .join(' — ');
+        return (
+          <label
+            class="param"
+            data-param-row={parameter.key}
+            title={detailTitle}
+          >
+            <span class="param-head">
+              <span class="param-symbol">{parameter.symbol}</span>
+              <span class="param-name">
+                {parameter.shortLabel ?? parameter.label}
+              </span>
+            </span>
+            <output
+              class="param-output"
+              data-param-output={parameter.key}
+              for={`peto-param-${parameter.key}`}
+            >
+              {formatParameterValue(
+                parameter.key,
+                parameter.value,
+                decimals,
+                parameter.unit,
+              )}
+            </output>
+            <input
+              id={`peto-param-${parameter.key}`}
+              class="param-range"
+              type="range"
+              data-param={parameter.key}
+              data-unit={parameter.unit}
+              data-decimals={decimals}
+              min={parameter.min}
+              max={parameter.max}
+              step={parameter.step}
+              value={parameter.value}
+              aria-label={`${parameter.label} (${parameter.unit === '×' ? 'multiplier' : parameter.unit})`}
+            />
+            <span class="param-range-scale" aria-hidden="true">
+              <span>{parameter.min.toFixed(decimals)}</span>
+              <span>
+                {parameter.max.toFixed(decimals)}{' '}
+                {parameter.unit === '×' ? '×' : parameter.unit}
+              </span>
+            </span>
+            {parameter.hint && <span class="param-hint">{parameter.hint}</span>}
+          </label>
+        );
+      })
+    }
+  </div>
+
+  <div class="transport-wrap">
+    <div class="transport" role="group" aria-label="Simulation transport">
+      <button
+        type="button"
+        class="transport-btn transport-btn-primary"
+        data-control="play"
+        aria-pressed="true"
+      >
+        Pause
+      </button>
+      <button
+        type="button"
+        class="transport-btn transport-btn-reset"
+        data-control="reset"
+        aria-label="Reset tissue lattice and accumulated counters"
+      >
+        Reset Tissue
+      </button>
+    </div>
+    <p class="stage-readout" data-tissue-readout>{initialCopy.tissueReadout}</p>
+    <div class="color-key" aria-label="Chart and tissue color key">
+      <span class="color-key-item">
+        <span class="key-dot key-ring" aria-hidden="true"></span>
+        naive
+      </span>
+      <span class="color-key-item">
+        <span class="key-dot key-amber" aria-hidden="true"></span>
+        observed
+      </span>
+      <span class="color-key-item">
+        <span class="key-cell key-healthy" aria-hidden="true"></span>
+        healthy
+      </span>
+      <span class="color-key-item">
+        <span class="key-cell key-damaged" aria-hidden="true"></span>
+        damaged 1–4 hits
+      </span>
+      <span class="color-key-item">
+        <span class="key-cell key-transformed" aria-hidden="true"></span>
+        transformed 5 hits
+      </span>
+      <span class="color-key-item">
+        <span class="key-dot key-flash" aria-hidden="true"></span>
+        apoptosis / division
+      </span>
+    </div>
+    <p class="assumption-note">
+      5 rate-limiting stages · exponential TP53 mitigation · fitted effective
+      rates
+    </p>
+  </div>
+</div>
+
+<style>
+  .control-deck {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .effect-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+    padding: 0.65rem 0.75rem;
+    background: var(--color-viewport);
+    border-bottom: 1px solid var(--color-border);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    line-height: 1.4;
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .banner-led {
+    flex: 0 0 auto;
+    width: 0.42rem;
+    height: 0.42rem;
+    margin-top: 0.32rem;
+    border-radius: 50%;
+    background: var(--color-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 18%, transparent);
+  }
+
+  .effect-banner[data-regime='single'] .banner-led {
+    background: var(--color-text-secondary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-text-secondary) 16%, transparent);
+  }
+
+  .banner-tag {
+    flex: 0 0 auto;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--color-accent);
+  }
+
+  .effect-banner[data-regime='single'] .banner-tag {
+    color: var(--color-text-secondary);
+  }
+
+  .banner-flow {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--color-text);
+  }
+
+  .telemetry-bank {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+    min-width: 0;
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .telemetry {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+    padding: 0.45rem 0.55rem;
+    background: var(--color-viewport);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+  }
+
+  .telemetry-label {
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-secondary);
+  }
+
+  .telemetry-value {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .telemetry-sub {
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    line-height: 1.35;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .species-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    min-width: 0;
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .species-facts {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    line-height: 1.4;
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .deck-params {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    min-width: 0;
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .param {
+    display: grid;
+    grid-template-columns: 4.6rem auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.4rem;
+    row-gap: 0.16rem;
+    min-width: 0;
+  }
+
+  .param-head {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.26rem;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .param-symbol {
+    flex: 0 0 auto;
+    font-family: var(--font-mono);
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--color-accent);
+  }
+
+  .param-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.66rem;
+    color: var(--color-text-secondary);
+  }
+
+  .param-output {
+    padding: 0.06rem 0.32rem;
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    color: var(--color-text);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .param-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .param-range::-webkit-slider-runnable-track {
+    height: 4px;
+    background: var(--color-border);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 999px;
+  }
+
+  .param-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-top: -0.45rem;
+    border: 1px solid var(--color-bg);
+    border-radius: 3px;
+    background: var(--color-text-secondary);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--color-text) 70%, transparent),
+      inset 0 -1px 0 color-mix(in srgb, var(--color-bg) 70%, transparent),
+      0 1px 2px rgba(0, 0, 0, 0.65);
+    cursor: grab;
+  }
+
+  .param-range:active::-webkit-slider-thumb {
+    background: var(--color-text);
+    cursor: grabbing;
+  }
+
+  .param-range::-moz-range-track {
+    height: 4px;
+    background: var(--color-border);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 999px;
+  }
+
+  .param-range::-moz-range-thumb {
+    width: 1.1rem;
+    height: 1.1rem;
+    border: 1px solid var(--color-bg);
+    border-radius: 3px;
+    background: var(--color-text-secondary);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--color-text) 70%, transparent),
+      inset 0 -1px 0 color-mix(in srgb, var(--color-bg) 70%, transparent),
+      0 1px 2px rgba(0, 0, 0, 0.65);
+    cursor: grab;
+  }
+
+  .param-range:active::-moz-range-thumb {
+    background: var(--color-text);
+    cursor: grabbing;
+  }
+
+  .param-range-scale {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    letter-spacing: 0.02em;
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .param-hint {
+    grid-column: 1 / -1;
+    font-size: 0.64rem;
+    line-height: 1.35;
+    color: var(--color-text-secondary);
+  }
+
+  .transport-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    min-width: 0;
+    padding: 0.65rem 0.75rem;
+    background: var(--color-bg);
+  }
+
+  .transport {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+    gap: 0.35rem;
+  }
+
+  .transport-btn {
+    min-width: 0;
+    min-height: 44px;
+    padding: 0.35rem 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 5px;
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-text) 9%, transparent);
+    cursor: pointer;
+    transition:
+      border-color 140ms ease,
+      color 140ms ease;
+  }
+
+  .transport-btn:hover:not(:disabled) {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .transport-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .transport-btn[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .stage-readout {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    line-height: 1.4;
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .color-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.65rem;
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    line-height: 1.35;
+    letter-spacing: 0.02em;
+    color: var(--color-text-secondary);
+  }
+
+  .color-key-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    white-space: nowrap;
+  }
+
+  .key-dot {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+  }
+
+  .key-ring {
+    border: 1px solid var(--color-text-secondary);
+    background: transparent;
+  }
+
+  .key-amber {
+    background: var(--color-accent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent) 35%, transparent);
+  }
+
+  .key-flash {
+    border: 1px solid var(--color-text);
+    background: transparent;
+  }
+
+  .key-cell {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 2px;
+  }
+
+  .key-healthy {
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border-strong);
+  }
+
+  .key-damaged {
+    background: color-mix(in srgb, var(--color-accent) 32%, var(--color-viewport));
+    border: 1px solid var(--color-accent);
+  }
+
+  .key-transformed {
+    background: var(--color-accent);
+    border: 1px solid var(--color-accent);
+    box-shadow: inset 0 0 0 1.5px var(--color-viewport);
+  }
+
+  .assumption-note {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    line-height: 1.4;
+    color: var(--color-muted);
+  }
+
+  @media (min-width: 640px) and (max-width: 1023px) {
+    .telemetry-bank {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1024px) {
+    /* Control deck: 3-column grid directly below the full-width viewport. */
+    .control-deck {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        'banner banner banner'
+        'telemetry telemetry telemetry'
+        'species params transport';
+      align-items: stretch;
+    }
+
+    /* Desktop readability floor: every deck label and readout is >= 12px. */
+    .effect-banner {
+      grid-area: banner;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.42rem 0.6rem;
+      font-size: 0.75rem;
+      line-height: 1.4;
+    }
+
+    .banner-led {
+      width: 0.4rem;
+      height: 0.4rem;
+      margin-top: 0;
+    }
+
+    .telemetry-bank {
+      grid-area: telemetry;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.3rem;
+      padding: 0.4rem 0.5rem;
+    }
+
+    .telemetry {
+      padding: 0.32rem 0.4rem;
+      gap: 0.05rem;
+    }
+
+    .telemetry-label {
+      font-size: 0.75rem;
+      line-height: 1.25;
+      letter-spacing: 0.02em;
+    }
+
+    .telemetry-value {
+      font-size: 0.8rem;
+      line-height: 1.3;
+    }
+
+    .telemetry-sub {
+      font-size: 0.75rem;
+      line-height: 1.3;
+    }
+
+    .species-block {
+      grid-area: species;
+      justify-content: center;
+      gap: 0.35rem;
+      padding: 0.45rem 0.55rem;
+      border-right: 1px solid var(--color-border);
+      border-bottom: 0;
+    }
+
+    .species-facts {
+      font-size: 0.62rem;
+      line-height: 1.35;
+    }
+
+    .deck-params {
+      grid-area: params;
+      justify-content: center;
+      gap: 0.35rem;
+      padding: 0.45rem 0.55rem;
+      border-right: 1px solid var(--color-border);
+      border-bottom: 0;
+    }
+
+    .transport-wrap {
+      grid-area: transport;
+      gap: 0.3rem;
+      padding: 0.45rem 0.55rem;
+    }
+
+    .param {
+      grid-template-columns: 5rem auto minmax(0, 1fr);
+      min-height: 2.25rem;
+      column-gap: 0.35rem;
+      row-gap: 0;
+    }
+
+    .param-symbol {
+      font-size: 0.95rem;
+    }
+
+    .param-name {
+      font-size: 0.75rem;
+    }
+
+    .param-output {
+      padding: 0.06rem 0.35rem;
+      font-size: 0.78rem;
+    }
+
+    .param-range {
+      height: 2rem;
+    }
+
+    .param-range-scale,
+    .param-hint {
+      display: none;
+    }
+
+    .transport-btn {
+      min-height: 2.25rem;
+      padding: 0.25rem 0.35rem;
+      font-size: 0.75rem;
+    }
+
+    .stage-readout {
+      font-size: 0.75rem;
+      line-height: 1.4;
+    }
+
+    .color-key {
+      font-size: 0.72rem;
+      line-height: 1.35;
+      gap: 0.15rem 0.5rem;
+    }
+
+    .assumption-note {
+      font-size: 0.62rem;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .telemetry-value {
+      font-size: 0.9rem;
+    }
+  }
+
+  @container (max-width: 340px) {
+    .param {
+      grid-template-columns: 4.4rem auto minmax(0, 1fr);
+      column-gap: 0.3rem;
+    }
+  }
+
+  @container (max-width: 280px) {
+    .param {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .param-range {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .transport-btn {
+      transition: none;
+    }
+  }
+</style>

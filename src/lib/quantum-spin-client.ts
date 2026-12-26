@@ -1,6 +1,5 @@
-import { measureSpin, precessSpin, spinProbabilities, type SpinAxis, type SpinState } from '../physics/quantum-spin';
-import type { HydrogenOrbital } from '../physics/hydrogen-orbitals';
-import { drawQuantumSpin } from '../sims/quantum-spin';
+import { measureSpin, precessSpin, sampleSternGerlachCascade, spinProbabilities, type SpinAxis, type SpinState } from '../physics/quantum-spin';
+import { drawSternGerlach } from '../sims/stern-gerlach';
 import { handleSegmentedKeydown } from './segmented-control';
 import { parseQuantumSpinState, serializeQuantumSpinState } from './quantum-spin-state';
 
@@ -18,21 +17,20 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
   const timeInput = query<HTMLInputElement>('[data-precession-time]');
   const axisGroup = query<HTMLElement>('[data-axis-group]');
   const presetGroup = query<HTMLElement>('[data-preset-group]');
-  const orbitalGroup = query<HTMLElement>('[data-orbital-group]');
   const axisButtons = Array.from(axisGroup.querySelectorAll<HTMLButtonElement>('[data-axis]'));
   const presetButtons = Array.from(presetGroup.querySelectorAll<HTMLButtonElement>('[data-preset]'));
-  const orbitalButtons = Array.from(orbitalGroup.querySelectorAll<HTMLButtonElement>('[data-orbital]'));
 
   let baseState: SpinState = { theta: Math.PI / 2, phi: Math.PI / 2 };
   let state: SpinState = { ...baseState };
   let elapsedNs = 0;
   const fieldTesla = 1e-3;
   let axis: SpinAxis = 'z';
-  let orbital: HydrogenOrbital = '1s';
+  let sequenceMode = false;
   let hits = 0;
   const outcomeCounts: Record<SpinAxis, { total: number; plus: number }> = {
     x: { total: 0, plus: 0 }, y: { total: 0, plus: 0 }, z: { total: 0, plus: 0 },
   };
+  const sequenceCounts = { total: 0, plus: 0 };
   let sequence = 'Single analyzer · current axis Z';
   let visible = false;
   let frame = 0;
@@ -42,7 +40,7 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
     if (visible && !frame) {
       frame = requestAnimationFrame(() => {
         frame = 0;
-        if (!destroyed) drawQuantumSpin(canvas, state, orbital, axis, outcomeCounts[axis]);
+        if (!destroyed) drawSternGerlach(canvas, state, axis, sequenceMode ? sequenceCounts : outcomeCounts[axis], sequenceMode, hits);
       });
     }
   }
@@ -66,24 +64,27 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
     query<HTMLOutputElement>('[data-prob-down]').value = z.down.toFixed(3);
     query<HTMLOutputElement>('[data-vn-entropy]').value = '0.000 bit';
     query<HTMLOutputElement>('[data-coherence]').value = `${coherence.toFixed(3)} bit`;
-    const axisCounts = outcomeCounts[axis];
+    const axisCounts = sequenceMode ? sequenceCounts : outcomeCounts[axis];
     query<HTMLOutputElement>('[data-clicks]').value = `${hits} total · ${axisCounts.plus}/${axisCounts.total} +${axis}`;
     query<HTMLOutputElement>('[data-eigenstate]').value = Math.abs(selectedAxis.up - 1) < 1e-9
       ? `+${axis.toUpperCase()} EIGENSTATE`
       : Math.abs(selectedAxis.up) < 1e-9 ? `−${axis.toUpperCase()} EIGENSTATE` : 'SUPERPOSITION';
     query<HTMLElement>('[data-sequence-status]').textContent = sequence;
+    query<HTMLElement>('[data-beam-axis]').textContent = sequenceMode ? 'Z → X → Z FILTER TRAIN' : `ANALYZER ${axis.toUpperCase()}`;
     const url = new URL(window.location.href);
-    serializeQuantumSpinState(url.searchParams, { spin: baseState, axis, elapsedNs, orbital });
+    serializeQuantumSpinState(url.searchParams, { spin: baseState, axis, elapsedNs });
     history.replaceState(null, '', url);
     scheduleDraw();
   }
 
   const onAngles = () => {
+    sequenceMode = false;
     baseState = { theta: Number(thetaInput.value) * degrees, phi: Number(phiInput.value) * degrees };
     state = precessSpin(baseState, elapsedNs * 1e-9, fieldTesla);
     sync();
   };
   const onTime = () => {
+    sequenceMode = false;
     elapsedNs = Number(timeInput.value);
     state = precessSpin(baseState, elapsedNs * 1e-9, fieldTesla);
     sync();
@@ -93,6 +94,7 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
   timeInput.addEventListener('input', onTime);
 
   const onAxisKey = (event: KeyboardEvent) => handleSegmentedKeydown(event, axisButtons, (button) => {
+    sequenceMode = false;
     axis = button.dataset.axis as SpinAxis;
     setSelected(axisButtons, button);
     sync();
@@ -100,6 +102,7 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
   const onAxisClick = (event: Event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-axis]');
     if (!button) return;
+    sequenceMode = false;
     axis = button.dataset.axis as SpinAxis;
     setSelected(axisButtons, button);
     sync();
@@ -125,20 +128,8 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
   presetGroup.addEventListener('keydown', onPresetKey);
   presetGroup.addEventListener('click', onPresetClick);
 
-  const onOrbitalSelect = (button: HTMLButtonElement) => {
-    orbital = button.dataset.orbital as HydrogenOrbital;
-    setSelected(orbitalButtons, button);
-    sync();
-  };
-  const onOrbitalKey = (event: KeyboardEvent) => handleSegmentedKeydown(event, orbitalButtons, onOrbitalSelect);
-  const onOrbitalClick = (event: Event) => {
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-orbital]');
-    if (button) onOrbitalSelect(button);
-  };
-  orbitalGroup.addEventListener('keydown', onOrbitalKey);
-  orbitalGroup.addEventListener('click', onOrbitalClick);
-
   const onMeasurement = () => {
+    sequenceMode = false;
     const result = measureSpin(state, axis);
     state = result.state;
     baseState = { ...state };
@@ -152,6 +143,7 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
     sync();
   };
   const onStream = () => {
+    sequenceMode = false;
     let plus = 0;
     for (let index = 0; index < 1000; index += 1) {
       if (measureSpin(state, axis).outcome === 1) plus += 1;
@@ -162,24 +154,27 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
     sync();
   };
   const onSequence = () => {
-    let finalPlus = 0;
-    for (let index = 0; index < 1000; index += 1) {
-      let prepared = state;
-      for (const measurementAxis of ['z', 'x', 'z'] as const) {
-        const result = measureSpin(prepared, measurementAxis);
-        outcomeCounts[measurementAxis].total += 1;
-        if (result.outcome === 1) outcomeCounts[measurementAxis].plus += 1;
-        prepared = result.state;
-      }
-      if (Math.cos(prepared.theta) > 0) finalPlus += 1;
-    }
-    hits += 3000;
-    sequence = `Z → X → Z · final +Z ${finalPlus}/1000 (${(finalPlus / 10).toFixed(1)}%)`;
+    const cascade = sampleSternGerlachCascade(state, 1000);
+    outcomeCounts.z.total += cascade.emitted + cascade.finalPlus + cascade.finalMinus;
+    outcomeCounts.z.plus += cascade.stage1Plus + cascade.finalPlus;
+    outcomeCounts.x.total += cascade.stage2Plus + cascade.stage2Minus;
+    outcomeCounts.x.plus += cascade.stage2Plus;
+    const transmitted = cascade.stage1Plus;
+    sequenceCounts.total = cascade.finalPlus + cascade.finalMinus;
+    sequenceCounts.plus = cascade.finalPlus;
+    hits += cascade.emitted + transmitted * 2;
+    sequenceMode = true;
+    sequence = transmitted > 0
+      ? `Z → X → Z · final +Z ${cascade.finalPlus}/${transmitted} (${(100 * cascade.finalPlus / transmitted).toFixed(1)}%)`
+      : 'Z → X → Z · no +Z atoms transmitted by stage 1';
     sync();
   };
   const onReset = () => {
+    sequenceMode = false;
     hits = 0;
     for (const counts of Object.values(outcomeCounts)) { counts.total = 0; counts.plus = 0; }
+    sequenceCounts.total = 0;
+    sequenceCounts.plus = 0;
     sequence = 'Single analyzer · current axis Z';
     sync();
   };
@@ -221,15 +216,12 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
   baseState = restored.spin;
   elapsedNs = restored.elapsedNs;
   axis = restored.axis;
-  orbital = restored.orbital;
   thetaInput.value = String(baseState.theta / degrees);
   phiInput.value = String(((baseState.phi % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI)) / degrees);
   timeInput.value = String(elapsedNs);
   state = precessSpin(baseState, elapsedNs * 1e-9, fieldTesla);
   const activeAxis = axisButtons.find((button) => button.dataset.axis === axis);
-  const activeOrbital = orbitalButtons.find((button) => button.dataset.orbital === orbital);
   if (activeAxis) setSelected(axisButtons, activeAxis);
-  if (activeOrbital) setSelected(orbitalButtons, activeOrbital);
   sync();
 
   const observer = new IntersectionObserver((entries) => {
@@ -259,8 +251,6 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
       axisGroup.removeEventListener('click', onAxisClick);
       presetGroup.removeEventListener('keydown', onPresetKey);
       presetGroup.removeEventListener('click', onPresetClick);
-      orbitalGroup.removeEventListener('keydown', onOrbitalKey);
-      orbitalGroup.removeEventListener('click', onOrbitalClick);
       measureButton.removeEventListener('click', onMeasurement);
       streamButton.removeEventListener('click', onStream);
       sequenceButton.removeEventListener('click', onSequence);

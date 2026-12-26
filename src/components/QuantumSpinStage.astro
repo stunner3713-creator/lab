@@ -1,18 +1,9 @@
----
-import SegmentedControl from './SegmentedControl.astro';
-import type { SegmentOption } from '../lib/segmented-control';
-const orbitals: SegmentOption[] = [
-  { value: '1s', label: '1s', title: 'Hydrogen 1s ground orbital', data: { 'data-orbital': '1s' } },
-  { value: '2pz', label: '2pᶻ', title: 'Hydrogen 2p z-axis orbital', data: { 'data-orbital': '2pz' } },
-  { value: '3dz2', label: '3dᶻ²', title: 'Hydrogen 3d z-squared orbital', data: { 'data-orbital': '3dz2' } },
-];
----
 <div class="spin-instrument">
   <div class="panel-heads">
     <div class="panel-head"><strong>BLOCH SPHERE STATE |ψ⟩</strong><span>θ · φ · spin-1/2</span></div>
-    <div class="panel-head orbital-head"><strong>HYDROGEN PROBABILITY DENSITY |ψₙₗₘ(r)|²</strong><SegmentedControl label="Orbital" labelId="orbital-mode-label" options={orbitals} selected="1s" groupData={{ 'data-orbital-group': '' }} /></div>
+    <div class="panel-head"><strong>STERN-GERLACH APPARATUS &amp; DETECTOR</strong><span data-beam-axis>ANALYZER Z</span></div>
   </div>
-  <canvas data-spin-canvas role="img" aria-label="Left: Bloch sphere spin state. Right: hydrogen orbital probability density cross-section; its orientation follows the Bloch vector as a display mapping only. Localized measurement outcome flashes are shown at the detector edge.">Enable JavaScript to view the spin and hydrogen orbital instrument.</canvas>
+  <canvas data-spin-canvas role="img" aria-label="Left: Bloch sphere spin state. Right: collimated silver atom beam, inhomogeneous Stern-Gerlach magnet, axis-dependent upper and lower paths, and two accumulating detector channels.">Enable JavaScript to view the Bloch sphere and Stern-Gerlach apparatus.</canvas>
 </div>
 <script>
   import { mountQuantumSpin } from '../lib/quantum-spin-client';
@@ -24,10 +15,9 @@ const orbitals: SegmentOption[] = [
   .spin-instrument { width:100%; height:100%; min-width:0; display:flex; flex-direction:column; background:var(--color-viewport); color:var(--color-text); font-family:var(--font-mono); }
   .panel-heads { display:grid; grid-template-columns:1fr 1fr; min-width:0; border-bottom:1px solid var(--color-border); }
   .panel-head { min-width:0; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:.25rem; padding:.35rem .65rem; color:var(--color-text-secondary); font-size:.62rem; letter-spacing:.035em; }
-  .panel-head:first-child { border-right:1px solid var(--color-border); }
   .panel-head strong { color:var(--color-text); font-weight:600; }
   .panel-head > span { white-space:nowrap; }
-  .orbital-head { border-left:1px solid var(--color-border); }
+  .panel-head:nth-child(2) { border-left:1px solid var(--color-border); }
   [data-spin-canvas] { display:block; flex:1; width:100%; min-height:0; }
   @media(max-width:640px) { .panel-head { padding:.28rem .4rem; gap:.15rem; font-size:.54rem; } .panel-head > span { font-size:.5rem; } }
 </style>

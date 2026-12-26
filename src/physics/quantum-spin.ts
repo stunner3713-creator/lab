@@ -65,3 +65,45 @@ export function sequentialProbabilities(state: SpinState, axes: readonly SpinAxi
   }
   return branches;
 }
+
+export interface SternGerlachCascadeResult {
+  emitted: number;
+  stage1Plus: number;
+  stage1Minus: number;
+  stage2Plus: number;
+  stage2Minus: number;
+  finalPlus: number;
+  finalMinus: number;
+}
+
+/** Sample a Z filter that transmits only +Z, then X and final Z analyzers. */
+export function sampleSternGerlachCascade(
+  state: SpinState,
+  emitted: number,
+  random: () => number = Math.random,
+): SternGerlachCascadeResult {
+  const result: SternGerlachCascadeResult = {
+    emitted: Math.max(0, Math.floor(emitted)),
+    stage1Plus: 0,
+    stage1Minus: 0,
+    stage2Plus: 0,
+    stage2Minus: 0,
+    finalPlus: 0,
+    finalMinus: 0,
+  };
+  for (let shot = 0; shot < result.emitted; shot += 1) {
+    const zFilter = measureSpin(state, 'z', random);
+    if (zFilter.outcome !== 1) {
+      result.stage1Minus += 1;
+      continue;
+    }
+    result.stage1Plus += 1;
+    const xAnalyzer = measureSpin(zFilter.state, 'x', random);
+    if (xAnalyzer.outcome === 1) result.stage2Plus += 1;
+    else result.stage2Minus += 1;
+    const finalZ = measureSpin(xAnalyzer.state, 'z', random);
+    if (finalZ.outcome === 1) result.finalPlus += 1;
+    else result.finalMinus += 1;
+  }
+  return result;
+}

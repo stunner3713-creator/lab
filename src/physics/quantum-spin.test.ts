@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blochVector, precessSpin, projectSpin, sequentialProbabilities, spinProbabilities } from './quantum-spin';
+import { blochVector, precessSpin, projectSpin, sampleSternGerlachCascade, sequentialProbabilities, spinProbabilities } from './quantum-spin';
 
 describe('spin-1/2 projective measurement', () => {
   it('returns Born probabilities for the parameterized state', () => {
@@ -28,5 +28,16 @@ describe('spin-1/2 projective measurement', () => {
     const state = precessSpin({ theta: Math.PI / 2, phi: 0 }, elapsed, field);
     expect(state.phi).toBeCloseTo(-Math.PI, 7);
     expect(state.theta).toBeCloseTo(Math.PI / 2, 12);
+  });
+
+  it('filters to +Z and restores a 50/50 final Z split after X', () => {
+    let seed = 41;
+    const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
+    const cascade = sampleSternGerlachCascade({ theta: 0, phi: 0 }, 4000, random);
+    expect(cascade.stage1Plus).toBe(4000);
+    expect(cascade.stage1Minus).toBe(0);
+    expect(cascade.stage2Plus + cascade.stage2Minus).toBe(4000);
+    expect(cascade.finalPlus / 4000).toBeCloseTo(0.5, 1);
+    expect(cascade.finalMinus / 4000).toBeCloseTo(0.5, 1);
   });
 });

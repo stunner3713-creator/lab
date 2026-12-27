@@ -3,6 +3,7 @@ import {
   formatProbability,
   superscript,
 } from '../data/petos-paradox';
+import { createLayoutRetry } from '../lib/canvas-stage';
 import type {
   PetosControlState,
   PetosParadoxController,
@@ -98,10 +99,11 @@ interface Scene {
 
 export interface PetosParadoxStageHandle {
   destroy(): void;
+  refresh(): void;
 }
 
 function noopHandle(): PetosParadoxStageHandle {
-  return { destroy() {} };
+  return { destroy() {}, refresh() {} };
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -974,10 +976,16 @@ export function mountPetosParadoxStage(
     rafId = 0;
   }
 
+  const layoutRetry = createLayoutRetry(resize);
+
   function resize(): void {
     const rect = canvas.getBoundingClientRect();
-    width = Math.max(1, rect.width);
-    height = Math.max(1, rect.height);
+    if (rect.width < 1 || rect.height < 1) {
+      layoutRetry.schedule();
+      return;
+    }
+    width = rect.width;
+    height = rect.height;
     const maxDpr = width < 768 ? 1.5 : 2;
     dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const pixelWidth = Math.max(1, Math.round(width * dpr));
@@ -1066,12 +1074,17 @@ export function mountPetosParadoxStage(
 
   return {
     destroy() {
+      layoutRetry.cancel();
       stopLoop();
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       document.removeEventListener('visibilitychange', onVisibilityChange);
       unsubscribeRunState();
       unsubscribeControls();
+    },
+    refresh() {
+      resize();
+      if (controls.playing) ensureLoop();
     },
   };
 }

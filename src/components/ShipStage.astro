@@ -71,17 +71,26 @@ const bottomTickPaths = {
   </div>
 </div>
 <script>
+  import { mountCanvasStage } from '../lib/canvas-stage';
   import { mountShipControls } from '../lib/ship-of-theseus-client';
   import { mountShipStage } from '../sims/ship-of-theseus';
+
   const root = document.querySelector<HTMLElement>('[data-explorable]');
   const canvas = root?.querySelector<HTMLCanvasElement>('[data-ship-canvas]');
   if (root && canvas) {
     const controller = mountShipControls(root);
-    const renderer = mountShipStage(canvas, controller);
-    window.addEventListener('pagehide', () => {
-      renderer.destroy();
-      controller.destroy();
-    }, { once: true });
+    mountCanvasStage({
+      canvas,
+      requiredTokens: [
+        '--color-viewport',
+        '--color-border-strong',
+        '--color-ship-ghost',
+        '--color-ship-original',
+        '--color-ship-replacement',
+      ],
+      mount: () => mountShipStage(canvas, controller),
+      onDestroy: () => controller.destroy(),
+    });
   }
 </script>
 <style>

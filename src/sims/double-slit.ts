@@ -1,4 +1,5 @@
 import { DOUBLE_SLIT_CONFIG } from '../data/double-slit';
+import { createLayoutRetry } from '../lib/canvas-stage';
 import type { DoubleSlitController } from '../lib/double-slit-client';
 import {
   densityModelFor,
@@ -114,6 +115,7 @@ export interface DoubleSlitStageOptions {
 
 export interface DoubleSlitStageHandle {
   destroy(): void;
+  refresh(): void;
 }
 
 function quantize(
@@ -134,7 +136,7 @@ function lerp(a: number, b: number, t: number): number {
 }
 
 function noopHandle(): DoubleSlitStageHandle {
-  return { destroy() {} };
+  return { destroy() {}, refresh() {} };
 }
 
 function roundedRectPath(
@@ -1294,10 +1296,16 @@ export function mountDoubleSlitStage(
     drawApparatusLabels();
   }
 
+  const layoutRetry = createLayoutRetry(resize);
+
   function resize(): void {
     const rect = canvas.getBoundingClientRect();
-    width = Math.max(1, rect.width);
-    height = Math.max(1, rect.height);
+    if (rect.width < 1 || rect.height < 1) {
+      layoutRetry.schedule();
+      return;
+    }
+    width = rect.width;
+    height = rect.height;
     const maxDpr = width < 768 ? 1.5 : 2;
     dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const pixelWidth = Math.max(1, Math.round(width * dpr));
@@ -1447,12 +1455,17 @@ export function mountDoubleSlitStage(
 
   return {
     destroy() {
+      layoutRetry.cancel();
       stop();
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       document.removeEventListener('visibilitychange', onVisibilityChange);
       unsubscribeRunState();
       unsubscribeControls();
+    },
+    refresh() {
+      resize();
+      if (controls.playing) start();
     },
   };
 }

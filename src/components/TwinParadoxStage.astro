@@ -79,6 +79,7 @@ const bottomTickPaths = {
 </div>
 
 <script>
+  import { mountCanvasStage } from '../lib/canvas-stage';
   import { mountTwinParadox } from '../lib/twin-paradox-client';
   import { mountTwinParadoxStage } from '../sims/twin-paradox';
 
@@ -89,8 +90,12 @@ const bottomTickPaths = {
 
   if (canvas && root) {
     const controller = mountTwinParadox(root);
-    const handle = mountTwinParadoxStage(canvas, controller);
-    window.addEventListener('pagehide', () => handle.destroy(), { once: true });
+    mountCanvasStage({
+      canvas,
+      requiredTokens: ['--color-accent', '--color-bg'],
+      mount: () => mountTwinParadoxStage(canvas, controller),
+      onDestroy: () => controller.destroy(),
+    });
   }
 </script>
 

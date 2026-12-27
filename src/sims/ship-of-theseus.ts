@@ -1,3 +1,4 @@
+import { createLayoutRetry } from '../lib/canvas-stage';
 import type { ShipController } from '../lib/ship-of-theseus-client';
 import { COMPONENT_COUNT, replacePart } from '../lib/ship-of-theseus-state';
 
@@ -86,7 +87,7 @@ export function mountShipStage(canvas: HTMLCanvasElement, controller: ShipContro
   };
   let width = 0;
   let height = 0;
-  let visible = false;
+  let visible = true;
   let destroyed = false;
   const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
 
@@ -211,7 +212,10 @@ export function mountShipStage(canvas: HTMLCanvasElement, controller: ShipContro
   const render = () => {
     if (!visible || destroyed) return;
     const bounds = canvas.getBoundingClientRect();
-    if (bounds.width < 1 || bounds.height < 1) return;
+    if (bounds.width < 1 || bounds.height < 1) {
+      layoutRetry.schedule();
+      return;
+    }
     const ratio = pixelRatio();
     if (width !== bounds.width || height !== bounds.height) {
       width = bounds.width;
@@ -227,6 +231,8 @@ export function mountShipStage(canvas: HTMLCanvasElement, controller: ShipContro
     drawShip({ x: shipLeft, y: topY, scale }, 'A', replaced);
     drawShip({ x: shipLeft, y: bottomY, scale }, 'B', replaced);
   };
+
+  const layoutRetry = createLayoutRetry(render);
 
   const resizeObserver = new ResizeObserver(render);
   resizeObserver.observe(canvas);
@@ -252,10 +258,18 @@ export function mountShipStage(canvas: HTMLCanvasElement, controller: ShipContro
   return {
     destroy() {
       destroyed = true;
+      layoutRetry.cancel();
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       unsubscribe();
       canvas.removeEventListener('click', click);
+    },
+    refresh() {
+      if (destroyed) return;
+      visible = true;
+      width = 0;
+      height = 0;
+      render();
     },
   };
 }

@@ -72,6 +72,7 @@ const bottomTickPaths = {
 </div>
 
 <script>
+  import { mountCanvasStage } from '../lib/canvas-stage';
   import { mountDoubleSlit } from '../lib/double-slit-client';
   import { mountDoubleSlitStage } from '../sims/double-slit';
 
@@ -80,8 +81,12 @@ const bottomTickPaths = {
 
   if (canvas && root) {
     const controller = mountDoubleSlit(root);
-    const handle = mountDoubleSlitStage(canvas, controller);
-    window.addEventListener('pagehide', () => handle.destroy(), { once: true });
+    mountCanvasStage({
+      canvas,
+      requiredTokens: ['--color-accent', '--color-bg'],
+      mount: () => mountDoubleSlitStage(canvas, controller),
+      onDestroy: () => controller.destroy(),
+    });
   }
 </script>
 

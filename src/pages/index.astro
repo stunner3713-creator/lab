@@ -125,6 +125,7 @@ const categoryCount = fields.reduce(
   </main>
 
   <script>
+    import { mountCanvasStage } from '../lib/canvas-stage';
     import { mountFieldTabs } from '../lib/field-tabs';
     import { mountHeroField } from '../sims/hero-field';
 
@@ -134,7 +135,13 @@ const categoryCount = fields.reduce(
 
     document
       .querySelectorAll<HTMLCanvasElement>('[data-hero-field]')
-      .forEach((canvas) => mountHeroField(canvas));
+      .forEach((canvas) => {
+        mountCanvasStage({
+          canvas,
+          requiredTokens: ['--color-accent'],
+          mount: () => mountHeroField(canvas),
+        });
+      });
   </script>
 </AppShell>
 

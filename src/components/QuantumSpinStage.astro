@@ -72,10 +72,24 @@ const bottomTickPaths = {
 </div>
 
 <script>
+  import { mountCanvasStage } from '../lib/canvas-stage';
   import { mountQuantumSpin } from '../lib/quantum-spin-client';
+
   const canvas = document.querySelector<HTMLCanvasElement>('[data-spin-canvas]');
   const root = canvas?.closest<HTMLElement>('[data-explorable]');
-  if (root && canvas) { const app = mountQuantumSpin(root, canvas); window.addEventListener('pagehide', app.destroy, { once: true }); }
+  if (root && canvas) {
+    mountCanvasStage({
+      canvas,
+      requiredTokens: [
+        '--color-viewport',
+        '--color-surface-raised',
+        '--color-border-instrument',
+        '--color-spin-plus',
+        '--color-spin-minus',
+      ],
+      mount: () => mountQuantumSpin(root, canvas),
+    });
+  }
 </script>
 
 <style>

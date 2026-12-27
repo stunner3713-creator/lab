@@ -47,7 +47,7 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
   };
   const outcomeEvents: Record<SpinAxis, (1 | -1)[]> = { x: [], y: [], z: [] };
   let sequence = 'Single analyzer · current axis Z';
-  let visible = false;
+  let visible = true;
   let frame = 0;
   let destroyed = false;
 
@@ -359,6 +359,12 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerEnd);
       canvas.removeEventListener('pointercancel', onPointerEnd);
+    },
+    refresh() {
+      if (destroyed) return;
+      visible = true;
+      lastFrameTime = 0;
+      scheduleDraw();
     },
   };
 }

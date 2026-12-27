@@ -81,6 +81,7 @@ const bottomTickPaths = {
 </div>
 
 <script>
+  import { mountCanvasStage } from '../lib/canvas-stage';
   import { mountPetosParadox } from '../lib/petos-paradox-client';
   import { mountPetosParadoxStage } from '../sims/petos-paradox';
 
@@ -91,8 +92,12 @@ const bottomTickPaths = {
 
   if (canvas && root) {
     const controller = mountPetosParadox(root);
-    const handle = mountPetosParadoxStage(canvas, controller);
-    window.addEventListener('pagehide', () => handle.destroy(), { once: true });
+    mountCanvasStage({
+      canvas,
+      requiredTokens: ['--color-accent', '--color-bg'],
+      mount: () => mountPetosParadoxStage(canvas, controller),
+      onDestroy: () => controller.destroy(),
+    });
   }
 </script>
 

@@ -231,6 +231,7 @@ export function drawQuantumStateAnalyzer(canvas: HTMLCanvasElement, state: SpinS
   const context = canvas.getContext('2d');
   if (!context) return;
   const rect = canvas.getBoundingClientRect();
+  if (rect.width < 1 || rect.height < 1) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const width = Math.max(1, Math.round(rect.width));
   const height = Math.max(1, Math.round(rect.height));

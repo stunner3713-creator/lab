@@ -1,4 +1,5 @@
 import { twinParadoxResult } from '../data/twin-paradox';
+import { createLayoutRetry } from '../lib/canvas-stage';
 import type {
   TwinParadoxControlState,
   TwinParadoxController,
@@ -81,10 +82,11 @@ interface Scene {
 
 export interface TwinParadoxStageHandle {
   destroy(): void;
+  refresh(): void;
 }
 
 function noopHandle(): TwinParadoxStageHandle {
-  return { destroy() {} };
+  return { destroy() {}, refresh() {} };
 }
 
 function roundedRectPath(
@@ -1355,10 +1357,16 @@ export function mountTwinParadoxStage(
     ctx.restore();
   }
 
+  const layoutRetry = createLayoutRetry(resize);
+
   function resize(): void {
     const rect = canvas.getBoundingClientRect();
-    width = Math.max(1, rect.width);
-    height = Math.max(1, rect.height);
+    if (rect.width < 1 || rect.height < 1) {
+      layoutRetry.schedule();
+      return;
+    }
+    width = rect.width;
+    height = rect.height;
     const maxDpr = width < 768 ? 1.5 : 2;
     dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const pixelWidth = Math.max(1, Math.round(width * dpr));
@@ -1473,12 +1481,17 @@ export function mountTwinParadoxStage(
 
   return {
     destroy() {
+      layoutRetry.cancel();
       stop();
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       document.removeEventListener('visibilitychange', onVisibilityChange);
       unsubscribeRunState();
       unsubscribeControls();
+    },
+    refresh() {
+      resize();
+      if (controls.playing && runState.v > 0) start();
     },
   };
 }

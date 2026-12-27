@@ -1,3 +1,9 @@
+import {
+  createLayoutRetry,
+  isCanvasLayoutReady,
+  type CanvasStageHandle,
+} from '../lib/canvas-stage';
+
 const TAU = Math.PI * 2;
 const MAX_PIXEL_RATIO = 2;
 const WAVE_MARGIN = 10;
@@ -80,15 +86,16 @@ export function heroWaveStage(width: number, height: number): HeroWaveStage {
  * handlers and never depends on the active field. With prefers-reduced-motion
  * it draws one static frame.
  */
-export function mountHeroField(canvas: HTMLCanvasElement): () => void {
+export function mountHeroField(canvas: HTMLCanvasElement): CanvasStageHandle {
+  const noop: CanvasStageHandle = { destroy() {}, refresh() {} };
   const maybeContext = canvas.getContext('2d', { alpha: true });
-  if (!maybeContext) return () => {};
+  if (!maybeContext) return noop;
   const ctx: CanvasRenderingContext2D = maybeContext;
 
   const styles = getComputedStyle(canvas);
   const accent = styles.getPropertyValue('--color-accent').trim();
   const neutral = styles.getPropertyValue('--color-muted').trim();
-  if (!accent) return () => {};
+  if (!accent) return noop;
   const colors = { accent, neutral: neutral || accent };
 
   const host = canvas.parentElement;
@@ -150,14 +157,15 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
     const rect = canvas.getBoundingClientRect();
     // If the stylesheet has not applied, the canvas is still an inline element
     // with its intrinsic 300x150 size. Writing a bitmap in that state would
-    // feed back into layout and grow the canvas, so wait for the strip styles.
+    // feed back into layout and grow the canvas, so wait for the strip styles
+    // and retry until a real laid-out box exists.
     const style = getComputedStyle(canvas);
-    if (style.display !== 'block') return;
-    const hostRect = host?.getBoundingClientRect();
+    const hostRect = host?.getBoundingClientRect() ?? null;
     if (
-      hostRect &&
-      (rect.width > hostRect.width + 1 || rect.height > hostRect.height + 1)
+      style.display !== 'block' ||
+      !isCanvasLayoutReady(rect, hostRect)
     ) {
+      layoutRetry.schedule();
       return;
     }
 
@@ -168,6 +176,9 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
     canvas.height = Math.max(1, Math.round(height * dpr));
     draw();
   }
+
+  let destroyed = false;
+  const layoutRetry = createLayoutRetry(resize);
 
   const FRAME_INTERVAL = 1000 / 60;
 
@@ -237,11 +248,20 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
   resize();
   start();
 
-  return () => {
-    stop();
-    resizeObserver.disconnect();
-    intersectionObserver.disconnect();
-    motionQuery.removeEventListener('change', onMotionChange);
-    document.removeEventListener('visibilitychange', onVisibilityChange);
+  return {
+    destroy() {
+      destroyed = true;
+      layoutRetry.cancel();
+      stop();
+      resizeObserver.disconnect();
+      intersectionObserver.disconnect();
+      motionQuery.removeEventListener('change', onMotionChange);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    },
+    refresh() {
+      if (destroyed) return;
+      resize();
+      start();
+    },
   };
 }

@@ -152,7 +152,7 @@ const categoryCount = fields.reduce(
     overflow: hidden;
     min-height: clamp(38rem, 100vh, 58rem);
     min-height: clamp(38rem, 100dvh, 58rem);
-    padding-block: clamp(1.5rem, 4vh, 2.75rem) clamp(4rem, 11vh, 7rem);
+    padding-block: clamp(1.5rem, 4vh, 2.75rem) clamp(7.5rem, 16vh, 11rem);
   }
 
   .hero-backdrop {
@@ -171,17 +171,10 @@ const categoryCount = fields.reduce(
     height: 100%;
   }
 
-  /* Fade the animation into the page background as the hero scrolls away. */
-  .hero-backdrop::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(to bottom, transparent 55%, var(--color-bg) 100%);
-  }
-
   .hero-inner {
     position: relative;
     z-index: 10;
+    align-self: flex-start;
     width: min(100% - 2.5rem, 72rem);
     margin-inline: auto;
   }
@@ -348,6 +341,12 @@ const categoryCount = fields.reduce(
     border-radius: 999px;
   }
 
+  @media (min-width: 1024px) {
+    .hero {
+      min-height: clamp(38rem, calc(100dvh - var(--app-header-height)), 58rem);
+    }
+  }
+
   @media (max-width: 1120px) {
     .hero-grid {
       grid-template-columns: minmax(0, 1fr);
@@ -375,7 +374,7 @@ const categoryCount = fields.reduce(
   @media (max-width: 600px) {
     .hero {
       min-height: 0;
-      padding-block: 1.25rem 3.5rem;
+      padding-block: 1.25rem clamp(7.5rem, 16vh, 9rem);
     }
 
     .hero-grid {

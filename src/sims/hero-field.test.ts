@@ -5,14 +5,14 @@ import {
   sampleHeroWave,
 } from './hero-field';
 
-const VIEWPORTS = [
-  { name: 'phone 360x780', width: 360, height: 860, contentBottom: 730 },
-  { name: 'phone 390x844', width: 390, height: 1000, contentBottom: 865 },
-  { name: 'tablet 768x1024', width: 753, height: 928, contentBottom: 726 },
-  { name: 'window 800x600', width: 785, height: 733, contentBottom: 613 },
-  { name: 'laptop 1440x800', width: 1137, height: 800, contentBottom: 585 },
-  { name: 'fullscreen 1920x1080', width: 1632, height: 928, contentBottom: 664 },
-  { name: 'fullscreen 2560x1440', width: 2048, height: 1000, contentBottom: 700 },
+const STRIPS = [
+  { name: 'phone 360', width: 360, height: 56 },
+  { name: 'phone 390', width: 390, height: 56 },
+  { name: 'tablet 768', width: 753, height: 56 },
+  { name: 'window 800', width: 785, height: 56 },
+  { name: 'laptop 1440', width: 1137, height: 100.8 },
+  { name: 'fullscreen 1920', width: 1632, height: 104 },
+  { name: 'fullscreen 2560', width: 2048, height: 104 },
 ];
 
 describe('hero wave rhythm', () => {
@@ -39,19 +39,26 @@ describe('hero wave rhythm', () => {
 });
 
 describe('hero wave stage', () => {
-  it.each(VIEWPORTS)('fits the whole wave band below content on $name', ({ width, height, contentBottom }) => {
-    const stage = heroWaveStage(width, height, contentBottom);
-    const bandTop = stage.centerY - stage.amplitude - stage.spread * 0.5;
-    const bandBottom = stage.centerY + stage.amplitude + stage.spread * 0.5;
+  it.each(STRIPS)('centers and fits the whole wave inside the strip on $name', ({ width, height }) => {
+    const stage = heroWaveStage(width, height);
+    const bandTop = stage.centerY - stage.amplitude - stage.spread * 0.48;
+    const bandBottom = stage.centerY + stage.amplitude + stage.spread * 0.48;
 
+    expect(stage.centerY).toBeCloseTo(height / 2, 5);
     expect(stage.amplitude).toBeGreaterThan(8);
-    expect(bandTop).toBeGreaterThanOrEqual(contentBottom);
+    expect(bandTop).toBeGreaterThanOrEqual(0);
     expect(bandBottom).toBeLessThanOrEqual(height);
   });
 
-  it('keeps more vertical room for the wave as space becomes available', () => {
-    const tight = heroWaveStage(785, 733, 613);
-    const roomy = heroWaveStage(1137, 800, 585);
-    expect(roomy.amplitude).toBeGreaterThan(tight.amplitude);
+  it('keeps more vertical room for the wave as the strip grows', () => {
+    const narrow = heroWaveStage(753, 56);
+    const roomy = heroWaveStage(1137, 100.8);
+    expect(roomy.amplitude).toBeGreaterThan(narrow.amplitude);
+  });
+
+  it('never depends on the active field, only on strip size', () => {
+    const twice = heroWaveStage(1137, 100.8);
+    const again = heroWaveStage(1137, 100.8);
+    expect(again).toEqual(twice);
   });
 });

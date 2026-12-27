@@ -7,7 +7,6 @@ export interface HeroWaveStage {
   centerY: number;
   amplitude: number;
   spread: number;
-  freeTop: number;
 }
 
 interface HeroWaveLine {
@@ -53,41 +52,33 @@ export function sampleHeroWave(
 }
 
 /**
- * Places the wave in the empty band below the hero content. The amplitude
- * shrinks on short or narrow viewports so the whole band always fits.
+ * Centers the wave inside its own strip between the field tabs and the hero
+ * heading. The strip has a fixed CSS height, so the stage never changes when
+ * the active field tab switches.
  */
-export function heroWaveStage(
-  width: number,
-  height: number,
-  contentBottom: number,
-): HeroWaveStage {
+export function heroWaveStage(width: number, height: number): HeroWaveStage {
+  const safeWidth = Math.max(1, width);
   const safeHeight = Math.max(1, height);
-  const freeTop = Math.min(Math.max(0, contentBottom), safeHeight);
-  const freeHeight = Math.max(1, safeHeight - freeTop);
-  const spread = Math.min(WAVE_SPREAD_MAX, freeHeight * 0.11);
-  const verticalBudget = freeHeight - 2 * spread - 2 * WAVE_MARGIN;
+  const spread = Math.min(WAVE_SPREAD_MAX, safeHeight * 0.26);
+  const verticalBudget =
+    (safeHeight - 2 * WAVE_MARGIN - spread * 0.96) / 2;
   const amplitude = Math.max(
     4,
-    Math.min(
-      width * 0.085,
-      safeHeight * 0.075,
-      64,
-      Math.max(4, verticalBudget / 2),
-    ),
+    Math.min(safeWidth * 0.085, safeHeight * 0.3, 56, Math.max(4, verticalBudget)),
   );
 
   return {
-    centerY: freeTop + freeHeight / 2,
+    centerY: safeHeight / 2,
     amplitude,
     spread,
-    freeTop,
   };
 }
 
 /**
- * Ambient wave band for the gallery hero. It sits behind the content, in the
- * clear strip below the catalog panel, and animates slowly with no pointer or
- * scroll handlers. With prefers-reduced-motion it draws one static frame.
+ * Ambient wave strip for the gallery hero, placed in flow between the field
+ * tabs and the hero grid. It animates slowly with no pointer or scroll
+ * handlers and never depends on the active field. With prefers-reduced-motion
+ * it draws one static frame.
  */
 export function mountHeroField(canvas: HTMLCanvasElement): () => void {
   const maybeContext = canvas.getContext('2d', { alpha: true });
@@ -100,30 +91,18 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
   if (!accent) return () => {};
   const colors = { accent, neutral: neutral || accent };
 
-  const hero = canvas.closest<HTMLElement>('.hero');
-  const heroInner = hero?.querySelector<HTMLElement>('.hero-inner') ?? null;
+  const host = canvas.parentElement;
   const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   let reduced = motionQuery.matches;
 
   let width = 1;
   let height = 1;
-  let contentBottom = 0;
   let time = 0;
   let rafId = 0;
   let last = 0;
   let nextFrameAt = 0;
   let running = false;
   let visible = true;
-
-  function measureContent(): void {
-    if (!heroInner) {
-      contentBottom = height * 0.72;
-      return;
-    }
-    const canvasRect = canvas.getBoundingClientRect();
-    const innerRect = heroInner.getBoundingClientRect();
-    contentBottom = innerRect.bottom - canvasRect.top;
-  }
 
   function draw(): void {
     ctx.setTransform(
@@ -136,7 +115,7 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
     );
     ctx.clearRect(0, 0, width, height);
 
-    const stage = heroWaveStage(width, height, contentBottom);
+    const stage = heroWaveStage(width, height);
     const cycles = heroWaveCycles(width);
     const step = Math.max(2, width / 480);
 
@@ -169,13 +148,12 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
 
   function resize(): void {
     const rect = canvas.getBoundingClientRect();
-    // If the stylesheet has not applied, the canvas still uses its intrinsic
-    // 300x150 layout size. Writing a bitmap larger than the hero in that state
-    // would feed back into layout and grow the canvas until the browser rejects
-    // it, so leave the default canvas alone until the hero styles are active.
+    // If the stylesheet has not applied, the canvas is still an inline element
+    // with its intrinsic 300x150 size. Writing a bitmap in that state would
+    // feed back into layout and grow the canvas, so wait for the strip styles.
     const style = getComputedStyle(canvas);
-    const hostRect = hero?.getBoundingClientRect();
-    if (style.position !== 'absolute') return;
+    if (style.display !== 'block') return;
+    const hostRect = host?.getBoundingClientRect();
     if (
       hostRect &&
       (rect.width > hostRect.width + 1 || rect.height > hostRect.height + 1)
@@ -188,7 +166,6 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
     const dpr = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
     canvas.width = Math.max(1, Math.round(width * dpr));
     canvas.height = Math.max(1, Math.round(height * dpr));
-    measureContent();
     draw();
   }
 
@@ -245,7 +222,7 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
 
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(canvas);
-  if (heroInner) resizeObserver.observe(heroInner);
+  if (host) resizeObserver.observe(host);
 
   const intersectionObserver = new IntersectionObserver(
     (entries) => {

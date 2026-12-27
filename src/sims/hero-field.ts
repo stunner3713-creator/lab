@@ -169,6 +169,20 @@ export function mountHeroField(canvas: HTMLCanvasElement): () => void {
 
   function resize(): void {
     const rect = canvas.getBoundingClientRect();
+    // If the stylesheet has not applied, the canvas still uses its intrinsic
+    // 300x150 layout size. Writing a bitmap larger than the hero in that state
+    // would feed back into layout and grow the canvas until the browser rejects
+    // it, so leave the default canvas alone until the hero styles are active.
+    const style = getComputedStyle(canvas);
+    const hostRect = hero?.getBoundingClientRect();
+    if (style.position !== 'absolute') return;
+    if (
+      hostRect &&
+      (rect.width > hostRect.width + 1 || rect.height > hostRect.height + 1)
+    ) {
+      return;
+    }
+
     width = Math.max(1, rect.width);
     height = Math.max(1, rect.height);
     const dpr = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);

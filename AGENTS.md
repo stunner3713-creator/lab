@@ -108,9 +108,16 @@ instrument sliders, canvases, or scientific readouts, and
    shared SegmentedControl; ARIA (`role="radiogroup"` / `role="radio"`,
    `aria-checked`), roving tabindex, arrow-key/Home/End keyboard navigation,
    visible focus, and WCAG AA contrast stay unchanged.
-7. **Scientific card below deck:** the scientific explanation/reference card goes
-   below the control deck.
-8. **Visual QA:** check 360px, 768px, 1280px and 1440x800 before every commit,
+7. **Scientific card below deck:** the scientific explanation card (takeaway,
+   what to try, what you are seeing, details) goes below the control deck, then
+   the scientific reference card (formulas, figure, notes, sources).
+8. **Standard control deck order:** every paradox uses the same deck structure
+   and DOM order — `.effect-banner` status, setup selectors, `.deck-params`
+   canonical sliders, transport + stage notes/key, then the live telemetry or
+   readout bank. No page-specific layout overrides in `SimulationLayout`;
+   experiment-specific variation stays in the stage/controls components. Full
+   contract: `.opencode/skills/scientific-ui-ux/SKILL.md`.
+9. **Visual QA:** check 360px, 768px, 1280px and 1440x800 before every commit,
    and report the viewport width and height in px and the deck's top position at
    1440x800. Layout work must not change the site shell, the physics formulas, or
    the canvas rendering logic.

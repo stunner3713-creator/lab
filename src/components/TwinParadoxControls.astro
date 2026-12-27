@@ -36,44 +36,6 @@ function formatParam(
     <span class="banner-tag" data-callout-tag>{initialBanner.tag}</span>
     <span class="banner-flow" data-callout-text>{initialBanner.text}</span>
   </div>
-
-  <div class="clock-bank" role="group" aria-label="Reunion clock readouts">
-    <div class="clock">
-      <span class="clock-label">Earth twin · T⊕</span>
-      <output class="clock-value" data-clock="earth" for="param-v param-L">
-        {initialReadouts.earth}
-      </output>
-      <span class="clock-sub" data-clock-si="earth">{initialReadouts.earthSi}</span>
-    </div>
-    <div class="clock">
-      <span class="clock-label">Traveller · τ</span>
-      <output class="clock-value" data-clock="traveller" for="param-v param-L">
-        {initialReadouts.traveller}
-      </output>
-      <span class="clock-sub" data-clock-si="traveller">
-        {initialReadouts.travellerSi}
-      </span>
-    </div>
-    <div class="clock">
-      <span class="clock-label" data-clock-label="difference">
-        Traveller younger by
-      </span>
-      <output class="clock-value" data-clock="difference" for="param-v param-L">
-        {initialReadouts.difference}
-      </output>
-      <span class="clock-sub" data-clock-si="difference">
-        {initialReadouts.differenceSi}
-      </span>
-    </div>
-    <div class="clock">
-      <span class="clock-label">Doppler period</span>
-      <output class="clock-value" data-clock="doppler" for="param-v">
-        {initialReadouts.doppler}
-      </output>
-      <span class="clock-sub">received ÷ emitted</span>
-    </div>
-  </div>
-
   <div class="deck-params" role="group" aria-label="Trip parameters">
     {
       TWIN_PARADOX_PARAMETERS.map((parameter) => {
@@ -123,7 +85,6 @@ function formatParam(
       })
     }
   </div>
-
   <div class="deck-secondary">
     <div class="signals-block">
       <span class="block-label" id="signals-label">Signal pulses</span>
@@ -173,6 +134,42 @@ function formatParam(
           Traveller worldline · amber
         </span>
       </div>
+    </div>
+  </div>
+  <div class="clock-bank" role="group" aria-label="Reunion clock readouts">
+    <div class="clock">
+      <span class="clock-label">Earth twin · T⊕</span>
+      <output class="clock-value" data-clock="earth" for="param-v param-L">
+        {initialReadouts.earth}
+      </output>
+      <span class="clock-sub" data-clock-si="earth">{initialReadouts.earthSi}</span>
+    </div>
+    <div class="clock">
+      <span class="clock-label">Traveller · τ</span>
+      <output class="clock-value" data-clock="traveller" for="param-v param-L">
+        {initialReadouts.traveller}
+      </output>
+      <span class="clock-sub" data-clock-si="traveller">
+        {initialReadouts.travellerSi}
+      </span>
+    </div>
+    <div class="clock">
+      <span class="clock-label" data-clock-label="difference">
+        Traveller younger by
+      </span>
+      <output class="clock-value" data-clock="difference" for="param-v param-L">
+        {initialReadouts.difference}
+      </output>
+      <span class="clock-sub" data-clock-si="difference">
+        {initialReadouts.differenceSi}
+      </span>
+    </div>
+    <div class="clock">
+      <span class="clock-label">Doppler period</span>
+      <output class="clock-value" data-clock="doppler" for="param-v">
+        {initialReadouts.doppler}
+      </output>
+      <span class="clock-sub">received ÷ emitted</span>
     </div>
   </div>
 </div>
@@ -242,7 +239,8 @@ function formatParam(
     gap: 0.45rem;
     min-width: 0;
     padding: 0.65rem 0.75rem;
-    border-bottom: 1px solid var(--color-border);
+    border-top: 1px solid var(--color-border);
+    border-bottom: 0;
   }
 
   .clock {
@@ -605,8 +603,8 @@ function formatParam(
       grid-template-columns: repeat(3, minmax(0, 1fr));
       grid-template-areas:
         'banner banner banner'
-        'clocks clocks clocks'
-        'params signals transport';
+        'params signals transport'
+        'clocks clocks clocks';
       align-items: stretch;
     }
 
@@ -631,6 +629,8 @@ function formatParam(
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 0.3rem;
       padding: 0.4rem 0.5rem;
+      border-top: 1px solid var(--color-border);
+      border-bottom: 0;
     }
 
     .clock {

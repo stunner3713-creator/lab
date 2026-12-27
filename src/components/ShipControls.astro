@@ -1,7 +1,21 @@
 ---
 import { DEFAULT_SHIP_STATE } from '../lib/ship-of-theseus-state';
 ---
-<div class="control-deck" data-control-deck>
+<div class="control-deck" data-control-deck data-regime="original">
+  <div
+    class="effect-banner"
+    data-callout
+    data-banner
+    data-regime="original"
+    role="status"
+    aria-live="polite"
+  >
+    <span class="banner-led" aria-hidden="true"></span>
+    <span class="banner-tag" data-ship-banner-tag>[0% OVERHAUL]</span>
+    <span class="banner-flow" data-ship-banner-text>
+      Ship A keeps all original matter · Ship B is an empty ghost frame
+    </span>
+  </div>
   <div class="deck-controls">
     <div class="deck-params" role="group" aria-label="Ship overhaul parameters">
       <label
@@ -78,6 +92,61 @@ import { DEFAULT_SHIP_STATE } from '../lib/ship-of-theseus-state';
     overflow: hidden;
   }
 
+  .effect-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+    padding: 0.65rem 0.75rem;
+    background: var(--color-viewport);
+    border-bottom: 1px solid var(--color-border);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    line-height: 1.4;
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .banner-led {
+    flex: 0 0 auto;
+    width: 0.42rem;
+    height: 0.42rem;
+    margin-top: 0.32rem;
+    border-radius: 50%;
+    background: var(--color-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 18%, transparent);
+  }
+
+  .effect-banner[data-regime='original'] .banner-led {
+    background: var(--color-text-secondary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-text-secondary) 16%, transparent);
+  }
+
+  .effect-banner[data-regime='complete'] .banner-led {
+    background: var(--color-phosphor-cyan);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-phosphor-cyan) 18%, transparent);
+  }
+
+  .banner-tag {
+    flex: 0 0 auto;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--color-accent);
+  }
+
+  .effect-banner[data-regime='original'] .banner-tag {
+    color: var(--color-text-secondary);
+  }
+
+  .effect-banner[data-regime='complete'] .banner-tag {
+    color: var(--color-phosphor-cyan);
+  }
+
+  .banner-flow {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--color-text);
+  }
+
   .deck-controls {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -100,7 +169,7 @@ import { DEFAULT_SHIP_STATE } from '../lib/ship-of-theseus-state';
 
   .param {
     display: grid;
-    grid-template-columns: 5.1rem auto minmax(0, 1fr);
+    grid-template-columns: 6.8rem auto minmax(0, 1fr);
     align-items: center;
     column-gap: 0.4rem;
     row-gap: 0.16rem;
@@ -328,6 +397,20 @@ import { DEFAULT_SHIP_STATE } from '../lib/ship-of-theseus-state';
   }
 
   @media (min-width: 1024px) {
+    .effect-banner {
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.42rem 0.6rem;
+      font-size: 0.75rem;
+      line-height: 1.4;
+    }
+
+    .banner-led {
+      width: 0.4rem;
+      height: 0.4rem;
+      margin-top: 0;
+    }
+
     .deck-controls {
       grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
     }
@@ -344,7 +427,7 @@ import { DEFAULT_SHIP_STATE } from '../lib/ship-of-theseus-state';
     }
 
     .param {
-      grid-template-columns: 4.6rem auto minmax(0, 1fr);
+      grid-template-columns: 6.8rem auto minmax(0, 1fr);
       min-height: 2.15rem;
       column-gap: 0.35rem;
       row-gap: 0;
@@ -368,7 +451,7 @@ import { DEFAULT_SHIP_STATE } from '../lib/ship-of-theseus-state';
 
   @container (max-width: 340px) {
     .param {
-      grid-template-columns: 4.7rem auto minmax(0, 1fr);
+      grid-template-columns: 7.2rem auto minmax(0, 1fr);
       column-gap: 0.3rem;
     }
   }

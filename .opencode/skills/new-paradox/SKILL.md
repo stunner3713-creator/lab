@@ -116,10 +116,14 @@ order: 1
 - Use the shared `src/components/SegmentedControl.astro` for every discrete
   segmented selector (source regime, slit count, which-way detector, etc.); never
   write bespoke segmented selector markup or CSS.
-- Follow Instrument Layout Standard v2: full-width viewport (never side by side
-  with controls), compact control deck directly below it (multi-column desktop,
-  single column mobile), scientific card below the deck, 32-36px desktop
-  controls and >=44px touch targets on mobile/tablet.
+- Follow Instrument Layout Standard v2 and the Standardized Paradox Page Layout
+  in `.opencode/skills/scientific-ui-ux/SKILL.md`: full-width viewport (never
+  side by side with controls), compact control deck directly below it
+  (`.effect-banner` -> setup selectors -> `.deck-params` -> transport/notes ->
+  telemetry bank), explanation card then scientific reference card, 32-36px
+  desktop controls and >=44px touch targets on mobile/tablet. Use the shared
+  `.control-deck`, `.effect-banner`, `.transport-btn`, `.param` and
+  `.param-range` patterns rather than a new deck skin.
 - Mobile first and accessible: semantic roles/aria states, roving tabindex and
   arrow keys for radio groups, status live region, canvas `role="img"` and
   aria label, reduced-motion handling, no overflow at 360px.

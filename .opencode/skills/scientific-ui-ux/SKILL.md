@@ -231,6 +231,51 @@ column-gap: 0.35rem; row-gap: 0;`; `.param-range` height becomes `2rem`;
 tooltip). Narrow containers (`@container (max-width: 340px)` / `280px`) follow
 the DoubleSlit breakpoints so the slider row never overflows.
 
+## Standardized Paradox Page Layout (Mandatory)
+
+Every available paradox page renders through `src/layouts/SimulationLayout.astro`
+in the same vertical order. Do not add page-specific layout overrides
+(`ship-of-theseus-frame`, `ship-of-theseus-body`, etc.) in the layout; keep
+experiment-specific variation inside the stage or controls components.
+
+1. **Experiment header:** relative `Gallery` backlink, discipline/category
+   breadcrumb, H1, and one-line summary. At 1440x800 this stays within ~120px
+   above the viewport.
+2. **Stage viewport:** the shared `.stage-frame` — full content width, 1px
+   bezel, 12px radius, `max-height: 60vh`, centered. Every stage uses the same
+   instrument chassis:
+   - `.hardware-bar` with LED status, `INSTRUMENT // … v1.0` id, and live
+     hardware readouts (active settings/units);
+   - `.viewport` in deep obsidian containing the canvas (absolute, full fill)
+     plus top/bottom ruler ticks where the apparatus uses them.
+   Stage-specific aspect ratios may vary inside the `60vh` budget only when the
+   renderer needs it (e.g. stacked spin panels at narrow widths); canvas
+   rendering logic stays independent of the deck.
+3. **Control deck directly below the viewport** (`.stage-controls`, never side
+   by side). Every paradox uses the same `.control-deck` structure and DOM order,
+   so on mobile the sections also stack in this order:
+   1. `.effect-banner` (LED + regime tag + plain-language state text, `role="status"`)
+   2. setup selectors (segmented controls / species / source / configuration)
+   3. `.deck-params` — canonical Standard Sliders (when the experiment has
+      numeric parameters)
+   4. `.deck-secondary` or `.transport-wrap` — transport/action buttons,
+      precession or signal toggles, live stage readout, color key, assumptions
+   5. live telemetry/readout bank (`.telemetry-bank` / `.clock-bank`; Ship uses
+      the same three-cell readout row for its identity comparison)
+   Desktop decks are compact multi-column grids (3–4 tracks, 32–36px controls,
+   labels/output/slider on one line); mobile stacks single-column with >=44px
+   touch targets. Same kinds of information therefore always share a location
+   (status top, controls middle, telemetry bottom).
+4. **Explanation card** (`.explanation`): takeaway, "What to try", "What you
+   are seeing", then collapsible details. Always above the reference card.
+5. **Scientific reference card** (`.reference`): kicker, heading, state-aware
+   KaTeX formulas, optional figure, model notes/approximations, sources.
+
+All paradox controls share the canonical typography, borders, `.effect-banner`,
+`.transport-btn`, `.param` and `.param-range` treatments. Size/formatting
+details may differ only where the physics demands it (units, decimals, number
+of parameters, extra key or telemetry cell); do not invent a new deck skin.
+
 ## Anti-Slop Render Rule
 
 - **No random noisy particle clouds, random dot fields, or decorative

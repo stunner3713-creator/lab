@@ -25,6 +25,34 @@ const initialCopyContext = speciesCopyContext(DEFAULT_RUN_STATE.species);
   data-species={DEFAULT_RUN_STATE.species}
   data-copies={String(DEFAULT_RUN_STATE.copies)}
 >
+  <div
+    class="effect-banner"
+    data-callout
+    data-banner
+    data-regime={initialBanner.regime}
+    role="status"
+    aria-live="polite"
+  >
+    <span class="banner-led" aria-hidden="true"></span>
+    <span class="banner-tag" data-callout-tag>{initialBanner.tag}</span>
+    <span class="banner-flow" data-callout-text>{initialBanner.text}</span>
+  </div>
+  <div class="species-block">
+    <SegmentedControl
+      label="Species preset"
+      labelId="species-label"
+      options={SPECIES_OPTIONS}
+      selected={DEFAULT_RUN_STATE.species}
+      groupData={{ 'data-species-group': 'true' }}
+    />
+    <p class="species-badge" data-species-badge>
+      <span class="species-badge-key">TP53 PRESET</span>
+      <span data-species-badge-text>{initialCopyContext}</span>
+    </p>
+    <p class="species-facts" data-species-facts>
+      {initialModel.speciesFacts} · effective μ {initialModel.effectiveRate}
+    </p>
+  </div>
   <div class="deck-params" role="group" aria-label="Tumour suppression parameters">
     {
       PETOS_PARADOX_PARAMETERS.map((parameter) => {
@@ -96,76 +124,6 @@ const initialCopyContext = speciesCopyContext(DEFAULT_RUN_STATE.species);
       })
     }
   </div>
-
-  <div
-    class="effect-banner"
-    data-callout
-    data-banner
-    data-regime={initialBanner.regime}
-    role="status"
-    aria-live="polite"
-  >
-    <span class="banner-led" aria-hidden="true"></span>
-    <span class="banner-tag" data-callout-tag>{initialBanner.tag}</span>
-    <span class="banner-flow" data-callout-text>{initialBanner.text}</span>
-  </div>
-
-  <div class="species-block">
-    <SegmentedControl
-      label="Species preset"
-      labelId="species-label"
-      options={SPECIES_OPTIONS}
-      selected={DEFAULT_RUN_STATE.species}
-      groupData={{ 'data-species-group': 'true' }}
-    />
-    <p class="species-badge" data-species-badge>
-      <span class="species-badge-key">TP53 PRESET</span>
-      <span data-species-badge-text>{initialCopyContext}</span>
-    </p>
-    <p class="species-facts" data-species-facts>
-      {initialModel.speciesFacts} · effective μ {initialModel.effectiveRate}
-    </p>
-  </div>
-
-  <div class="telemetry-bank" role="group" aria-label="Live tissue telemetry">
-    <div class="telemetry">
-      <span class="telemetry-label">Total cells · N</span>
-      <output class="telemetry-value" data-telemetry="cells">
-        {initialCopy.cellsValue}
-      </output>
-      <span class="telemetry-sub" data-telemetry="cells-sub">
-        {initialCopy.cellsSub}
-      </span>
-    </div>
-    <div class="telemetry">
-      <span class="telemetry-label">Active mutations</span>
-      <output class="telemetry-value" data-telemetry="mutations">
-        {initialCopy.mutationsValue}
-      </output>
-      <span class="telemetry-sub" data-telemetry="mutations-sub">
-        {initialCopy.mutationsSub}
-      </span>
-    </div>
-    <div class="telemetry">
-      <span class="telemetry-label">Apoptosis rate</span>
-      <output class="telemetry-value" data-telemetry="apoptosis">
-        {initialCopy.apoptosisValue}
-      </output>
-      <span class="telemetry-sub" data-telemetry="apoptosis-sub">
-        {initialCopy.apoptosisSub}
-      </span>
-    </div>
-    <div class="telemetry">
-      <span class="telemetry-label">Observed cancer probability</span>
-      <output class="telemetry-value" data-telemetry="risk">
-        {initialCopy.riskValue}
-      </output>
-      <span class="telemetry-sub" data-telemetry="risk-sub">
-        {initialCopy.riskSub}
-      </span>
-    </div>
-  </div>
-
   <div class="transport-wrap">
     <div class="transport" role="group" aria-label="Simulation transport">
       <button
@@ -216,6 +174,44 @@ const initialCopyContext = speciesCopyContext(DEFAULT_RUN_STATE.species);
       5 rate-limiting stages · exponential TP53 mitigation · fitted effective
       rates
     </p>
+  </div>
+  <div class="telemetry-bank" role="group" aria-label="Live tissue telemetry">
+    <div class="telemetry">
+      <span class="telemetry-label">Total cells · N</span>
+      <output class="telemetry-value" data-telemetry="cells">
+        {initialCopy.cellsValue}
+      </output>
+      <span class="telemetry-sub" data-telemetry="cells-sub">
+        {initialCopy.cellsSub}
+      </span>
+    </div>
+    <div class="telemetry">
+      <span class="telemetry-label">Active mutations</span>
+      <output class="telemetry-value" data-telemetry="mutations">
+        {initialCopy.mutationsValue}
+      </output>
+      <span class="telemetry-sub" data-telemetry="mutations-sub">
+        {initialCopy.mutationsSub}
+      </span>
+    </div>
+    <div class="telemetry">
+      <span class="telemetry-label">Apoptosis rate</span>
+      <output class="telemetry-value" data-telemetry="apoptosis">
+        {initialCopy.apoptosisValue}
+      </output>
+      <span class="telemetry-sub" data-telemetry="apoptosis-sub">
+        {initialCopy.apoptosisSub}
+      </span>
+    </div>
+    <div class="telemetry">
+      <span class="telemetry-label">Observed cancer probability</span>
+      <output class="telemetry-value" data-telemetry="risk">
+        {initialCopy.riskValue}
+      </output>
+      <span class="telemetry-sub" data-telemetry="risk-sub">
+        {initialCopy.riskSub}
+      </span>
+    </div>
   </div>
 </div>
 
@@ -531,6 +527,7 @@ const initialCopyContext = speciesCopyContext(DEFAULT_RUN_STATE.species);
     min-width: 0;
     padding: 0.65rem 0.75rem;
     background: var(--color-bg);
+    border-bottom: 1px solid var(--color-border);
   }
 
   .transport {
@@ -670,9 +667,9 @@ const initialCopyContext = speciesCopyContext(DEFAULT_RUN_STATE.species);
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       grid-template-areas:
-        'params params params'
         'banner banner banner'
-        'species species transport'
+        'species species species'
+        'params params transport'
         'telemetry telemetry telemetry';
       align-items: stretch;
     }
@@ -727,7 +724,7 @@ const initialCopyContext = speciesCopyContext(DEFAULT_RUN_STATE.species);
       justify-content: center;
       gap: 0.35rem;
       padding: 0.45rem 0.55rem;
-      border-right: 1px solid var(--color-border);
+      border-right: 0;
       border-bottom: 1px solid var(--color-border);
     }
 
@@ -751,7 +748,7 @@ const initialCopyContext = speciesCopyContext(DEFAULT_RUN_STATE.species);
       grid-area: params;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      justify-content: center;
+      align-content: center;
       gap: 0.35rem 0.9rem;
       padding: 0.45rem 0.55rem;
       border-right: 0;
@@ -763,13 +760,25 @@ const initialCopyContext = speciesCopyContext(DEFAULT_RUN_STATE.species);
       gap: 0.3rem;
       padding: 0.45rem 0.55rem;
       border-bottom: 1px solid var(--color-border);
+      border-left: 1px solid var(--color-border);
     }
 
     .param {
-      grid-template-columns: minmax(0, 1fr) auto;
-      min-height: 2.25rem;
+      grid-template-columns: 8rem auto minmax(0, 1fr);
+      min-height: 2.15rem;
       column-gap: 0.35rem;
       row-gap: 0;
+    }
+
+    .param-range {
+      grid-column: 3;
+      height: 2rem;
+    }
+
+    .param-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .param-symbol {

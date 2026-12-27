@@ -18,61 +18,738 @@ const presets: SegmentOption[] = [
   { value: 'custom', label: 'Custom', title: 'Keep the state set by the angle controls', data: { 'data-preset': 'custom' } },
 ];
 ---
-<div class="spin-deck" data-spin-deck>
-  <section class="control-row prepare-row" aria-label="Quantum state preparation">
-    <SegmentedControl label="Prepare state" labelId="spin-preset-label" options={presets} selected="equal" class="preset-segments" groupData={{ 'data-preset-group': '' }} />
-    <div class="angle-row" role="group" aria-label="Spin state angles">
-      <label class="angle-control"><span>Polar angle θ <output data-theta-readout>90.0°</output></span><input data-angle="theta" type="range" min="0" max="180" step="1" value="90" aria-label="Polar angle theta in degrees" /></label>
-      <label class="angle-control"><span>Phase φ <output data-phi-readout>90.0°</output></span><input data-angle="phi" type="range" min="0" max="360" step="0.1" value="90" aria-label="Phase angle phi in degrees" /></label>
-      <div class="angle-control precession-control" title="Live Larmor evolution in a uniform Bz = 100 pT field"><span>Precession τ <output data-time-readout>0.000 s</output></span><button type="button" data-action="precession" aria-pressed="false">Play</button></div>
-    </div>
-  </section>
 
-  <section class="control-row measure-row" aria-label="Measurement and analysis">
-    <SegmentedControl label="Analyzer axis" labelId="spin-axis-label" options={axes} selected="z" groupData={{ 'data-axis-group': '' }} />
-    <div class="action-stack">
-      <div class="action-row" role="group" aria-label="Measurement actions">
-        <button type="button" data-action="measure" title="Trigger one projective spin measurement">Trigger measurement</button>
-        <button type="button" data-action="stream" title="Measure 1000 independently prepared states">Stream 1000×</button>
-        <button type="button" data-action="sequence" title="Measure Z, then X, then Z for 1000 independently prepared states">Run Z → X → Z train</button>
-        <button type="button" data-action="reset" title="Clear accumulated detector events">Reset</button>
+<div class="control-deck" data-control-deck data-spin-deck>
+  <div
+    class="effect-banner"
+    data-callout
+    data-banner
+    data-regime="superposition"
+    role="status"
+    aria-live="polite"
+  >
+    <span class="banner-led" aria-hidden="true"></span>
+    <span class="banner-tag" data-spin-banner-tag>[SUPERPOSITION]</span>
+    <span class="banner-flow" data-spin-banner-text>
+      Axis Z · P+ 0.500 / P− 0.500
+    </span>
+  </div>
+
+  <div class="deck-setup">
+    <div class="deck-preset">
+      <SegmentedControl
+        label="Prepare state"
+        labelId="spin-preset-label"
+        options={presets}
+        selected="equal"
+        class="preset-segments"
+        groupData={{ 'data-preset-group': '' }}
+      />
+    </div>
+    <div class="deck-axis">
+      <SegmentedControl
+        label="Analyzer axis"
+        labelId="spin-axis-label"
+        options={axes}
+        selected="z"
+        groupData={{ 'data-axis-group': '' }}
+      />
+    </div>
+  </div>
+
+  <div class="deck-params" role="group" aria-label="Spin state angles">
+    <label
+      class="param"
+      data-param-row="theta"
+      title="Polar angle θ — orientation of the Bloch vector from +Z. Range 0–180°."
+    >
+      <span class="param-head">
+        <span class="param-symbol" aria-hidden="true">θ</span>
+        <span class="param-name">Polar angle</span>
+      </span>
+      <output class="param-output" data-theta-readout for="spin-param-theta">90.0°</output>
+      <input
+        id="spin-param-theta"
+        class="param-range"
+        data-angle="theta"
+        type="range"
+        min="0"
+        max="180"
+        step="1"
+        value="90"
+        aria-label="Polar angle theta in degrees"
+      />
+      <span class="param-range-scale" aria-hidden="true">
+        <span>0°</span>
+        <span>180°</span>
+      </span>
+      <span class="param-hint">Bloch polar angle θ measured from +Z.</span>
+    </label>
+
+    <label
+      class="param"
+      data-param-row="phi"
+      title="Phase φ — azimuth of the Bloch vector about Z. Range 0–360°."
+    >
+      <span class="param-head">
+        <span class="param-symbol" aria-hidden="true">φ</span>
+        <span class="param-name">Phase</span>
+      </span>
+      <output class="param-output" data-phi-readout for="spin-param-phi">90.0°</output>
+      <input
+        id="spin-param-phi"
+        class="param-range"
+        data-angle="phi"
+        type="range"
+        min="0"
+        max="360"
+        step="0.1"
+        value="90"
+        aria-label="Phase angle phi in degrees"
+      />
+      <span class="param-range-scale" aria-hidden="true">
+        <span>0°</span>
+        <span>360°</span>
+      </span>
+      <span class="param-hint">Relative phase φ about the Z axis.</span>
+    </label>
+  </div>
+
+  <div class="deck-secondary">
+    <div class="precession-block">
+      <span class="block-label">Larmor precession · Bz = 100 pT</span>
+      <div class="precession-row">
+        <output class="clock-value" data-time-readout>0.000 s</output>
+        <button
+          type="button"
+          class="transport-btn"
+          data-action="precession"
+          aria-pressed="false"
+          title="Play or pause live Larmor precession in a uniform Bz = 100 pT field"
+        >
+          Play
+        </button>
       </div>
-      <p class="sequence-explanation" data-sequence-explanation hidden aria-live="polite">Ideal: Prepared |↑z⟩ → Measured X (|±x⟩) → Final Z, 50:50 |↑z⟩ / |↓z⟩ (non-commuting X erases prior Z preparation).</p>
     </div>
-  </section>
 
-  <section class="telemetry-grid" aria-label="Quantum state telemetry" aria-live="polite" role="status">
-    <div class="telemetry-readout"><h3>Born probabilities</h3><p data-prob-up-label>P(|↑z⟩) <output data-prob-up>0.500</output></p><p data-prob-down-label>P(|↓z⟩) <output data-prob-down>0.500</output></p></div>
-    <div class="telemetry-readout"><h3>Entropy / coherence</h3><p>Sᵥₙ(ρ) <output data-vn-entropy>0.000 bit</output></p><p>Cᶻ (pure state) <output data-coherence>1.000 bit</output></p></div>
-    <div class="telemetry-readout"><h3>Detector counts</h3><p>Clicks <output data-clicks>0 · +z 0 / −z 0</output></p><p>Accumulated outcomes</p></div>
-    <div class="telemetry-readout"><h3>Measured state</h3><p data-eigenstate>SUPERPOSITION</p><p class="sequence-status" data-sequence-status>Single analyzer · current axis Z</p></div>
+    <div class="transport action-row" role="group" aria-label="Measurement actions">
+      <button type="button" class="transport-btn" data-action="measure" title="Trigger one projective spin measurement">Measure</button>
+      <button type="button" class="transport-btn" data-action="stream" title="Measure 1000 independently prepared states">Stream 1000×</button>
+      <button type="button" class="transport-btn" data-action="sequence" title="Measure Z, then X, then Z for 1000 independently prepared states">Run Z→X→Z</button>
+      <button type="button" class="transport-btn" data-action="reset" title="Clear accumulated detector events">Reset</button>
+    </div>
+
+    <p class="sequence-explanation" data-sequence-explanation hidden aria-live="polite">
+      Ideal: Prepared |↑z⟩ → Measured X (|±x⟩) → Final Z, 50:50 |↑z⟩ / |↓z⟩ (non-commuting X erases prior Z preparation).
+    </p>
+  </div>
+
+  <section class="telemetry-bank" aria-label="Quantum state telemetry" aria-live="polite" role="status">
+    <div class="telemetry">
+      <span class="telemetry-label">Born probabilities</span>
+      <span class="telemetry-value telemetry-split" data-prob-up-label>P(|↑z⟩) <output data-prob-up>0.500</output></span>
+      <span class="telemetry-value telemetry-split" data-prob-down-label>P(|↓z⟩) <output data-prob-down>0.500</output></span>
+    </div>
+    <div class="telemetry">
+      <span class="telemetry-label">Entropy / coherence</span>
+      <span class="telemetry-line">Sᵥₙ(ρ) <output data-vn-entropy>0.000 bit</output></span>
+      <span class="telemetry-line">Cᶻ (pure state) <output data-coherence>1.000 bit</output></span>
+    </div>
+    <div class="telemetry">
+      <span class="telemetry-label">Detector counts</span>
+      <output class="telemetry-value" data-clicks>0 · +z 0 / −z 0</output>
+      <span class="telemetry-sub">Accumulated outcomes</span>
+    </div>
+    <div class="telemetry">
+      <span class="telemetry-label">Measured state</span>
+      <span class="telemetry-value" data-eigenstate>SUPERPOSITION</span>
+      <span class="telemetry-sub" data-sequence-status>Single analyzer · current axis Z</span>
+    </div>
   </section>
 </div>
 
 <style>
-  .spin-deck{width:100%;padding:.7rem;background:var(--color-surface);border:1px solid var(--color-border);border-radius:12px;display:grid;gap:.7rem;min-width:0}
-  .control-row{display:grid;align-items:end;gap:1rem;min-width:0}
-  .prepare-row{grid-template-columns:minmax(0,1.08fr) minmax(0,1.2fr)}
-  .angle-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;min-width:0}
-  .angle-control{display:grid;grid-template-rows:auto auto;gap:.18rem;min-width:0;padding:.3rem .5rem;background:var(--color-bg);border:1px solid var(--color-border);border-radius:6px;color:var(--color-text-secondary);font:600 .64rem var(--font-mono)}
-  .angle-control span{display:flex;justify-content:space-between;gap:.3rem;white-space:nowrap}
-  .angle-control output{color:var(--color-accent);font-variant-numeric:tabular-nums}
-  .angle-control input{width:100%;min-width:0;accent-color:var(--color-accent)}
-  .precession-control button{justify-self:start;min-width:4rem;min-height:1.55rem;padding:.1rem .5rem;border:1px solid var(--color-border-strong);border-radius:4px;background:var(--color-surface-raised);color:var(--color-text);font:600 .64rem var(--font-mono);cursor:pointer}
-  .precession-control button[aria-pressed="true"]{border-color:var(--color-accent);color:var(--color-accent)}
-  .measure-row{grid-template-columns:minmax(12rem,.7fr) minmax(0,1.8fr);align-items:end;padding-top:.65rem;border-top:1px solid var(--color-border)}
-  .action-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.45rem;min-width:0}
-  .action-stack{display:grid;gap:.3rem;min-width:0}
-  .action-row button{min-width:0;min-height:2.25rem;padding:.35rem .5rem;border:1px solid var(--color-border-strong);border-radius:6px;background:var(--color-bg);color:var(--color-text);font:600 .66rem var(--font-mono);cursor:pointer}
-  .action-row button:hover{border-color:var(--color-accent);color:var(--color-accent)}
-  .telemetry-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--color-border);padding-top:.6rem}
-  .telemetry-readout{min-width:0;padding:.1rem .75rem;border-right:1px solid var(--color-border);font: .66rem var(--font-mono);font-variant-numeric:tabular-nums}
-  .telemetry-readout:first-child{padding-left:.2rem}.telemetry-readout:last-child{padding-right:.1rem;border-right:0}
-  .telemetry-readout h3{margin:0 0 .35rem;color:var(--color-text-secondary);font:600 .58rem var(--font-mono);letter-spacing:.06em;text-transform:uppercase}
-  .telemetry-readout p{display:flex;justify-content:space-between;gap:.3rem;margin:0;color:var(--color-text);line-height:1.55}
-  .telemetry-readout output{white-space:nowrap;color:var(--color-accent)}
-  .sequence-status{display:block!important;color:var(--color-muted)!important;font-size:.57rem;line-height:1.4!important}
-  .sequence-explanation{margin:0;color:var(--color-text-secondary);font:500 .54rem/1.45 var(--font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
-  @media(max-width:900px){.prepare-row{grid-template-columns:1fr}.measure-row{grid-template-columns:1fr}.telemetry-grid{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:.6rem}.telemetry-readout:nth-child(2){border-right:0}.telemetry-readout:nth-child(3){padding-left:.2rem}}
-  @media(max-width:560px){.spin-deck{padding:.55rem}.angle-row{grid-template-columns:1fr}.angle-control,.action-row button{min-height:44px}.action-row{grid-template-columns:repeat(2,minmax(0,1fr))}.telemetry-readout{padding-inline:.4rem;font-size:.59rem}.sequence-explanation{white-space:normal}:global(.segmented-control.preset-segments){grid-template-columns:repeat(3,minmax(0,1fr))}}
+  .control-deck {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .effect-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+    padding: 0.65rem 0.75rem;
+    background: var(--color-viewport);
+    border-bottom: 1px solid var(--color-border);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    line-height: 1.4;
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .banner-led {
+    flex: 0 0 auto;
+    width: 0.42rem;
+    height: 0.42rem;
+    margin-top: 0.32rem;
+    border-radius: 50%;
+    background: var(--color-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 18%, transparent);
+  }
+
+  .effect-banner[data-regime='eigenstate'] .banner-led {
+    background: var(--color-phosphor-cyan);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-phosphor-cyan) 18%, transparent);
+  }
+
+  .banner-tag {
+    flex: 0 0 auto;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--color-accent);
+  }
+
+  .effect-banner[data-regime='eigenstate'] .banner-tag {
+    color: var(--color-phosphor-cyan);
+  }
+
+  .banner-flow {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--color-text);
+  }
+
+  .deck-setup,
+  .deck-params,
+  .deck-secondary {
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .deck-setup {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    min-width: 0;
+  }
+
+  .deck-preset,
+  .deck-axis {
+    min-width: 0;
+  }
+
+  .deck-params {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    min-width: 0;
+  }
+
+  .param {
+    display: grid;
+    grid-template-columns: 5.1rem auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.4rem;
+    row-gap: 0.16rem;
+    min-width: 0;
+  }
+
+  .param:has(input:disabled) {
+    opacity: 0.45;
+  }
+
+  .param-head {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.26rem;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .param-symbol {
+    flex: 0 0 auto;
+    font-family: var(--font-mono);
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--color-accent);
+  }
+
+  .param-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.66rem;
+    color: var(--color-text-secondary);
+  }
+
+  .param-output {
+    padding: 0.06rem 0.32rem;
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    color: var(--color-text);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .param-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  .param-range::-webkit-slider-runnable-track {
+    height: 4px;
+    background: var(--color-border);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 999px;
+  }
+
+  .param-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-top: -0.45rem;
+    border: 1px solid var(--color-bg);
+    border-radius: 3px;
+    background: var(--color-text-secondary);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--color-text) 70%, transparent),
+      inset 0 -1px 0 color-mix(in srgb, var(--color-bg) 70%, transparent),
+      0 1px 2px rgba(0, 0, 0, 0.65);
+    cursor: grab;
+  }
+
+  .param-range:active::-webkit-slider-thumb {
+    background: var(--color-text);
+    cursor: grabbing;
+  }
+
+  .param-range::-moz-range-track {
+    height: 4px;
+    background: var(--color-border);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 999px;
+  }
+
+  .param-range::-moz-range-thumb {
+    width: 1.1rem;
+    height: 1.1rem;
+    border: 1px solid var(--color-bg);
+    border-radius: 3px;
+    background: var(--color-text-secondary);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--color-text) 70%, transparent),
+      inset 0 -1px 0 color-mix(in srgb, var(--color-bg) 70%, transparent),
+      0 1px 2px rgba(0, 0, 0, 0.65);
+    cursor: grab;
+  }
+
+  .param-range:active::-moz-range-thumb {
+    background: var(--color-text);
+    cursor: grabbing;
+  }
+
+  .param-range:disabled {
+    cursor: not-allowed;
+  }
+
+  .param-range-scale {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    letter-spacing: 0.02em;
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .param-hint {
+    grid-column: 1 / -1;
+    font-size: 0.64rem;
+    line-height: 1.35;
+    color: var(--color-text-secondary);
+  }
+
+  .deck-secondary {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    min-width: 0;
+    background: var(--color-bg);
+  }
+
+  .precession-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  .block-label {
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-text-secondary);
+  }
+
+  .precession-row {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+  }
+
+  .clock-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.25rem 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--color-text);
+    background: var(--color-viewport);
+    border: 1px solid var(--color-border);
+    border-radius: 5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .transport {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .action-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .transport-btn {
+    min-width: 0;
+    min-height: 44px;
+    padding: 0.35rem 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 5px;
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-text) 9%, transparent);
+    cursor: pointer;
+    transition:
+      border-color 140ms ease,
+      color 140ms ease;
+  }
+
+  .precession-row .transport-btn {
+    flex: 0 0 auto;
+    min-width: 4.5rem;
+  }
+
+  .transport-btn:hover:not(:disabled) {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .transport-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .transport-btn[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .sequence-explanation {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font: 500 0.58rem/1.4 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .telemetry-bank {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+    min-width: 0;
+    padding: 0.65rem 0.75rem;
+  }
+
+  .telemetry {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+    padding: 0.45rem 0.55rem;
+    background: var(--color-viewport);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .telemetry-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-secondary);
+  }
+
+  .telemetry-value {
+    font-size: 0.82rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--color-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 2ch;
+  }
+
+  .telemetry-split,
+  .telemetry-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.3rem;
+    font-size: 0.72rem;
+    line-height: 1.5;
+    color: var(--color-text);
+  }
+
+  .telemetry-line {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    color: var(--color-text-secondary);
+  }
+
+  .telemetry output {
+    color: var(--color-accent);
+    white-space: nowrap;
+  }
+
+  .telemetry-split output {
+    color: var(--color-text);
+  }
+
+  .telemetry-sub {
+    font-size: 0.72rem;
+    line-height: 1.35;
+    color: var(--color-muted);
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+
+  @media (min-width: 640px) and (max-width: 1023px) {
+    .telemetry-bank {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .control-deck {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        'banner banner banner'
+        'setup setup setup'
+        'params params secondary'
+        'telemetry telemetry telemetry';
+      align-items: stretch;
+    }
+
+    .effect-banner {
+      grid-area: banner;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.38rem 0.65rem;
+      font-size: 0.72rem;
+      line-height: 1.35;
+    }
+
+    .banner-led {
+      width: 0.4rem;
+      height: 0.4rem;
+      margin-top: 0;
+    }
+
+    .deck-setup,
+    .deck-params,
+    .deck-secondary {
+      padding: 0.45rem 0.65rem;
+    }
+
+    .deck-setup {
+      grid-area: setup;
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+      align-items: end;
+      gap: 0.65rem;
+      border-right: 0;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .deck-secondary {
+      grid-area: secondary;
+      gap: 0.4rem;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .deck-params {
+      grid-area: params;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-content: center;
+      gap: 0.35rem 0.9rem;
+      border-right: 1px solid var(--color-border);
+    }
+
+    .param {
+      grid-template-columns: 4.6rem auto minmax(0, 1fr);
+      min-height: 2.15rem;
+      column-gap: 0.35rem;
+      row-gap: 0;
+    }
+
+    .param-range {
+      height: 2rem;
+    }
+
+    .param-range-scale,
+    .param-hint {
+      display: none;
+    }
+
+    .precession-block {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.25rem;
+    }
+
+    .block-label {
+      font-size: 0.65rem;
+      letter-spacing: 0.04em;
+    }
+
+    .precession-row {
+      gap: 0.3rem;
+    }
+
+    .clock-value {
+      padding: 0.12rem 0.35rem;
+      font-size: 0.72rem;
+    }
+
+    .transport-btn {
+      min-height: 2.15rem;
+      padding: 0.2rem 0.35rem;
+      font-size: 0.62rem;
+    }
+
+    .action-row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .precession-row .transport-btn {
+      min-width: 3.6rem;
+    }
+
+    .sequence-explanation {
+      font-size: 0.6rem;
+    }
+
+    .telemetry-bank {
+      grid-area: telemetry;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.3rem;
+      padding: 0.4rem 0.5rem;
+    }
+
+    .telemetry {
+      padding: 0.32rem 0.4rem;
+      gap: 0.05rem;
+    }
+
+    .telemetry-label {
+      font-size: 0.75rem;
+      letter-spacing: 0.02em;
+    }
+
+    .telemetry-value {
+      font-size: 0.78rem;
+      line-height: 1.3;
+    }
+
+    .telemetry-split,
+    .telemetry-line,
+    .telemetry-sub {
+      font-size: 0.72rem;
+      line-height: 1.35;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .action-row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    :global(.segmented-control.preset-segments) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @container (max-width: 340px) {
+    .param {
+      grid-template-columns: 4.7rem auto minmax(0, 1fr);
+      column-gap: 0.3rem;
+    }
+  }
+
+  @container (max-width: 280px) {
+    .param {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .param-range {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .transport-btn {
+      transition: none;
+    }
+  }
 </style>

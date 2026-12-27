@@ -93,21 +93,20 @@ describe("Peto's paradox standardized native sliders", () => {
     expect(tokens).not.toContain("input[type='range']");
   });
 
-  it('places the slider controls directly under the simulation viewport', () => {
+  it('follows the standard control deck order under the simulation viewport', () => {
     const deckStart = petosControls.indexOf('data-control-deck');
-    const paramsIndex = petosControls.indexOf('class="deck-params"');
     const bannerIndex = petosControls.indexOf('class="effect-banner"');
-    const telemetryIndex = petosControls.indexOf('class="telemetry-bank"');
     const speciesIndex = petosControls.indexOf('class="species-block"');
+    const paramsIndex = petosControls.indexOf('class="deck-params"');
+    const transportIndex = petosControls.indexOf('class="transport-wrap"');
+    const telemetryIndex = petosControls.indexOf('class="telemetry-bank"');
 
     expect(deckStart).toBeGreaterThan(-1);
-    expect(paramsIndex).toBeGreaterThan(deckStart);
-    expect(bannerIndex).toBeGreaterThan(paramsIndex);
+    expect(bannerIndex).toBeGreaterThan(deckStart);
     expect(speciesIndex).toBeGreaterThan(bannerIndex);
-    expect(telemetryIndex).toBeGreaterThan(speciesIndex);
-    expect(petosControls.slice(deckStart, paramsIndex)).not.toMatch(
-      /effect-banner|telemetry-bank|species-block/,
-    );
+    expect(paramsIndex).toBeGreaterThan(speciesIndex);
+    expect(transportIndex).toBeGreaterThan(paramsIndex);
+    expect(telemetryIndex).toBeGreaterThan(transportIndex);
     expect(petosControls).toContain('data-telemetry="cells"');
     expect(petosControls).toContain('data-species-badge-text');
   });

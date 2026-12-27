@@ -85,10 +85,13 @@ explorables.
   output. Native range inputs handle touch drag themselves: do not attach JS
   touch-event guards and never call `scrollIntoView()` or `.focus()` from
   slider handlers. Keep a >=44px touch hit area on mobile/tablet.
-- **Sliders come first:** place the parameter/slider deck directly under the
-  simulation viewport, before banners, telemetry banks or other informational
-  blocks, so dragging a slider never shifts the page and the controls are
-  immediately reachable.
+- **Standard deck order:** the control deck sits directly under the simulation
+  viewport, never beside it. All paradox decks follow the same top-to-bottom
+  contract: `.effect-banner` status callout, setup selectors, `.deck-params`
+  canonical sliders, transport + stage notes, then the live telemetry/readout
+  bank. The first banner is pinned above the controls so the page does not shift
+  when a slider changes the regime; the complete contract lives in
+  `.opencode/skills/scientific-ui-ux/SKILL.md`.
 - **Anti-slop render rule:** no random noisy particle clouds. Draw pure math
   vector curves, wireframe isosurfaces, labeled axes, or clean orthographic
   projections whose marks encode explicit state.

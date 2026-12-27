@@ -98,11 +98,34 @@ export function mountQuantumSpin(root: HTMLElement, canvas: HTMLCanvasElement) {
     const selectedAxis = spinProbabilities(state, axis);
     const z = spinProbabilities(state, 'z');
     const coherence = [z.up, z.down].reduce((sum, probability) => sum - (probability ? probability * Math.log2(probability) : 0), 0);
-    query<HTMLOutputElement>('[data-theta-readout]').value = `${(baseState.theta / degrees).toFixed(1)}°`;
+    const thetaDegrees = (baseState.theta / degrees).toFixed(1);
     const displayedPhaseDegrees = (state.phi % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) / degrees;
+    const phiDegrees = displayedPhaseDegrees.toFixed(1);
+    query<HTMLOutputElement>('[data-theta-readout]').value = `${thetaDegrees}°`;
     phiInput.value = displayedPhaseDegrees.toFixed(1);
-    query<HTMLOutputElement>('[data-phi-readout]').value = `${displayedPhaseDegrees.toFixed(1)}°`;
+    query<HTMLOutputElement>('[data-phi-readout]').value = `${phiDegrees}°`;
     timeReadout.value = `${elapsedSeconds.toFixed(3)} s`;
+    const eigenstate = Math.abs(selectedAxis.up - 1) < 1e-9 || Math.abs(selectedAxis.up) < 1e-9;
+    const banner = root.querySelector<HTMLElement>('[data-banner]');
+    if (banner) banner.dataset.regime = eigenstate ? 'eigenstate' : 'superposition';
+    const bannerTag = root.querySelector<HTMLElement>('[data-spin-banner-tag]');
+    if (bannerTag) {
+      bannerTag.textContent = eigenstate
+        ? `[${axis.toUpperCase()} EIGENSTATE]`
+        : `[SUPERPOSITION · ${axis.toUpperCase()}]`;
+    }
+    const bannerFlow = root.querySelector<HTMLElement>('[data-spin-banner-text]');
+    if (bannerFlow) {
+      bannerFlow.textContent = `Axis ${axis.toUpperCase()} · P+ ${selectedAxis.up.toFixed(3)} / P− ${selectedAxis.down.toFixed(3)}`;
+    }
+    const hwTheta = root.querySelector<HTMLElement>('[data-spin-hw-theta]');
+    if (hwTheta) hwTheta.textContent = `θ ${thetaDegrees}°`;
+    const hwPhi = root.querySelector<HTMLElement>('[data-spin-hw-phi]');
+    if (hwPhi) hwPhi.textContent = `φ ${phiDegrees}°`;
+    const hwAxis = root.querySelector<HTMLElement>('[data-spin-hw-axis]');
+    if (hwAxis) hwAxis.textContent = `AXIS ${axis.toUpperCase()}`;
+    const hwLed = root.querySelector<HTMLElement>('[data-hw-led]');
+    if (hwLed) hwLed.dataset.state = eigenstate ? 'eigenstate' : 'superposition';
     query<HTMLOutputElement>('[data-prob-up]').value = selectedAxis.up.toFixed(3);
     query<HTMLOutputElement>('[data-prob-down]').value = selectedAxis.down.toFixed(3);
     const basisLabels: Record<SpinAxis, [string, string]> = {

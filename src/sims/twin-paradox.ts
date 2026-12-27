@@ -307,15 +307,20 @@ function computeScene(
       layout: computeDesktopPanelLayout(panelY, densePanel),
     };
   }
-  const panelW =
-    width < 540
-      ? Math.max(120, Math.min(width * 0.38, 156))
-      : Math.max(176, Math.min(width * 0.34, 300));
-  const panelX = width - panelW - (compact ? 8 : 12);
+  // On phone-sized canvases the deck's clock bank carries the reunion
+  // readouts, so the spacetime diagram takes the full width instead of
+  // squeezing beside a duplicate miniature panel.
+  const showPanel = width >= 560;
+  const panelW = showPanel
+    ? Math.max(176, Math.min(width * 0.34, 300))
+    : 0;
+  const panelX = showPanel ? width - panelW - (compact ? 8 : 12) : width;
   const panelY = compact ? 8 : 12;
-  const panelH = height - panelY * 2;
+  const panelH = showPanel ? height - panelY * 2 : 0;
   const x0 = compact ? 16 : 24;
-  const x1 = Math.max(x0 + 30, panelX - (compact ? 8 : 16));
+  const x1 = showPanel
+    ? Math.max(x0 + 30, panelX - (compact ? 8 : 16))
+    : width - (compact ? 16 : 24);
   const yTop = compact ? 26 : 36;
   const yBottom = height - 42;
   return {
@@ -607,6 +612,7 @@ export function mountTwinParadoxStage(
       drawDesktopPanelOn(target);
       return;
     }
+    if (scene.panelW <= 0) return;
     const { panelX, panelY, panelW, panelH, compact, layout } = scene;
     const result = twinParadoxResult(runState.v, runState.L);
     const pad = compact ? 7 : 11;
@@ -1287,24 +1293,26 @@ export function mountTwinParadoxStage(
     ctx.textBaseline = 'middle';
 
     // Dynamic clock readouts at the current playhead.
-    ctx.font = mono(700, layout.valueSize);
-    ctx.fillStyle = result.travelling ? palette!.text : palette!.textSecondary;
-    ctx.fillText(
-      result.travelling
-        ? `${(progress * result.earthYears).toFixed(2)} yr`
-        : '∞ · no trip',
-      tx,
-      layout.yEarthValue,
-    );
+    if (scene.panelW > 0) {
+      ctx.font = mono(700, layout.valueSize);
+      ctx.fillStyle = result.travelling ? palette!.text : palette!.textSecondary;
+      ctx.fillText(
+        result.travelling
+          ? `${(progress * result.earthYears).toFixed(2)} yr`
+          : '∞ · no trip',
+        tx,
+        layout.yEarthValue,
+      );
 
-    ctx.fillStyle = palette!.accent;
-    ctx.fillText(
-      result.travelling
-        ? `${(progress * result.travellerYears).toFixed(2)} yr`
-        : '∞ · no trip',
-      tx,
-      layout.yTravValue,
-    );
+      ctx.fillStyle = palette!.accent;
+      ctx.fillText(
+        result.travelling
+          ? `${(progress * result.travellerYears).toFixed(2)} yr`
+          : '∞ · no trip',
+        tx,
+        layout.yTravValue,
+      );
+    }
 
     if (result.travelling) {
       const beta = runState.v;

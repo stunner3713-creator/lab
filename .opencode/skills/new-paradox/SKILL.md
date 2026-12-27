@@ -147,7 +147,8 @@ order: 1
 ## 8. Verify in browser and finalize
 
 - Verify against Instrument Layout Standard v2 before finishing, and report the
-  viewport width/height in px and the deck top position at 1440x800.
+  viewport width/height in px and the deck top and bottom positions at
+  1440x800 (the complete deck must fit at 1440x800 and 1280x720).
 - Run the full checks before finishing:
   - `npm run check` (0 errors, warnings, hints)
   - `npm run test` (all pass)

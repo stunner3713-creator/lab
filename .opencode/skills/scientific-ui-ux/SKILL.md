@@ -242,15 +242,21 @@ experiment-specific variation inside the stage or controls components.
    breadcrumb, H1, and one-line summary. At 1440x800 this stays within ~120px
    above the viewport.
 2. **Stage viewport:** the shared `.stage-frame` — full content width, 1px
-   bezel, 12px radius, `max-height: 60vh`, centered. Every stage uses the same
-   instrument chassis:
+   bezel, 12px radius, centered, with shared responsive aspect ratios:
+   desktop (`>=1024px`) 2.4:1 capped by
+   `clamp(300px, calc(100dvh - 375px), 60vh)`, tablet (`640–1023px`) 16:9
+   capped at `60vh`, phone (`<640px`) 1:1 capped at `60svh`. At 1440x800 and
+   1280x720 the complete control deck below the viewport must fit on the first
+   screen without scrolling. Every stage uses the same instrument chassis:
    - `.hardware-bar` with LED status, `INSTRUMENT // … v1.0` id, and live
      hardware readouts (active settings/units);
-   - `.viewport` in deep obsidian containing the canvas (absolute, full fill)
-     plus top/bottom ruler ticks where the apparatus uses them.
-   Stage-specific aspect ratios may vary inside the `60vh` budget only when the
-   renderer needs it (e.g. stacked spin panels at narrow widths); canvas
-   rendering logic stays independent of the deck.
+   - `.viewport` in deep obsidian containing the canvas/instrument plus
+     dedicated 12px top and bottom ruler tick rails. The canvas or instrument
+     is inset `12px 0` with `height: calc(100% - 24px)` so no renderer label,
+     panel, or axis can overlap the ticks. Do not remove the rails; adapt the
+     renderer inside the safe area instead.
+   Stage-specific aspect overrides are not allowed; canvas rendering logic
+   stays independent of the deck and adapts inside the shared viewport.
 3. **Control deck directly below the viewport** (`.stage-controls`, never side
    by side). Every paradox uses the same `.control-deck` structure and DOM order,
    so on mobile the sections also stack in this order:
@@ -262,10 +268,11 @@ experiment-specific variation inside the stage or controls components.
       precession or signal toggles, live stage readout, color key, assumptions
    5. live telemetry/readout bank (`.telemetry-bank` / `.clock-bank`; Ship uses
       the same three-cell readout row for its identity comparison)
-   Desktop decks are compact multi-column grids (3–4 tracks, 32–36px controls,
-   labels/output/slider on one line); mobile stacks single-column with >=44px
-   touch targets. Same kinds of information therefore always share a location
-   (status top, controls middle, telemetry bottom).
+   Desktop decks are compact multi-column grids (2–4 tracks, 32–36px controls,
+   labels/output/slider on one line, single-line telemetry with ellipsis where
+   needed); mobile stacks single-column with >=44px touch targets. Same kinds
+   of information therefore always share a location (status top, controls
+   middle, telemetry bottom).
 4. **Explanation card** (`.explanation`): takeaway, "What to try", "What you
    are seeing", then collapsible details. Always above the reference card.
 5. **Scientific reference card** (`.reference`): kicker, heading, state-aware

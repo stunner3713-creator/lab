@@ -219,7 +219,7 @@ function computeScene(width: number, height: number): Scene {
   }
 
   const pad = 7;
-  const headerH = 15;
+  const headerH = 16;
   const gapY = 4;
   const benchH = Math.round((height - pad * 2 - gapY) * 0.6);
   const benchX = pad;
@@ -237,11 +237,14 @@ function computeScene(width: number, height: number): Scene {
   const axisTitleH = 10;
   const yLabelW = 28;
   const bottom = tickSize + titleSize + 6;
+  // Keep a clear row between the panel header and the y-axis title on compact
+  // canvases; otherwise the two 8.5px labels overlap at phone widths.
+  const plotY = benchY + headerH + 4 + axisTitleH;
   const plot: Rect = {
     x: benchX + yLabelW,
-    y: benchY + headerH + 2 + axisTitleH * 0.4,
+    y: plotY,
     w: benchW - yLabelW - 5,
-    h: benchH - headerH - 2 - axisTitleH * 0.4 - bottom,
+    h: benchH - (plotY - benchY) - bottom,
   };
   const bench: BenchLayout = {
     x: benchX,

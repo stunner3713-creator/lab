@@ -132,12 +132,15 @@ explorables.
    width of the content column and is never shrunk to make room for controls.
    Never place the viewport and controls side by side at any breakpoint.
 2. **Control deck below:** controls sit directly BELOW the viewport in a compact
-   control deck: a multi-column grid on desktop (3-4 columns), single column on
+   control deck: a multi-column grid on desktop (2-4 columns), single column on
    mobile.
-3. **Height budget:** cap the viewport with `max-height: 60vh` while keeping its
-   aspect ratio, so that at 1440x800 the top of the control deck is visible
-   without scrolling or only just below the fold. The viewport has priority over
-   the deck.
+3. **Height budget:** cap the viewport with `max-height: 60vh` while keeping the
+   shared aspect ratio (desktop 2.4:1 capped by
+   `clamp(300px, calc(100dvh - 375px), 60vh)`, tablet 16:9, phone 1:1). At
+   1440x800 and 1280x720 the viewport and complete control deck must fit on the
+   first screen without scrolling. The viewport has priority over the deck.
+   Top/bottom ruler ticks occupy dedicated 12px rails; canvas and instrument
+   content is inset 12px so renderings never overlap the ticks.
 4. **Title budget:** the page title and the one-line description must not take
    more than about 120px of height above the viewport.
 5. **Compact controls:** desktop controls are 32-36px tall with short single-line
@@ -149,10 +152,11 @@ explorables.
    visible focus, and WCAG AA contrast stay unchanged.
 7. **Scientific card below deck:** the scientific explanation/reference card goes
    below the control deck.
-8. **Visual QA:** check 360px, 768px, 1280px and 1440x800 before every commit,
-   and report the viewport width and height in px and the deck's top position at
-   1440x800. Layout work must not change the site shell, the physics formulas, or
-   the canvas rendering logic.
+8. **Visual QA:** check 360px, 768px, 1280x720 and 1440x800 before every commit,
+   and report the viewport width and height in px and the deck's top and bottom
+   positions at 1440x800. Every desktop deck must fit within the viewport height
+   at 1440x800 and 1280x720. Layout work must not change the site shell, the
+   physics formulas, or the canvas rendering logic.
 
 ### SegmentedControl contract
 

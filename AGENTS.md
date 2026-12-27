@@ -42,6 +42,9 @@ reference on the same stable page.
   the experiment. Page URLs are permanent; internal links are relative.
 - Mobile first. Fast load. Controls and text render first; canvas simulation
   mounts progressively and stops when hidden or off-screen.
+- Ruler ticks sit in dedicated 12px top and bottom rails. Canvases and stage
+  instruments are inset by 12px (`inset: 12px 0; height: calc(100% - 24px)`)
+  so renderer labels, panels, and axes can never overlap the tick rails.
 - All pages must work in in-app browsers (Telegram, Instagram): no 100vh,
   safe-area insets, no horizontal overflow, KaTeX blocks scroll inside their
   container.
@@ -93,12 +96,13 @@ instrument sliders, canvases, or scientific readouts, and
    width of the content column and is never shrunk to make room for controls.
    Never place the viewport and controls side by side at any breakpoint.
 2. **Control deck below:** controls sit directly BELOW the viewport in a compact
-   control deck: a multi-column grid on desktop (3-4 columns), single column on
+   control deck: a multi-column grid on desktop (2-4 columns), single column on
    mobile.
-3. **Height budget:** cap the viewport with `max-height: 60vh` while keeping its
-   aspect ratio, so that at 1440x800 the top of the control deck is visible
-   without scrolling or only just below the fold. The viewport has priority over
-   the deck.
+3. **Height budget:** cap the viewport with `max-height: 60vh` while keeping the
+   shared aspect ratio (desktop 2.4:1, tablet 16:9, phone 1:1). On desktop the
+   viewport is capped by `clamp(300px, calc(100dvh - 375px), 60vh)` so that at
+   1440x800 and 1280x720 the viewport and the complete control deck fit on the
+   first screen without scrolling. The viewport has priority over the deck.
 4. **Title budget:** the page title and the one-line description must not take
    more than about 120px of height above the viewport.
 5. **Compact controls:** desktop controls are 32-36px tall with short single-line
@@ -117,10 +121,11 @@ instrument sliders, canvases, or scientific readouts, and
    readout bank. No page-specific layout overrides in `SimulationLayout`;
    experiment-specific variation stays in the stage/controls components. Full
    contract: `.opencode/skills/scientific-ui-ux/SKILL.md`.
-9. **Visual QA:** check 360px, 768px, 1280px and 1440x800 before every commit,
-   and report the viewport width and height in px and the deck's top position at
-   1440x800. Layout work must not change the site shell, the physics formulas, or
-   the canvas rendering logic.
+9. **Visual QA:** check 360px, 768px, 1280x720 and 1440x800 before every commit,
+   and report the viewport width and height in px and the deck's top and bottom
+   positions at 1440x800. Every desktop deck must fit within the viewport height
+   at 1440x800 and 1280x720. Layout work must not change the site shell, the
+   physics formulas, or the canvas rendering logic.
 
 ## Architecture rules
 

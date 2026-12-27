@@ -36,7 +36,7 @@ function drawCurve(context: CanvasRenderingContext2D, points: Point3[], cx: numb
   if (close) context.closePath();
 }
 
-function drawBloch(context: CanvasRenderingContext2D, x: number, y: number, radius: number, state: SpinState, axis: SpinAxis, phaseTravel: number, flash: number, yaw: number, elevation: number, colors: { cyan: string; amber: string; text: string; secondary: string; border: string; mono: string }, now: number) {
+function drawBloch(context: CanvasRenderingContext2D, x: number, y: number, radius: number, state: SpinState, axis: SpinAxis, phaseTravel: number, flash: number, yaw: number, elevation: number, colors: { cyan: string; amber: string; text: string; secondary: string; border: string; mono: string }, now: number, panelWidth: number) {
   const { cyan, amber, text: primary, secondary, border, mono } = colors;
   const ringPoints = (z: number) => {
     const ringRadius = Math.sqrt(Math.max(0, 1 - z * z));
@@ -108,8 +108,14 @@ function drawBloch(context: CanvasRenderingContext2D, x: number, y: number, radi
   context.font = `9px ${mono}`;
   label(context, '|0⟩ · |↑z⟩', north.x, north.y - 2, primary, 'center');
   label(context, '|1⟩ · |↓z⟩', south.x, south.y + 11, primary, 'center');
-  label(context, '|+x⟩', plusX.x + 7, plusX.y + 3, primary);
-  label(context, '|−x⟩', minusX.x - 7, minusX.y + 3, primary, 'right');
+  const plusText = '|+x⟩';
+  const minusText = '|−x⟩';
+  const plusWidth = context.measureText(plusText).width;
+  const minusWidth = context.measureText(minusText).width;
+  const plusLeft = Math.min(plusX.x + 7, panelWidth - 3 - plusWidth);
+  const minusRight = Math.max(minusX.x - 7, 3 + minusWidth);
+  label(context, plusText, plusLeft, plusX.y + 3, primary);
+  label(context, minusText, minusRight, minusX.y + 3, primary, 'right');
 
   const vectorForPhase = (phi: number) => ({
     x: Math.sin(state.theta) * Math.cos(phi),
@@ -145,7 +151,11 @@ function drawBloch(context: CanvasRenderingContext2D, x: number, y: number, radi
   context.beginPath(); context.arc(tip.x, tip.y, 3 + pulse * 1.8, 0, Math.PI * 2); context.fill();
   context.shadowBlur = 0;
   context.font = `600 10px ${mono}`;
-  label(context, '|ψ⟩', tip.x + 8, tip.y - 7, primary);
+  const psiText = '|ψ⟩';
+  const psiWidth = context.measureText(psiText).width;
+  let psiX = tip.x + 8;
+  if (psiX + psiWidth > panelWidth - 2) psiX = Math.max(2, tip.x - 8 - psiWidth);
+  label(context, psiText, psiX, tip.y - 7, primary);
   if (flash > 0) {
     context.globalAlpha = flash;
     context.strokeStyle = primary;
@@ -156,29 +166,32 @@ function drawBloch(context: CanvasRenderingContext2D, x: number, y: number, radi
   }
 }
 
-function drawProbabilityGauge(context: CanvasRenderingContext2D, x: number, y: number, width: number, title: string, value: number, fill: string, bg: string, primary: string, mono: string) {
-  const trackY = y + 15;
-  context.font = `10px ${mono}`;
+function drawProbabilityGauge(context: CanvasRenderingContext2D, x: number, y: number, width: number, title: string, value: number, fill: string, bg: string, primary: string, mono: string, compact = false) {
+  const trackY = y + (compact ? 10 : 15);
+  const trackHeight = compact ? 6 : 8;
+  context.font = `${compact ? 9 : 10}px ${mono}`;
   label(context, title, x, y, primary);
   label(context, `${(value * 100).toFixed(1)}%`, x + width, y, fill, 'right');
   context.fillStyle = bg;
-  context.fillRect(x, trackY, width, 8);
+  context.fillRect(x, trackY, width, trackHeight);
   context.fillStyle = fill;
-  context.fillRect(x, trackY, Math.max(value > 0 ? 1 : 0, width * value), 8);
+  context.fillRect(x, trackY, Math.max(value > 0 ? 1 : 0, width * value), trackHeight);
   context.strokeStyle = fill;
   context.lineWidth = 0.7;
-  context.strokeRect(x, trackY, width, 8);
+  context.strokeRect(x, trackY, width, trackHeight);
 }
 
-function drawCollapseHistogram(context: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, axis: SpinAxis, events: readonly (1 | -1)[], counts: { total: number; plus: number }, cyan: string, amber: string, primary: string, secondary: string, border: string, mono: string) {
-  context.font = `9px ${mono}`;
-  label(context, `COLLAPSE EVENTS · S_${axis.toUpperCase()}`, x, y, primary);
+function drawCollapseHistogram(context: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, axis: SpinAxis, events: readonly (1 | -1)[], counts: { total: number; plus: number }, cyan: string, amber: string, primary: string, secondary: string, border: string, mono: string, compact = false) {
+  const narrow = width < 240;
+  const header = compact || narrow ? `EVENTS · S_${axis.toUpperCase()}` : `COLLAPSE EVENTS · S_${axis.toUpperCase()}`;
+  context.font = `${compact ? 8 : 9}px ${mono}`;
+  label(context, header, x, y, primary);
   label(context, `+${counts.plus}   −${counts.total - counts.plus}`, x + width, y, secondary, 'right');
-  const axisLabelWidth = 12;
+  const axisLabelWidth = compact ? 10 : 12;
   const plotX = x + axisLabelWidth;
   const plotWidth = Math.max(1, width - axisLabelWidth);
-  const top = y + 14;
-  const plotHeight = Math.max(12, height - 34);
+  const top = y + (compact ? 12 : 14);
+  const plotHeight = Math.max(compact ? 10 : 12, height - (compact ? 26 : 34));
   const bins = Math.min(24, Math.max(1, events.length));
   const binWidth = plotWidth / bins;
   const groupSize = Math.ceil(events.length / bins);
@@ -202,12 +215,15 @@ function drawCollapseHistogram(context: CanvasRenderingContext2D, x: number, y: 
     context.fillStyle = cyan;
     context.fillRect(left, top + plotHeight - barHeight, Math.max(1, binWidth - 2), plusHeight);
   });
-  context.font = `600 9px ${mono}`;
-  label(context, '+', x + 2, top + 8, cyan);
-  label(context, '−', x + 2, top + plotHeight, amber);
-  context.font = `8px ${mono}`;
-  label(context, `TRIAL COUNT →  N=${counts.total}`, plotX + plotWidth / 2, top + plotHeight + 13, secondary, 'center');
-  if (!events.length) label(context, 'Trigger a measurement to build the event histogram', plotX + plotWidth / 2, top + plotHeight / 2 + 3, secondary, 'center');
+  context.font = `600 ${compact ? 8 : 9}px ${mono}`;
+  label(context, '+', x + 1, top + 8, cyan);
+  label(context, '−', x + 1, top + plotHeight, amber);
+  context.font = `${compact ? 7 : 8}px ${mono}`;
+  label(context, `TRIAL COUNT →  N=${counts.total}`, plotX + plotWidth / 2, top + plotHeight + (compact ? 11 : 13), secondary, 'center');
+  if (!events.length) {
+    const emptyCopy = compact || narrow ? 'Trigger a measurement' : 'Trigger a measurement to build the event histogram';
+    label(context, emptyCopy, plotX + plotWidth / 2, top + plotHeight / 2 + 3, secondary, 'center');
+  }
 }
 
 /** Interactive Bloch state and exact Born probabilities in the selected measurement basis. */
@@ -231,7 +247,9 @@ export function drawQuantumStateAnalyzer(canvas: HTMLCanvasElement, state: SpinS
   const cyan = color(styles.getPropertyValue('--color-spin-plus'));
   const amber = color(styles.getPropertyValue('--color-spin-minus'));
   const mono = styles.getPropertyValue('--font-mono').trim();
-  const stacked = width < 640;
+  // Side-by-side keeps the sphere large enough to read on phone-width benches;
+  // only genuinely tiny, tall canvases stack vertically.
+  const stacked = width < 280 && height > width;
   const split = stacked ? height / 2 : width / 2;
   context.fillStyle = viewport;
   context.fillRect(0, 0, width, height);
@@ -246,24 +264,37 @@ export function drawQuantumStateAnalyzer(canvas: HTMLCanvasElement, state: SpinS
   const panelHeight = stacked ? split : height;
   const leftX = stacked ? width / 2 : split / 2;
   const leftY = stacked ? panelHeight / 2 : height / 2;
-  const sphereRadius = Math.max(30, Math.min(panelWidth * 0.34, panelHeight * 0.36));
-  drawBloch(context, leftX, leftY, sphereRadius, state, axis, readouts.phaseTravel, readouts.measurementFlash, camera.yaw, camera.elevation, { cyan, amber, text: primary, secondary, border, mono }, now);
+  const sphereRadius = Math.max(28, Math.min(panelWidth * 0.34, panelHeight * 0.36));
+  context.save();
+  context.beginPath();
+  context.rect(0, 0, stacked ? width : split, stacked ? split : height);
+  context.clip();
+  drawBloch(context, leftX, leftY, sphereRadius, state, axis, readouts.phaseTravel, readouts.measurementFlash, camera.yaw, camera.elevation, { cyan, amber, text: primary, secondary, border, mono }, now, stacked ? width : split);
+  context.restore();
 
   const rightX = stacked ? 0 : split;
   const rightY = stacked ? split : 0;
   const rightWidth = panelWidth;
   const rightHeight = panelHeight;
-  const margin = Math.max(12, Math.min(22, rightWidth * 0.055));
+  const compact = rightHeight < 230;
+  const margin = Math.max(10, Math.min(22, rightWidth * 0.055));
   const gaugeWidth = Math.max(10, rightWidth - margin * 2);
   const gaugeX = rightX + margin;
-  const gaugeTop = rightY + (stacked ? 14 : 22);
+  const gaugeTop = rightY + (compact ? 9 : stacked ? 14 : 22);
   const probabilities = spinProbabilities(state, axis);
   const basis = axis === 'z' ? ['|↑z⟩', '|↓z⟩'] : axis === 'x' ? ['|+x⟩', '|−x⟩'] : ['|+y⟩', '|−y⟩'];
-  drawProbabilityGauge(context, gaugeX, gaugeTop, gaugeWidth, `P(${basis[0]})`, probabilities.up, cyan, surface, primary, mono);
-  drawProbabilityGauge(context, gaugeX, gaugeTop + (stacked ? 36 : 47), gaugeWidth, `P(${basis[1]})`, probabilities.down, amber, surface, primary, mono);
-  context.font = `8px ${mono}`;
-  label(context, `${axis.toUpperCase()}-BASIS · EXACT BORN RULE`, gaugeX, gaugeTop + (stacked ? 71 : 93), secondary);
-  const histogramY = gaugeTop + (stacked ? 86 : 116);
-  const histogramHeight = Math.max(46, rightY + rightHeight - histogramY - 17);
-  drawCollapseHistogram(context, gaugeX, histogramY, rightWidth - margin * 2, histogramHeight, axis, readouts.events, readouts.counts, cyan, amber, primary, secondary, border, mono);
+  context.save();
+  context.beginPath();
+  context.rect(rightX, rightY, rightWidth, rightHeight);
+  context.clip();
+  drawProbabilityGauge(context, gaugeX, gaugeTop, gaugeWidth, `P(${basis[0]})`, probabilities.up, cyan, surface, primary, mono, compact);
+  drawProbabilityGauge(context, gaugeX, gaugeTop + (compact ? 30 : stacked ? 36 : 47), gaugeWidth, `P(${basis[1]})`, probabilities.down, amber, surface, primary, mono, compact);
+  context.font = `${compact ? 7 : 8}px ${mono}`;
+  label(context, `${axis.toUpperCase()}-BASIS · EXACT BORN RULE`, gaugeX, gaugeTop + (compact ? 65 : stacked ? 71 : 93), secondary);
+  const histogramY = gaugeTop + (compact ? 78 : stacked ? 86 : 116);
+  const histogramHeight = compact
+    ? Math.max(40, rightY + rightHeight - histogramY - 9)
+    : Math.max(46, rightY + rightHeight - histogramY - 17);
+  drawCollapseHistogram(context, gaugeX, histogramY, rightWidth - margin * 2, histogramHeight, axis, readouts.events, readouts.counts, cyan, amber, primary, secondary, border, mono, compact);
+  context.restore();
 }

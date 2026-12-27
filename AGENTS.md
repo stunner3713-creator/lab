@@ -82,7 +82,9 @@ reference on the same stable page.
   text, caption, author, license, and source link; `SimulationReference.sources`
   lists further reading. `SimulationLayout` renders both below the formulas.
 
-Read `.opencode/skills/design-system/SKILL.md` before UI or simulation work, and
+Read `.opencode/skills/design-system/SKILL.md` before UI or simulation work,
+`.opencode/skills/scientific-ui-ux/SKILL.md` before building or polishing
+instrument sliders, canvases, or scientific readouts, and
 `.opencode/skills/new-paradox/SKILL.md` before adding a paradox or explorable.
 
 ## Instrument Layout Standard v2 (MANDATORY)

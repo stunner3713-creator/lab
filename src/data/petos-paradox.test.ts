@@ -5,7 +5,9 @@ import {
   PETOS_PARADOX_CONFIG,
   PETOS_PARADOX_PARAMETERS,
   PETOS_PARADOX_REFERENCE,
+  SPECIES_COPY_CONTEXTS,
   SPECIES_OPTIONS,
+  TP53_GENE_BADGE,
   formatCellCount,
   formatFactor,
   formatMass,
@@ -17,6 +19,7 @@ import {
   petosModelReadouts,
   petosTelemetryCopy,
   formatMeasuredApoptosis,
+  speciesCopyContext,
   speciesFacts,
   superscript,
 } from './petos-paradox';
@@ -84,6 +87,34 @@ describe("Peto's paradox instrument configuration", () => {
       expect(parameter.shortLabel?.length).toBeLessThanOrEqual(28);
       expect(parameter.hint?.length).toBeGreaterThan(20);
     }
+  });
+
+  it('names TP53 precisely and exposes gene-role and per-species copy context', () => {
+    const tp53 = PETOS_PARADOX_PARAMETERS.find(
+      (parameter) => parameter.key === 'tp53',
+    );
+    expect(tp53?.label).toBe('TP53 Tumor-Suppressor Gene Copies');
+    expect(TP53_GENE_BADGE).toBe(
+      'Guardian of the genome — repairs DNA or triggers apoptosis in mutated cells',
+    );
+    expect(SPECIES_COPY_CONTEXTS).toEqual({
+      mouse: '1 copy (standard mammalian baseline)',
+      human: '1 copy (standard mammalian baseline)',
+      elephant: '20 copies (evolutionary multi-copy defense: 40 alleles)',
+      whale: '1 copy (relies on enhanced DNA repair & metabolic redundancy)',
+    });
+    expect(speciesCopyContext('mouse')).toBe(
+      '1 copy (standard mammalian baseline)',
+    );
+    expect(speciesCopyContext('human')).toBe(
+      '1 copy (standard mammalian baseline)',
+    );
+    expect(speciesCopyContext('elephant')).toBe(
+      '20 copies (evolutionary multi-copy defense: 40 alleles)',
+    );
+    expect(speciesCopyContext('whale')).toBe(
+      '1 copy (relies on enhanced DNA repair & metabolic redundancy)',
+    );
   });
 
   it('exposes all four species presets for the shared segmented control', () => {

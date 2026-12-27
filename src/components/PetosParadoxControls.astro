@@ -4,16 +4,19 @@ import {
   INITIAL_TELEMETRY,
   PETOS_PARADOX_PARAMETERS,
   SPECIES_OPTIONS,
+  TP53_GENE_BADGE,
   formatParameterValue,
   petosBanner,
   petosModelReadouts,
   petosTelemetryCopy,
+  speciesCopyContext,
 } from '../data/petos-paradox';
 import { DEFAULT_RUN_STATE } from '../lib/petos-paradox-state';
 
 const initialBanner = petosBanner(DEFAULT_RUN_STATE);
 const initialModel = petosModelReadouts(DEFAULT_RUN_STATE);
 const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
+const initialCopyContext = speciesCopyContext(DEFAULT_RUN_STATE.species);
 ---
 
 <div
@@ -82,6 +85,10 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
       selected={DEFAULT_RUN_STATE.species}
       groupData={{ 'data-species-group': 'true' }}
     />
+    <p class="species-badge" data-species-badge>
+      <span class="species-badge-key">TP53 PRESET</span>
+      <span data-species-badge-text>{initialCopyContext}</span>
+    </p>
     <p class="species-facts" data-species-facts>
       {initialModel.speciesFacts} · effective μ {initialModel.effectiveRate}
     </p>
@@ -107,9 +114,16 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
             <span class="param-head">
               <span class="param-symbol" aria-hidden="true">{parameter.symbol}</span>
               <span class="param-name">
-                {parameter.key === 'tp53' ? 'TP53 COPIES' : 'MUTATION RATE (μ)'}
+                {parameter.key === 'tp53'
+                  ? parameter.label
+                  : 'MUTATION RATE (μ)'}
               </span>
             </span>
+            {parameter.key === 'tp53' && (
+              <span class="param-badge" data-tp53-badge title={TP53_GENE_BADGE}>
+                {TP53_GENE_BADGE}
+              </span>
+            )}
             <output
               class="param-output"
               data-param-output={parameter.key}
@@ -323,6 +337,33 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
     border-bottom: 1px solid var(--color-border);
   }
 
+  .species-badge {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.15rem 0.4rem;
+    margin: 0;
+    padding: 0.28rem 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    line-height: 1.4;
+    color: var(--color-text);
+    background: var(--color-viewport);
+    border: 1px solid var(--color-border);
+    border-left: 2px solid var(--color-accent);
+    border-radius: 4px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .species-badge-key {
+    flex: 0 0 auto;
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--color-accent);
+  }
+
   .species-facts {
     margin: 0;
     font-family: var(--font-mono);
@@ -365,9 +406,20 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
 
   .param-name {
     min-width: 0;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
     font-size: 0.75rem;
+    line-height: 1.25;
     color: var(--color-text-secondary);
+  }
+
+  .param-badge {
+    grid-column: 1 / -1;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1.35;
+    color: var(--color-muted);
+    overflow-wrap: anywhere;
   }
 
   .param-range {
@@ -395,6 +447,10 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
     padding: 0;
     background: transparent;
     cursor: pointer;
+    touch-action: none;
+    overscroll-behavior: contain;
+    -webkit-user-select: none;
+    user-select: none;
   }
 
   .param-range::-webkit-slider-runnable-track {
@@ -674,8 +730,19 @@ const initialCopy = petosTelemetryCopy(DEFAULT_RUN_STATE, INITIAL_TELEMETRY);
     }
 
     .species-facts {
-      font-size: 0.62rem;
+      font-size: 0.75rem;
       line-height: 1.35;
+    }
+
+    .species-badge {
+      font-size: 0.72rem;
+      line-height: 1.35;
+      padding: 0.22rem 0.4rem;
+    }
+
+    .param-badge {
+      font-size: 0.68rem;
+      line-height: 1.3;
     }
 
     .deck-params {

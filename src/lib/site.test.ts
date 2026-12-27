@@ -4,6 +4,7 @@ import {
   SITE_NAME,
   SITE_TAGLINE,
   SITE_TITLE,
+  SITE_TITLE_TEMPLATE,
   pageTitle,
 } from './site';
 
@@ -12,6 +13,7 @@ describe('site brand', () => {
     expect(SITE_NAME).toBe('ParaDocs');
     expect(SITE_TAGLINE).toBe('Interactive Science Paradoxes');
     expect(SITE_TITLE).toBe('ParaDocs — Interactive Science Paradoxes');
+    expect(SITE_TITLE_TEMPLATE).toBe('%s — ParaDocs');
     expect(pageTitle('Double-slit experiment')).toBe(
       'Double-slit experiment — ParaDocs',
     );

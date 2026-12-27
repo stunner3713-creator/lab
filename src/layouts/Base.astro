@@ -1,6 +1,6 @@
 ---
 import '../styles/tokens.css';
-import { SITE_NAME } from '../lib/site';
+import { SITE_NAME, pageTitle } from '../lib/site';
 
 interface Props {
   title: string;
@@ -8,6 +8,10 @@ interface Props {
 }
 
 const { title, description } = Astro.props;
+const site = Astro.site ?? new URL('https://lab.ihor.win');
+const canonical = new URL(Astro.url.pathname, site).toString();
+// Descriptive title template: every page carries the brand suffix.
+const resolvedTitle = title.includes(SITE_NAME) ? title : pageTitle(title);
 ---
 
 <!doctype html>
@@ -15,11 +19,20 @@ const { title, description } = Astro.props;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0c0d0e" />
+    <title>{resolvedTitle}</title>
     <meta name="description" content={description} />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href={canonical} />
     <meta property="og:site_name" content={SITE_NAME} />
-    <meta property="og:title" content={title} />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content={resolvedTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={resolvedTitle} />
+    <meta name="twitter:description" content={description} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script is:inline>
       try {
@@ -28,7 +41,6 @@ const { title, description } = Astro.props;
         }
       } catch {}
     </script>
-    <title>{title}</title>
   </head>
   <body>
     <slot />

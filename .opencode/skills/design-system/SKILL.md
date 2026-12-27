@@ -1,7 +1,8 @@
 # ParaDocs Design System
 
 Use this skill before any UI, control deck, reference card, or simulation renderer
-work.
+work. Pair it with `.opencode/skills/scientific-ui-ux/SKILL.md` for sliders,
+canvas interaction, touch behavior, and anti-slop render rules.
 
 ## Brand and hierarchy
 
@@ -44,6 +45,9 @@ Rules:
 
 - 3–4 interface colors max in use on any screen: obsidian surfaces, neutral
   charcoal borders, cool light text, and one amber accent (`#e5a93c`).
+  Phosphor channel tokens: amber `--color-phosphor-amber` (`#e5a93c`), cyan
+  `--color-phosphor-cyan` (`#38bdf8`), and emerald
+  `--color-phosphor-emerald` (`#5fd38d`, hardware health/LED only).
   Scientific result channels may use dedicated token colors when color
   distinguishes measured outcomes; keep those colors off UI surfaces and
   controls.
@@ -76,7 +80,12 @@ explorables.
   - Transport buttons for Play/Pause and `Reset Plate`.
 - **Precision sliders:** visible symbol, label, numeric output with unit and
   fixed decimals, custom range input, hairline rail, square/tactile thumb,
-  immediate cause-and-effect output.
+  immediate cause-and-effect output. Every slider and custom drag knob enforces
+  `touch-action: none` with a >=44px touch hit area and guards horizontal drags
+  from vertical page scroll.
+- **Anti-slop render rule:** no random noisy particle clouds. Draw pure math
+  vector curves, wireframe isosurfaces, labeled axes, or clean orthographic
+  projections whose marks encode explicit state.
 - **Readouts and physical annotations:**
   - Monospace dials, units, and tabular numerals; monospace stack is
     `'Geist Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace`

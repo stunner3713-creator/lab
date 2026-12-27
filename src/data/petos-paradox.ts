@@ -19,8 +19,27 @@ import {
   presetObservedRisk,
   speciesPreset,
   tp53MitigationFactor,
+  type SpeciesId,
   type SpeciesPreset,
 } from '../physics/petos-paradox';
+
+/** Short biological role badge for the TP53 tumour-suppressor gene. */
+export const TP53_GENE_BADGE =
+  'Guardian of the genome — repairs DNA or triggers apoptosis in mutated cells';
+
+/** Preset copy-number context for each organism's TP53 genetics. */
+export const SPECIES_COPY_CONTEXTS: Readonly<Record<SpeciesId, string>> =
+  Object.freeze({
+    mouse: '1 copy (standard mammalian baseline)',
+    human: '1 copy (standard mammalian baseline)',
+    elephant: '20 copies (evolutionary multi-copy defense: 40 alleles)',
+    whale: '1 copy (relies on enhanced DNA repair & metabolic redundancy)',
+  });
+
+export function speciesCopyContext(species: SpeciesId | SpeciesPreset): string {
+  const id = typeof species === 'string' ? species : species.id;
+  return SPECIES_COPY_CONTEXTS[id];
+}
 
 /** Display-side parameter ranges. The physics core runs in years and cells. */
 export const PETOS_PARADOX_CONFIG = {
@@ -40,8 +59,8 @@ export const PETOS_PARADOX_CONFIG = {
 export const PETOS_PARADOX_PARAMETERS: readonly SimulationParameter[] = [
   {
     key: 'tp53',
-    label: 'TP53 gene copies',
-    shortLabel: 'TP53 copies',
+    label: 'TP53 Tumor-Suppressor Gene Copies',
+    shortLabel: 'TP53 gene copies',
     symbol: 'TP53',
     unit: 'copies',
     min: PETOS_PARADOX_CONFIG.tp53.min,
@@ -49,7 +68,7 @@ export const PETOS_PARADOX_PARAMETERS: readonly SimulationParameter[] = [
     step: PETOS_PARADOX_CONFIG.tp53.step,
     value: speciesPreset('elephant').tp53Copies,
     decimals: 0,
-    hint: 'Copies in the haploid genome. Humans, mice and whales have 1; African elephants have 20 (1 ancestral gene plus 19 retrogenes).',
+    hint: `${TP53_GENE_BADGE}. Copies in the haploid genome: humans, mice and whales have 1; African elephants have 20 (1 ancestral gene plus 19 retrogenes).`,
   },
   {
     key: 'rate',

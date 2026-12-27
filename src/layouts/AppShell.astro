@@ -2,6 +2,7 @@
 import Base from './Base.astro';
 import BrandMark from '../components/BrandMark.astro';
 import Sidebar from '../components/Sidebar.astro';
+import SiteFooter from '../components/SiteFooter.astro';
 import { relativeBase } from '../lib/routes';
 import { SITE_NAME, SITE_TAGLINE } from '../lib/site';
 
@@ -66,6 +67,7 @@ const base = relativeBase(Astro.url.pathname);
         <div id="app-content" class="app-content" tabindex="-1">
           <slot />
         </div>
+        <SiteFooter />
       </div>
     </div>
 
@@ -276,11 +278,14 @@ const base = relativeBase(Astro.url.pathname);
   }
 
   .app-column {
+    display: flex;
+    flex-direction: column;
     flex: 1 1 auto;
     min-width: 0;
   }
 
   .app-content {
+    flex: 1 1 auto;
     min-width: 0;
   }
 

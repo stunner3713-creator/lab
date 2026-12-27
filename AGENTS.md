@@ -139,6 +139,9 @@ instrument sliders, canvases, or scientific readouts, and
 
 ## Design rules (anti-slop)
 
+- All parameter sliders use the canonical Standard Slider pattern defined in
+  `.opencode/skills/scientific-ui-ux/SKILL.md` (source of truth:
+  `src/components/DoubleSlitControls.astro`). No bare native sliders.
 - Dark theme by default. Palette: matte obsidian `#0c0d0e`, deep obsidian
   instrument viewport `#050607`, neutral charcoal borders, cool light text, one
   amber accent `#e5a93c`, crisp 1px borders. Keep interface colors to 3–4

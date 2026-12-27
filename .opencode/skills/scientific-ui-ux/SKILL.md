@@ -36,9 +36,10 @@ dashboard.
   slider events, no synthetic drag handlers). The shared `.param-range` rule
   sets `touch-action: none` so a horizontal drag on the thumb never scrolls the
   page on touch devices.
-- Copy the shared `.param-range` pattern from Double-Slit / Twin Paradox for
-  markup, track height, thumb size, active styling, touch-action and monospace
-  typography so every paradox slider looks and behaves identically.
+- Every paradox slider MUST use the canonical Standard Slider pattern below
+  (source of truth: `src/components/DoubleSlitControls.astro`). Do not fall back
+  to bare native styling or `accent-color`; every slider must look and behave
+  identically across paradoxes.
 - Never call `scrollIntoView()`, `.focus()`, or programmatic scrolling from a
   slider input/drag handler; those cause page jump-scrolling on tap.
 - Keep the native range input hit area **at least 44px tall** on mobile/tablet
@@ -48,6 +49,187 @@ dashboard.
   and `touch-action: none`; they must clean up listeners on destroy. A
   non-interactive canvas must not trap page scrolling.
 - Verify at 360px, 768px, 1280px and 1440x800.
+
+## Standard Slider (Canonical Pattern — Mandatory)
+
+Markup: `<label class="param">` with, in order: `.param-head`
+(`.param-symbol` + `.param-name`), `<output class="param-output">`, native
+`<input class="param-range" type="range">`, `.param-range-scale` (min/max
+endpoints), optional `.param-hint`. Keep `data-*` hooks used by the client.
+
+```html
+<label class="param" data-param-row="key" title="Label — hint — Range min–max unit">
+  <span class="param-head">
+    <span class="param-symbol">x</span>
+    <span class="param-name">Label</span>
+  </span>
+  <output class="param-output" data-param-output="key" for="param-key">0.0 unit</output>
+  <input
+    id="param-key"
+    class="param-range"
+    type="range"
+    data-param="key"
+    data-unit="unit"
+    data-decimals="1"
+    min="0"
+    max="10"
+    step="0.1"
+    value="1"
+    aria-label="Label (unit)"
+  />
+  <span class="param-range-scale" aria-hidden="true">
+    <span>0.0</span>
+    <span>10.0 unit</span>
+  </span>
+  <span class="param-hint">Plain-language hint shown on mobile.</span>
+</label>
+```
+
+```css
+.param {
+  display: grid;
+  grid-template-columns: 5.1rem auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.4rem;
+  row-gap: 0.16rem;
+  min-width: 0;
+}
+
+.param:has(input:disabled) {
+  opacity: 0.45;
+}
+
+.param-head {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.26rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.param-symbol {
+  flex: 0 0 auto;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.param-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.66rem;
+  color: var(--color-text-secondary);
+}
+
+.param-output {
+  padding: 0.06rem 0.32rem;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.param-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.param-range::-webkit-slider-runnable-track {
+  height: 4px;
+  background: var(--color-border);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+}
+
+.param-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: -0.45rem;
+  border: 1px solid var(--color-bg);
+  border-radius: 3px;
+  background: var(--color-text-secondary);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-text) 70%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--color-bg) 70%, transparent),
+    0 1px 2px rgba(0, 0, 0, 0.65);
+  cursor: grab;
+}
+
+.param-range:active::-webkit-slider-thumb {
+  background: var(--color-text);
+  cursor: grabbing;
+}
+
+.param-range::-moz-range-track {
+  height: 4px;
+  background: var(--color-border);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+}
+
+.param-range::-moz-range-thumb {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 1px solid var(--color-bg);
+  border-radius: 3px;
+  background: var(--color-text-secondary);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-text) 70%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--color-bg) 70%, transparent),
+    0 1px 2px rgba(0, 0, 0, 0.65);
+  cursor: grab;
+}
+
+.param-range:active::-moz-range-thumb {
+  background: var(--color-text);
+  cursor: grabbing;
+}
+
+.param-range:disabled {
+  cursor: not-allowed;
+}
+
+.param-range-scale {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.02em;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.param-hint {
+  grid-column: 1 / -1;
+  font-size: 0.64rem;
+  line-height: 1.35;
+  color: var(--color-text-secondary);
+}
+```
+
+Desktop (`min-width: 1024px`): `.param` becomes
+`grid-template-columns: 4.6rem auto minmax(0, 1fr); min-height: 2.15rem;
+column-gap: 0.35rem; row-gap: 0;`; `.param-range` height becomes `2rem`;
+`.param-range-scale` and `.param-hint` are hidden (details live in the `title`
+tooltip). Narrow containers (`@container (max-width: 340px)` / `280px`) follow
+the DoubleSlit breakpoints so the slider row never overflows.
 
 ## Anti-Slop Render Rule
 
@@ -81,9 +263,10 @@ dashboard.
 
 - [ ] Obsidian surfaces + crisp 1px borders, amber/cyan/emerald only as phosphor
       channels, all colors from tokens.
-- [ ] Sliders: native `<input type="range">` with the shared `.param-range`
-      pattern directly under the viewport, >=44px mobile hit area,
-      `touch-action: none`, no JS touch guards, no scroll jumping.
+- [ ] Sliders: canonical Standard Slider pattern (`label.param` +
+      `.param-range`), directly under the viewport, 32px desktop / >=44px
+      mobile hit area, `touch-action: none`, no JS touch guards, no scroll
+      jumping, no `accent-color` fallback.
 - [ ] No noisy particle clouds; math curves, wireframes, orthographic grids only.
 - [ ] 360px / 768px / 1280px / 1440x800 checked, no horizontal overflow.
 - [ ] `npm run check`, `npm run test`, `npm run build` pass.

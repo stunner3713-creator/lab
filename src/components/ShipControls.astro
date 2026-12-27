@@ -1,16 +1,48 @@
 ---
 import { DEFAULT_SHIP_STATE } from '../lib/ship-of-theseus-state';
 ---
-<div class="deck" data-control-deck>
-  <div class="controls-row">
-    <label class="range-row">
-      <span>Parts replaced</span>
-      <output data-parts-output>0%</output>
-      <input data-parts type="range" min="0" max="100" step="1" value={DEFAULT_SHIP_STATE.replaced} aria-label="Parts replaced percentage" />
-    </label>
-    <div class="actions" role="group" aria-label="Ship replacement controls">
-      <button type="button" data-step>Replace next component</button>
-      <button type="button" data-reset>Reset</button>
+<div class="control-deck" data-control-deck>
+  <div class="deck-controls">
+    <div class="deck-params" role="group" aria-label="Ship overhaul parameters">
+      <label
+        class="param"
+        data-param-row="parts"
+        title="Parts replaced — percentage of the 20 original blueprint components replaced in Ship A; each 5% step moves one part to Ship B"
+      >
+        <span class="param-head">
+          <span class="param-symbol">r</span>
+          <span class="param-name">Parts replaced</span>
+        </span>
+        <output class="param-output" data-parts-output for="param-parts">0%</output>
+        <input
+          id="param-parts"
+          class="param-range"
+          data-parts
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          value={DEFAULT_SHIP_STATE.replaced}
+          aria-label="Parts replaced percentage"
+        />
+        <span class="param-range-scale" aria-hidden="true">
+          <span>0</span>
+          <span>100 %</span>
+        </span>
+        <span class="param-hint">
+          Each 5% step replaces one of the twenty blueprint components.
+        </span>
+      </label>
+    </div>
+    <div class="deck-secondary">
+      <div class="transport" role="group" aria-label="Ship replacement controls">
+        <button type="button" class="transport-btn transport-btn-primary" data-step>
+          Replace next component
+        </button>
+        <button type="button" class="transport-btn transport-btn-reset" data-reset>
+          Reset
+        </button>
+      </div>
     </div>
   </div>
   <div class="telemetry" aria-label="Ship identity comparison">
@@ -32,31 +64,340 @@ import { DEFAULT_SHIP_STATE } from '../lib/ship-of-theseus-state';
     </section>
   </div>
 </div>
+
 <style>
-  .deck { display:grid; gap:.55rem; padding:.65rem; background:var(--color-surface); border:1px solid var(--color-border); border-top:0; }
-  .telemetry { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border:1px solid var(--color-border-strong); background:var(--color-viewport); }
-  .criterion,.dilemma { min-width:0; padding:.65rem .75rem; }
-  .criterion + .dilemma,.dilemma + .criterion { border-left:1px solid var(--color-border); }
-  h2 { margin:0 0 .45rem; color:var(--color-text); font:600 12px/1.35 var(--font-mono); }
-  .criterion-reading { display:flex; justify-content:space-between; align-items:baseline; gap:.4rem; padding:.17rem 0; color:var(--color-text-secondary); font:12px/1.35 var(--font-mono); }
-  output { color:var(--color-text); font:600 14px/1.3 var(--font-mono); font-variant-numeric:tabular-nums; white-space:nowrap; }
-  p { margin:.3rem 0 0; color:var(--color-text-secondary); font:12px/1.4 var(--font-sans); }
-  .instrument-label { color:var(--color-accent); font:600 12px/1.35 var(--font-mono); }
-  .dilemma h2 { margin:.18rem 0; }
-  .controls-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:1rem; }
-  .range-row { min-width:0; display:grid; grid-template-columns:auto auto; align-items:center; gap:.25rem .6rem; color:var(--color-text-secondary); font:12px/1.35 var(--font-mono); }
-  .range-row output { justify-self:end; }
-  input { grid-column:1/-1; width:100%; min-height:36px; accent-color:var(--color-accent); }
-  .actions { display:flex; align-items:center; gap:.45rem; }
-  button { min-height:36px; padding:.35rem .7rem; border:1px solid var(--color-border-strong); border-radius:4px; background:var(--color-surface-raised); color:var(--color-text); font:12px/1.3 var(--font-mono); cursor:pointer; }
-  button:hover:not(:disabled) { border-color:var(--color-accent); }
-  button:disabled { opacity:.55; cursor:not-allowed; }
-  @media(max-width:800px) {
-    .telemetry { grid-template-columns:minmax(0,1fr); }
-    .criterion + .dilemma,.dilemma + .criterion { border-left:0; border-top:1px solid var(--color-border); }
-    .controls-row { grid-template-columns:minmax(0,1fr); gap:.45rem; }
-    .actions { justify-content:stretch; }
-    button { flex:1; min-height:44px; }
-    input { min-height:44px; }
+  .control-deck {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .deck-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .deck-params,
+  .deck-secondary {
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .deck-params {
+    min-width: 0;
+  }
+
+  .deck-secondary {
+    background: var(--color-bg);
+  }
+
+  .param {
+    display: grid;
+    grid-template-columns: 5.1rem auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.4rem;
+    row-gap: 0.16rem;
+    min-width: 0;
+  }
+
+  .param:has(input:disabled) {
+    opacity: 0.45;
+  }
+
+  .param-head {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.26rem;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .param-symbol {
+    flex: 0 0 auto;
+    font-family: var(--font-mono);
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--color-accent);
+  }
+
+  .param-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.66rem;
+    color: var(--color-text-secondary);
+  }
+
+  .param-output {
+    padding: 0.06rem 0.32rem;
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    color: var(--color-text);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .param-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  .param-range::-webkit-slider-runnable-track {
+    height: 4px;
+    background: var(--color-border);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 999px;
+  }
+
+  .param-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-top: -0.45rem;
+    border: 1px solid var(--color-bg);
+    border-radius: 3px;
+    background: var(--color-text-secondary);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--color-text) 70%, transparent),
+      inset 0 -1px 0 color-mix(in srgb, var(--color-bg) 70%, transparent),
+      0 1px 2px rgba(0, 0, 0, 0.65);
+    cursor: grab;
+  }
+
+  .param-range:active::-webkit-slider-thumb {
+    background: var(--color-text);
+    cursor: grabbing;
+  }
+
+  .param-range::-moz-range-track {
+    height: 4px;
+    background: var(--color-border);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 999px;
+  }
+
+  .param-range::-moz-range-thumb {
+    width: 1.1rem;
+    height: 1.1rem;
+    border: 1px solid var(--color-bg);
+    border-radius: 3px;
+    background: var(--color-text-secondary);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--color-text) 70%, transparent),
+      inset 0 -1px 0 color-mix(in srgb, var(--color-bg) 70%, transparent),
+      0 1px 2px rgba(0, 0, 0, 0.65);
+    cursor: grab;
+  }
+
+  .param-range:active::-moz-range-thumb {
+    background: var(--color-text);
+    cursor: grabbing;
+  }
+
+  .param-range:disabled {
+    cursor: not-allowed;
+  }
+
+  .param-range-scale {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    letter-spacing: 0.02em;
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .param-hint {
+    grid-column: 1 / -1;
+    font-size: 0.64rem;
+    line-height: 1.35;
+    color: var(--color-text-secondary);
+  }
+
+  .transport {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 0.35rem;
+  }
+
+  .transport-btn {
+    min-width: 0;
+    min-height: 44px;
+    padding: 0.35rem 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 5px;
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-text) 9%, transparent);
+    cursor: pointer;
+    transition:
+      border-color 140ms ease,
+      color 140ms ease;
+  }
+
+  .transport-btn:hover:not(:disabled) {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .transport-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .telemetry {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    background: var(--color-viewport);
+  }
+
+  .criterion,
+  .dilemma {
+    min-width: 0;
+    padding: 0.65rem 0.75rem;
+  }
+
+  .criterion + .dilemma,
+  .dilemma + .criterion {
+    border-left: 1px solid var(--color-border);
+  }
+
+  h2 {
+    margin: 0 0 0.45rem;
+    color: var(--color-text);
+    font: 600 12px/1.35 var(--font-mono);
+  }
+
+  .criterion-reading {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.4rem;
+    padding: 0.17rem 0;
+    color: var(--color-text-secondary);
+    font: 12px/1.35 var(--font-mono);
+  }
+
+  .criterion-reading output {
+    color: var(--color-text);
+    font: 600 14px/1.3 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .dilemma p {
+    margin: 0.3rem 0 0;
+    color: var(--color-text-secondary);
+    font: 12px/1.4 var(--font-sans);
+  }
+
+  .instrument-label {
+    color: var(--color-accent);
+    font: 600 12px/1.35 var(--font-mono);
+  }
+
+  .dilemma h2 {
+    margin: 0.18rem 0;
+  }
+
+  @media (min-width: 1024px) {
+    .deck-controls {
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    }
+
+    .deck-params {
+      padding: 0.45rem 0.65rem;
+      border-right: 1px solid var(--color-border);
+      border-bottom: 0;
+    }
+
+    .deck-secondary {
+      padding: 0.45rem 0.65rem;
+      border-bottom: 0;
+    }
+
+    .param {
+      grid-template-columns: 4.6rem auto minmax(0, 1fr);
+      min-height: 2.15rem;
+      column-gap: 0.35rem;
+      row-gap: 0;
+    }
+
+    .param-range {
+      height: 2rem;
+    }
+
+    .param-range-scale,
+    .param-hint {
+      display: none;
+    }
+
+    .transport-btn {
+      min-height: 2.15rem;
+      padding: 0.2rem 0.35rem;
+      font-size: 0.6rem;
+    }
+  }
+
+  @container (max-width: 340px) {
+    .param {
+      grid-template-columns: 4.7rem auto minmax(0, 1fr);
+      column-gap: 0.3rem;
+    }
+  }
+
+  @container (max-width: 280px) {
+    .param {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .param-range {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 800px) {
+    .telemetry {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .criterion + .dilemma,
+    .dilemma + .criterion {
+      border-left: 0;
+      border-top: 1px solid var(--color-border);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .transport-btn {
+      transition: none;
+    }
   }
 </style>

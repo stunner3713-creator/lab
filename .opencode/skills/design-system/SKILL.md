@@ -80,11 +80,15 @@ explorables.
   - Transport buttons for Play/Pause and `Reset Plate`.
 - **Precision sliders:** visible symbol, label, numeric output with unit and
   fixed decimals, native `<input type="range">` with the shared `.param-range`
-  styling from Double-Slit / Twin Paradox (same track height, thumb size, and
-  monospace typography), immediate cause-and-effect output. Native range
-  inputs handle touch drag themselves: do not attach JS touch-event guards, do
-  not override `touch-action`, and never call `scrollIntoView()` or `.focus()`
-  from slider handlers. Keep a >=44px touch hit area on mobile/tablet.
+  styling from Double-Slit / Twin Paradox (same track height, thumb size,
+  `touch-action: none`, and monospace typography), immediate cause-and-effect
+  output. Native range inputs handle touch drag themselves: do not attach JS
+  touch-event guards and never call `scrollIntoView()` or `.focus()` from
+  slider handlers. Keep a >=44px touch hit area on mobile/tablet.
+- **Sliders come first:** place the parameter/slider deck directly under the
+  simulation viewport, before banners, telemetry banks or other informational
+  blocks, so dragging a slider never shifts the page and the controls are
+  immediately reachable.
 - **Anti-slop render rule:** no random noisy particle clouds. Draw pure math
   vector curves, wireframe isosurfaces, labeled axes, or clean orthographic
   projections whose marks encode explicit state.

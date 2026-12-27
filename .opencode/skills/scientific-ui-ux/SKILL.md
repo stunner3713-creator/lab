@@ -33,11 +33,12 @@ dashboard.
   of the box.
 - Never attach JavaScript touch-event hijacking to native sliders (no
   `touchstart`/`touchmove`/`pointermove` guards, no `preventDefault()` on
-  slider events, no synthetic drag handlers). Do not override `touch-action` on
-  native range inputs.
+  slider events, no synthetic drag handlers). The shared `.param-range` rule
+  sets `touch-action: none` so a horizontal drag on the thumb never scrolls the
+  page on touch devices.
 - Copy the shared `.param-range` pattern from Double-Slit / Twin Paradox for
-  markup, track height, thumb size, active styling, and monospace typography so
-  every paradox slider looks and behaves identically.
+  markup, track height, thumb size, active styling, touch-action and monospace
+  typography so every paradox slider looks and behaves identically.
 - Never call `scrollIntoView()`, `.focus()`, or programmatic scrolling from a
   slider input/drag handler; those cause page jump-scrolling on tap.
 - Keep the native range input hit area **at least 44px tall** on mobile/tablet
@@ -81,7 +82,8 @@ dashboard.
 - [ ] Obsidian surfaces + crisp 1px borders, amber/cyan/emerald only as phosphor
       channels, all colors from tokens.
 - [ ] Sliders: native `<input type="range">` with the shared `.param-range`
-      pattern, >=44px mobile hit area, no JS touch guards, no scroll jumping.
+      pattern directly under the viewport, >=44px mobile hit area,
+      `touch-action: none`, no JS touch guards, no scroll jumping.
 - [ ] No noisy particle clouds; math curves, wireframes, orthographic grids only.
 - [ ] 360px / 768px / 1280px / 1440x800 checked, no horizontal overflow.
 - [ ] `npm run check`, `npm run test`, `npm run build` pass.

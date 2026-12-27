@@ -88,8 +88,28 @@ describe("Peto's paradox standardized native sliders", () => {
     expect(petosRule).toContain('height: 44px;');
     expect(petosRule).toContain('height: 4px;');
     expect(petosRule).toContain('width: 1.1rem;');
-    expect(petosControls).not.toMatch(/touch-action|overscroll-behavior|user-select/);
+    expect(petosRule).toContain('touch-action: none;');
+    expect(petosControls).not.toMatch(/overscroll-behavior|user-select/);
     expect(tokens).not.toContain("input[type='range']");
+  });
+
+  it('places the slider controls directly under the simulation viewport', () => {
+    const deckStart = petosControls.indexOf('data-control-deck');
+    const paramsIndex = petosControls.indexOf('class="deck-params"');
+    const bannerIndex = petosControls.indexOf('class="effect-banner"');
+    const telemetryIndex = petosControls.indexOf('class="telemetry-bank"');
+    const speciesIndex = petosControls.indexOf('class="species-block"');
+
+    expect(deckStart).toBeGreaterThan(-1);
+    expect(paramsIndex).toBeGreaterThan(deckStart);
+    expect(bannerIndex).toBeGreaterThan(paramsIndex);
+    expect(speciesIndex).toBeGreaterThan(bannerIndex);
+    expect(telemetryIndex).toBeGreaterThan(speciesIndex);
+    expect(petosControls.slice(deckStart, paramsIndex)).not.toMatch(
+      /effect-banner|telemetry-bank|species-block/,
+    );
+    expect(petosControls).toContain('data-telemetry="cells"');
+    expect(petosControls).toContain('data-species-badge-text');
   });
 
   it('removes custom JS touch guards and programmatic jumping', () => {

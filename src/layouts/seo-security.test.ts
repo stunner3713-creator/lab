@@ -13,6 +13,17 @@ const robots = read('../../public/robots.txt');
 const headers = read('../../public/_headers');
 const petosControls = read('../components/PetosParadoxControls.astro');
 const petosClient = read('../lib/petos-paradox-client.ts');
+const doubleSlitControls = read('../components/DoubleSlitControls.astro');
+const twinControls = read('../components/TwinParadoxControls.astro');
+const tokens = read('../styles/tokens.css');
+
+function nativeRangeRule(source: string): string {
+  return (
+    source.match(
+      /\.param-range \{\s*-webkit-appearance: none;[\s\S]*?\.param-range:active::-moz-range-thumb \{[^}]*\}/,
+    )?.[0] ?? ''
+  );
+}
 
 describe('SEO engine', () => {
   it('registers the sitemap integration at the canonical site URL', () => {
@@ -68,18 +79,35 @@ describe('legal, zero-tracking and security headers', () => {
   });
 });
 
-describe("Peto's paradox mobile touch controls", () => {
-  it('enforces touch-action none and 44px hit areas on sliders', () => {
-    expect(petosControls).toContain('touch-action: none;');
-    expect(petosControls).toContain('height: 44px;');
-    expect(petosControls).toContain('overscroll-behavior: contain;');
+describe("Peto's paradox standardized native sliders", () => {
+  it('matches the shared Double-Slit and Twin Paradox range styling exactly', () => {
+    const petosRule = nativeRangeRule(petosControls);
+    expect(petosRule.length).toBeGreaterThan(100);
+    expect(petosRule).toBe(nativeRangeRule(doubleSlitControls));
+    expect(petosRule).toBe(nativeRangeRule(twinControls));
+    expect(petosRule).toContain('height: 44px;');
+    expect(petosRule).toContain('height: 4px;');
+    expect(petosRule).toContain('width: 1.1rem;');
+    expect(petosControls).not.toMatch(/touch-action|overscroll-behavior|user-select/);
+    expect(tokens).not.toContain("input[type='range']");
   });
 
-  it('guards horizontal slider drags against vertical page scroll', () => {
-    expect(petosClient).toContain('guardSliderTouch');
-    expect(petosClient).toContain("addEventListener('touchmove'");
-    expect(petosClient).toContain('{ passive: false }');
-    expect(petosClient).toContain('event.preventDefault()');
+  it('removes custom JS touch guards and programmatic jumping', () => {
+    expect(petosClient).not.toMatch(
+      /touchstart|touchmove|pointermove|guardSliderTouch/,
+    );
+    expect(petosClient).not.toContain('preventDefault');
+    expect(petosClient).not.toMatch(
+      /scrollIntoView|\.scrollTo\(|\.scrollBy\(|\.focus\(/,
+    );
+    expect(petosControls).not.toContain('touchstart');
+    expect(petosControls).not.toContain('onpointer');
+  });
+
+  it('uses native range inputs inside the shared param markup', () => {
+    expect(petosControls).toContain('class="param-range"');
+    expect(petosControls).toContain('type="range"');
+    expect(petosControls).not.toContain('data-drag-knob');
   });
 
   it('shows the TP53 gene label, gene-role badge and species copy context', () => {

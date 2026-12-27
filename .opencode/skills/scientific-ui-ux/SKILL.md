@@ -28,23 +28,25 @@ dashboard.
 
 ## Mobile Touch Mandate
 
-- **Every interactive slider and custom drag knob must set `touch-action: none`**
-  so horizontal dragging does not turn into vertical page scroll.
-- Every range input, slider thumb track, and custom drag handle must expose a
-  touch hit area of **at least 44px** (height for horizontal sliders, width and
-  height for knobs). Visual thumbs may stay compact inside a 44px input box.
-- Any JS drag/touch handler on a slider, knob, or interactive canvas must:
-  - treat horizontal drags as control input and call `preventDefault()` on
-    `touchmove` when horizontal motion dominates (use a non-passive listener
-    only for that move handler);
-  - never call `preventDefault()` on `touchstart`, so native range semantics and
-    keyboard focus still work;
-  - clean up listeners on destroy.
-- Interactive canvases (drag-to-rotate, drag-to-scrub) also use
-  `touch-action: none` and capture/ignore pointer movement appropriately. A
+- **Sliders use native `<input type="range">` controls.** The browser owns
+  touch drag behavior on iOS and Android; native range inputs drag smoothly out
+  of the box.
+- Never attach JavaScript touch-event hijacking to native sliders (no
+  `touchstart`/`touchmove`/`pointermove` guards, no `preventDefault()` on
+  slider events, no synthetic drag handlers). Do not override `touch-action` on
+  native range inputs.
+- Copy the shared `.param-range` pattern from Double-Slit / Twin Paradox for
+  markup, track height, thumb size, active styling, and monospace typography so
+  every paradox slider looks and behaves identically.
+- Never call `scrollIntoView()`, `.focus()`, or programmatic scrolling from a
+  slider input/drag handler; those cause page jump-scrolling on tap.
+- Keep the native range input hit area **at least 44px tall** on mobile/tablet
+  (desktop rows may be compact at 32–36px). Visual thumbs may stay compact
+  inside the 44px input box.
+- Interactive canvases (drag-to-rotate, drag-to-scrub) may use pointer events
+  and `touch-action: none`; they must clean up listeners on destroy. A
   non-interactive canvas must not trap page scrolling.
-- Keep controls compact on desktop (32–36px rows) while preserving >=44px touch
-  targets on mobile/tablet. Verify at 360px, 768px, 1280px and 1440x800.
+- Verify at 360px, 768px, 1280px and 1440x800.
 
 ## Anti-Slop Render Rule
 
@@ -78,8 +80,8 @@ dashboard.
 
 - [ ] Obsidian surfaces + crisp 1px borders, amber/cyan/emerald only as phosphor
       channels, all colors from tokens.
-- [ ] Sliders/knobs: `touch-action: none`, >=44px hit area, horizontal drag
-      guard against vertical scroll.
+- [ ] Sliders: native `<input type="range">` with the shared `.param-range`
+      pattern, >=44px mobile hit area, no JS touch guards, no scroll jumping.
 - [ ] No noisy particle clouds; math curves, wireframes, orthographic grids only.
 - [ ] 360px / 768px / 1280px / 1440x800 checked, no horizontal overflow.
 - [ ] `npm run check`, `npm run test`, `npm run build` pass.

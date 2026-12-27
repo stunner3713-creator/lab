@@ -111,11 +111,6 @@ input {
   font: inherit;
 }
 
-input[type='range'] {
-  touch-action: none;
-  overscroll-behavior: contain;
-}
-
 code,
 pre {
   font-family: var(--font-mono);

@@ -79,10 +79,12 @@ explorables.
     amber accent and crisp border, inactive state stays charcoal.
   - Transport buttons for Play/Pause and `Reset Plate`.
 - **Precision sliders:** visible symbol, label, numeric output with unit and
-  fixed decimals, custom range input, hairline rail, square/tactile thumb,
-  immediate cause-and-effect output. Every slider and custom drag knob enforces
-  `touch-action: none` with a >=44px touch hit area and guards horizontal drags
-  from vertical page scroll.
+  fixed decimals, native `<input type="range">` with the shared `.param-range`
+  styling from Double-Slit / Twin Paradox (same track height, thumb size, and
+  monospace typography), immediate cause-and-effect output. Native range
+  inputs handle touch drag themselves: do not attach JS touch-event guards, do
+  not override `touch-action`, and never call `scrollIntoView()` or `.focus()`
+  from slider handlers. Keep a >=44px touch hit area on mobile/tablet.
 - **Anti-slop render rule:** no random noisy particle clouds. Draw pure math
   vector curves, wireframe isosurfaces, labeled axes, or clean orthographic
   projections whose marks encode explicit state.

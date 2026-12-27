@@ -69,35 +69,6 @@ function parameterMeta(key: string) {
 }
 
 /**
- * Guard a horizontal slider against vertical page scroll hijacking on touch
- * devices. Native range inputs still handle the drag; we only cancel touchmoves
- * where horizontal motion dominates so a diagonal drag cannot scroll the page.
- */
-function guardSliderTouch(input: HTMLInputElement): () => void {
-  let startX = 0;
-  let startY = 0;
-  const onTouchStart = (event: TouchEvent): void => {
-    const touch = event.touches[0];
-    if (!touch) return;
-    startX = touch.clientX;
-    startY = touch.clientY;
-  };
-  const onTouchMove = (event: TouchEvent): void => {
-    const touch = event.touches[0];
-    if (!touch) return;
-    const dx = Math.abs(touch.clientX - startX);
-    const dy = Math.abs(touch.clientY - startY);
-    if (dx >= dy) event.preventDefault();
-  };
-  input.addEventListener('touchstart', onTouchStart, { passive: true });
-  input.addEventListener('touchmove', onTouchMove, { passive: false });
-  return () => {
-    input.removeEventListener('touchstart', onTouchStart);
-    input.removeEventListener('touchmove', onTouchMove);
-  };
-}
-
-/**
  * Wire the Peto's paradox instrument: species presets, TP53 copy slider,
  * mutation-rate slider, transport (Play/Pause, Reset Tissue), live telemetry
  * readouts, state-dependent formulas, URL query state, and hardware-bar
@@ -351,8 +322,6 @@ export function mountPetosParadox(root: HTMLElement): PetosParadoxController {
   speciesGroup.addEventListener('keydown', onSpeciesKeydown);
   tp53Input.addEventListener('input', onTp53Input);
   rateInput.addEventListener('input', onRateInput);
-  const releaseTp53Touch = guardSliderTouch(tp53Input);
-  const releaseRateTouch = guardSliderTouch(rateInput);
   playButton.addEventListener('click', onPlayClick);
   resetButton.addEventListener('click', onResetClick);
 
@@ -390,8 +359,6 @@ export function mountPetosParadox(root: HTMLElement): PetosParadoxController {
       speciesGroup.removeEventListener('keydown', onSpeciesKeydown);
       tp53Input.removeEventListener('input', onTp53Input);
       rateInput.removeEventListener('input', onRateInput);
-      releaseTp53Touch();
-      releaseRateTouch();
       playButton.removeEventListener('click', onPlayClick);
       resetButton.removeEventListener('click', onResetClick);
       runListeners.clear();

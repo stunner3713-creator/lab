@@ -58,10 +58,21 @@ order: 1
 - Formulas are rendered to KaTeX HTML at build time in `SimulationLayout`; do
   not add a client-side KaTeX bundle. State-controlled visibility is wired in
   the client controller through `[data-formula-when]`.
+- Export the brief and reference as `*_BRIEF` / `*_REFERENCE` from
+  `src/data/<topic>.ts`; the contract test auto-discovers data modules by shape.
+- `SimulationBrief` requires `takeaway`, `prompts`, `legend`, and `details`.
+  `SimulationReference` requires `kicker` (always `Scientific card`; put
+  context in `heading`), `formulas`, `paragraphs` labelled in order `Observed`,
+  `Measurement` (or `Mechanisms` for non-physics), `Interpretation`, and
+  `Source regime` or `Scope`, an explicit `approximations` note, and a
+  non-empty `sources` list (with URLs where verifiable).
 - Optional `figure` (asset stored under `public/reference/`, with alt text,
-  caption, author, license, and source URL) and `sources` on
-  `SimulationReference` render below the formulas in the reference card.
-- State every approximation explicitly in the approximations note.
+  caption, author, license, and source URL) renders below the formulas in the
+  reference card.
+- Render controls in `src/components/<Topic>Controls.astro` using only the
+  shared deck components and `src/styles/control-deck.css`; the contract test
+  auto-discovers `*Controls.astro` components and rejects local `<style>` or
+  out-of-order deck sections.
 
 ## 4. Implement the pure physics core
 

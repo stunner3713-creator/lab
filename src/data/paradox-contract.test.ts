@@ -1,113 +1,164 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DOUBLE_SLIT_BRIEF, DOUBLE_SLIT_REFERENCE } from './double-slit';
-import { QUANTUM_SPIN_BRIEF, QUANTUM_SPIN_REFERENCE } from './quantum-spin';
-import { TWIN_PARADOX_BRIEF, TWIN_PARADOX_REFERENCE } from './twin-paradox';
-import { PETOS_PARADOX_BRIEF, PETOS_PARADOX_REFERENCE } from './petos-paradox';
-import { SHIP_BRIEF, SHIP_REFERENCE } from './ship-of-theseus';
 
-const pages = [
-  {
-    name: 'double-slit',
-    brief: DOUBLE_SLIT_BRIEF,
-    reference: DOUBLE_SLIT_REFERENCE,
-    labels: ['Observed', 'Measurement', 'Interpretation', 'Source regime'],
-  },
-  {
-    name: 'quantum-spin',
-    brief: QUANTUM_SPIN_BRIEF,
-    reference: QUANTUM_SPIN_REFERENCE,
-    labels: ['Observed', 'Measurement', 'Interpretation', 'Scope'],
-  },
-  {
-    name: 'twin-paradox',
-    brief: TWIN_PARADOX_BRIEF,
-    reference: TWIN_PARADOX_REFERENCE,
-    labels: ['Observed', 'Measurement', 'Interpretation', 'Scope'],
-  },
-  {
-    name: 'petos-paradox',
-    brief: PETOS_PARADOX_BRIEF,
-    reference: PETOS_PARADOX_REFERENCE,
-    labels: ['Observed', 'Mechanisms', 'Interpretation', 'Scope'],
-  },
-  {
-    name: 'ship-of-theseus',
-    brief: SHIP_BRIEF,
-    reference: SHIP_REFERENCE,
-    labels: ['Observed', 'Mechanisms', 'Interpretation', 'Scope'],
-  },
-] as const;
+interface BriefLike {
+  takeaway: string;
+  prompts: readonly string[];
+  legend: readonly { label: string; text: string }[];
+  details: readonly { summary: string; paragraphs: readonly string[] }[];
+}
+
+interface ReferenceLike {
+  kicker: string;
+  paragraphs: readonly { label: string; text: string }[];
+  approximations: string;
+  sources: readonly { label: string; url?: string }[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isBrief(value: unknown): value is BriefLike {
+  return (
+    isRecord(value) &&
+    typeof value.takeaway === 'string' &&
+    Array.isArray(value.prompts) &&
+    Array.isArray(value.legend) &&
+    Array.isArray(value.details)
+  );
+}
+
+function isReference(value: unknown): value is ReferenceLike {
+  return (
+    isRecord(value) &&
+    typeof value.kicker === 'string' &&
+    Array.isArray(value.paragraphs) &&
+    typeof value.approximations === 'string' &&
+    Array.isArray(value.sources)
+  );
+}
+
+const dataDir = new URL('.', import.meta.url);
+const dataFiles = readdirSync(dataDir).filter(
+  (file) =>
+    file.endsWith('.ts') &&
+    !file.endsWith('.test.ts') &&
+    !file.includes('paradox-contract'),
+);
+
+const dataModules: {
+  file: string;
+  briefs: BriefLike[];
+  references: ReferenceLike[];
+}[] = [];
+
+for (const file of dataFiles) {
+  const module = (await import(new URL(file, dataDir).href)) as Record<
+    string,
+    unknown
+  >;
+  const values = Object.values(module);
+  const briefs = values.filter(isBrief);
+  const references = values.filter(isReference);
+  if (briefs.length > 0 || references.length > 0) {
+    dataModules.push({ file, briefs, references });
+  }
+}
 
 describe('shared paradox page content contract', () => {
-  for (const page of pages) {
-    describe(page.name, () => {
-      it('uses the shared scientific-card kicker', () => {
-        expect(page.reference.kicker).toBe('Scientific card');
+  it('discovers every paradox data module', () => {
+    expect(dataModules.length).toBeGreaterThanOrEqual(5);
+  });
+
+  for (const { file, briefs, references } of dataModules) {
+    describe(file, () => {
+      it('exports a matching brief and reference', () => {
+        expect(briefs.length).toBeGreaterThan(0);
+        expect(references.length).toBeGreaterThan(0);
+        expect(briefs.length).toBe(references.length);
       });
 
-      it('lists at least one cited source', () => {
-        expect(page.reference.sources.length).toBeGreaterThan(0);
-        for (const source of page.reference.sources) {
-          expect(source.label.trim().length).toBeGreaterThan(0);
-        }
-      });
+      for (const [index, reference] of references.entries()) {
+        const brief = briefs[index];
 
-      it('includes the standard brief legend and collapsible details', () => {
-        expect(page.brief.takeaway.trim().length).toBeGreaterThan(0);
-        expect(page.brief.prompts.length).toBeGreaterThan(0);
-        expect(page.brief.legend.length).toBeGreaterThan(0);
-        for (const item of page.brief.legend) {
-          expect(item.label.trim().length).toBeGreaterThan(0);
-          expect(item.text.trim().length).toBeGreaterThan(0);
-        }
-        expect(page.brief.details.length).toBeGreaterThan(0);
-        for (const detail of page.brief.details) {
-          expect(detail.summary.trim().length).toBeGreaterThan(0);
-          expect(detail.paragraphs.length).toBeGreaterThan(0);
-          for (const paragraph of detail.paragraphs) {
-            expect(paragraph.trim().length).toBeGreaterThan(0);
+        it(`reference ${index + 1} uses the shared scientific-card kicker`, () => {
+          expect(reference.kicker).toBe('Scientific card');
+        });
+
+        it(`reference ${index + 1} lists at least one cited source`, () => {
+          expect(reference.sources.length).toBeGreaterThan(0);
+          for (const source of reference.sources) {
+            expect(source.label.trim().length).toBeGreaterThan(0);
           }
-        }
-      });
+        });
 
-      it('states model notes/approximations and uses the standard paragraph labels', () => {
-        expect(page.reference.approximations.trim().length).toBeGreaterThan(0);
-        expect(page.reference.paragraphs.map((paragraph) => paragraph.label)).toEqual(
-          page.labels,
-        );
-        for (const paragraph of page.reference.paragraphs) {
-          expect(paragraph.text.trim().length).toBeGreaterThan(0);
-        }
-      });
+        it(`reference ${index + 1} states approximations and standard paragraph labels`, () => {
+          expect(reference.approximations.trim().length).toBeGreaterThan(0);
+          const labels = reference.paragraphs.map((paragraph) => paragraph.label);
+          expect(labels).toHaveLength(4);
+          expect(labels[0]).toBe('Observed');
+          expect(['Measurement', 'Mechanisms']).toContain(labels[1]);
+          expect(labels[2]).toBe('Interpretation');
+          expect(['Source regime', 'Scope']).toContain(labels[3]);
+          for (const paragraph of reference.paragraphs) {
+            expect(paragraph.text.trim().length).toBeGreaterThan(0);
+          }
+        });
+
+        it(`reference ${index + 1} has the standard brief legend and collapsible details`, () => {
+          expect(brief).toBeDefined();
+          if (!brief) return;
+          expect(brief.takeaway.trim().length).toBeGreaterThan(0);
+          expect(brief.prompts.length).toBeGreaterThan(0);
+          for (const prompt of brief.prompts) {
+            expect(prompt.trim().length).toBeGreaterThan(0);
+          }
+          expect(brief.legend.length).toBeGreaterThan(0);
+          for (const item of brief.legend) {
+            expect(item.label.trim().length).toBeGreaterThan(0);
+            expect(item.text.trim().length).toBeGreaterThan(0);
+          }
+          expect(brief.details.length).toBeGreaterThan(0);
+          for (const detail of brief.details) {
+            expect(detail.summary.trim().length).toBeGreaterThan(0);
+            expect(detail.paragraphs.length).toBeGreaterThan(0);
+            for (const paragraph of detail.paragraphs) {
+              expect(paragraph.trim().length).toBeGreaterThan(0);
+            }
+          }
+        });
+      }
     });
   }
 
   it('gives every double-slit source a verifiable URL', () => {
-    expect(DOUBLE_SLIT_REFERENCE.sources.length).toBeGreaterThanOrEqual(3);
-    for (const source of DOUBLE_SLIT_REFERENCE.sources) {
+    const doubleSlit = dataModules.find(
+      (module) => module.file === 'double-slit.ts',
+    );
+    expect(doubleSlit).toBeDefined();
+    const sources = doubleSlit?.references[0]?.sources ?? [];
+    expect(sources.length).toBeGreaterThanOrEqual(3);
+    for (const source of sources) {
       expect(source.url).toMatch(/^https:\/\//);
     }
   });
 });
 
-const controlFile = (name: string): string =>
-  readFileSync(
-    new URL(`../components/${name}Controls.astro`, import.meta.url),
-    'utf8',
-  );
+const componentsDir = new URL('../components/', import.meta.url);
+const deckFiles = readdirSync(componentsDir).filter((file) =>
+  file.endsWith('Controls.astro'),
+);
 
 describe('shared control deck contract', () => {
-  const decks = [
-    { name: 'double-slit', source: controlFile('DoubleSlit') },
-    { name: 'quantum-spin', source: controlFile('QuantumSpin') },
-    { name: 'twin-paradox', source: controlFile('TwinParadox') },
-    { name: 'petos-paradox', source: controlFile('PetosParadox') },
-    { name: 'ship-of-theseus', source: controlFile('Ship') },
-  ] as const;
+  it('discovers every paradox controls component', () => {
+    expect(deckFiles.length).toBeGreaterThanOrEqual(5);
+  });
 
-  for (const { name, source } of decks) {
-    it(`${name} renders the canonical deck order through shared components`, () => {
+  for (const file of deckFiles) {
+    const source = readFileSync(new URL(file, componentsDir), 'utf8');
+
+    it(`${file} renders the canonical deck order through shared components`, () => {
       for (const component of [
         'ControlDeck',
         'EffectBanner',

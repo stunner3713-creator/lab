@@ -42,7 +42,7 @@ const bottomTickPaths = {
     <canvas
       data-ship-canvas
       role="img"
-      aria-label="Two Greek galley blueprints with twelve horizontal hull strakes, square sails, and steerage oars"
+      aria-label="Two Greek galley blueprints comparing Ship A's continuous service against Ship B's original components. Click a plank, mast, sail panel, rowing bank, or steering oar on Ship A to replace it."
     >
       Interactive Ship of Theseus comparison. Enable JavaScript to run the simulation.
     </canvas>
@@ -83,10 +83,17 @@ const bottomTickPaths = {
       canvas,
       requiredTokens: [
         '--color-viewport',
+        '--color-surface',
+        '--color-border',
         '--color-border-strong',
+        '--color-text',
+        '--color-text-secondary',
+        '--color-muted',
+        '--color-accent',
         '--color-ship-ghost',
         '--color-ship-original',
         '--color-ship-replacement',
+        '--font-mono',
       ],
       mount: () => mountShipStage(canvas, controller),
       onDestroy: () => controller.destroy(),

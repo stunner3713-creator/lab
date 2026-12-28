@@ -31,6 +31,9 @@ export interface TwinParadoxController {
     listener: (controls: TwinParadoxControlState) => void,
   ): () => void;
   setPlaying(playing: boolean): void;
+  setSpeed(v: number): void;
+  setDistance(L: number): void;
+  flushUrl(): void;
   destroy(): void;
 }
 
@@ -297,6 +300,19 @@ export function mountTwinParadox(root: HTMLElement): TwinParadoxController {
     setPlaying(playing) {
       if (playing && runState.v === 0) return;
       if (controls.playing !== playing) updateControls({ playing });
+    },
+    setSpeed(v) {
+      const next = selectSpeed(runState, v);
+      commitRunState(next);
+      vInput.value = String(runState.v);
+    },
+    setDistance(L) {
+      const next = selectDistance(runState, L);
+      commitRunState(next);
+      lInput.value = String(runState.L);
+    },
+    flushUrl() {
+      syncUrl();
     },
     destroy() {
       vInput.removeEventListener('input', onVInput);

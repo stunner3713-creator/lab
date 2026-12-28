@@ -48,7 +48,9 @@ const bottomTickPaths = {
       class="twin-paradox-canvas"
       data-twin-paradox-canvas
       role="img"
-      aria-label="Minkowski spacetime diagram of the twin paradox with Earth and traveller worldlines, light signals, and monospace reunion clock readouts."
+      tabindex="0"
+      aria-describedby="twin-paradox-stage-help"
+      aria-label="Minkowski spacetime diagram of the twin paradox with Earth and traveller worldlines, glowing light cones, light signals, simultaneity lines, and two animated clock dials with the age gap."
     >
       Interactive twin-paradox spacetime diagram. Enable JavaScript to run the
       simulation.
@@ -76,6 +78,13 @@ const bottomTickPaths = {
       <path class="tick-major" d={bottomTickPaths.major} vector-effect="non-scaling-stroke"></path>
     </svg>
   </div>
+  <p id="twin-paradox-stage-help" class="visually-hidden">
+    Drag the diagram left or right to change speed v/c. Drag the turnaround
+    marker left or right to change the one-way distance L. The sliders below
+    always provide the same controls with exact values. With the canvas
+    focused, Left and Right arrows change speed and Up and Down arrows change
+    distance. Vertical touch movement scrolls the page.
+  </p>
 </div>
 
 <script>
@@ -224,6 +233,28 @@ const bottomTickPaths = {
     display: block;
     width: 100%;
     height: calc(100% - 24px);
+    background: var(--color-viewport);
+    cursor: ew-resize;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .twin-paradox-canvas:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   .viewport-ticks {

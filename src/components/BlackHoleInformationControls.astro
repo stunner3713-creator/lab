@@ -1,0 +1,158 @@
+---
+import ControlDeck from './ControlDeck.astro';
+import EffectBanner from './EffectBanner.astro';
+import DeckSlider from './DeckSlider.astro';
+import TransportGroup from './TransportGroup.astro';
+import TransportButton from './TransportButton.astro';
+import ColorKey from './ColorKey.astro';
+import SegmentedControl from './SegmentedControl.astro';
+import type { SegmentOption } from '../lib/segmented-control';
+import {
+  BLACK_HOLE_INFORMATION_PARAMETERS,
+  blackHoleInformationBanner,
+  blackHoleInformationReadouts,
+} from '../data/black-hole-information';
+import { DEFAULT_RUN_STATE } from '../lib/black-hole-information-state';
+
+const initialBanner = blackHoleInformationBanner(DEFAULT_RUN_STATE);
+const initialReadouts = blackHoleInformationReadouts(DEFAULT_RUN_STATE);
+
+const models: SegmentOption[] = [
+  {
+    value: 'hawking',
+    label: 'Hawking',
+    hint: 'information lost',
+    title:
+      'Hawking semiclassical view: radiation entropy rises monotonically as the hole evaporates',
+    data: { 'data-model': 'hawking' },
+  },
+  {
+    value: 'unitary',
+    label: 'Unitary',
+    hint: 'Page curve',
+    title:
+      'Unitary evolution: the Page curve peaks near the Page time and falls to zero',
+    data: { 'data-model': 'unitary' },
+  },
+];
+
+const colorKeyItems = [
+  { swatch: 'key-cyan', label: 'Hawking branch & quanta' },
+  { swatch: 'key-amber', label: 'Unitary Page curve' },
+  { swatch: 'key-ring', label: 'Photon ring / accretion disk' },
+];
+
+function formatParam(
+  parameter: (typeof BLACK_HOLE_INFORMATION_PARAMETERS)[number],
+  value: number,
+): string {
+  const fixed = value.toFixed(parameter.decimals ?? 0);
+  return parameter.unit ? `${fixed} ${parameter.unit}` : fixed;
+}
+---
+
+<ControlDeck data={{ model: DEFAULT_RUN_STATE.model }}>
+  <EffectBanner
+    regime={initialBanner.regime}
+    tag={initialBanner.tag}
+    text={initialBanner.text}
+  />
+
+  <div class="deck-setup">
+    <div class="deck-setup-item">
+      <SegmentedControl
+        label="Evaporation model"
+        labelId="bh-model-label"
+        options={models}
+        selected={DEFAULT_RUN_STATE.model}
+        groupData={{ 'data-model-group': '' }}
+      />
+    </div>
+  </div>
+
+  <div class="deck-params" role="group" aria-label="Evaporation parameters">
+    {
+      BLACK_HOLE_INFORMATION_PARAMETERS.map((parameter) => (
+        <DeckSlider
+          id={`param-${parameter.key}`}
+          paramKey={parameter.key}
+          symbol={parameter.symbol}
+          label={parameter.shortLabel ?? parameter.label}
+          fullLabel={parameter.label}
+          valueText={formatParam(parameter, parameter.value)}
+          min={parameter.min}
+          max={parameter.max}
+          step={parameter.step}
+          value={parameter.value}
+          unit={parameter.unit}
+          decimals={parameter.decimals ?? 0}
+          hint={parameter.hint}
+          ariaLabel={`${parameter.label} (${parameter.unit})`}
+        />
+      ))
+    }
+  </div>
+
+  <div class="deck-secondary">
+    <div class="transport-wrap">
+      <TransportGroup label="Simulation transport">
+        <TransportButton
+          label="Pause"
+          variant="primary"
+          pressed={true}
+          title="Play or pause evaporation on the fixed 24 s visual clock"
+          data={{ control: 'play' }}
+        />
+        <TransportButton
+          label="Reset"
+          variant="reset"
+          ariaLabel="Reset evaporation progress to zero"
+          title="Return evaporation progress to 0% and clear emitted quanta"
+          data={{ control: 'reset' }}
+        />
+      </TransportGroup>
+      <p class="stage-readout" data-stage-readout>{initialReadouts.pageTime}</p>
+    </div>
+
+    <ColorKey label="Instrument color key" items={colorKeyItems} />
+  </div>
+
+  <section
+    class="telemetry-bank"
+    role="group"
+    aria-label="Black hole evaporation readouts"
+  >
+    <div class="telemetry">
+      <span class="telemetry-label">Horizon radius</span>
+      <output class="telemetry-value" data-readout="horizon" for="param-progress">
+        {initialReadouts.horizon}
+      </output>
+      <span class="telemetry-sub">r_s ∝ M · relative to r₀</span>
+    </div>
+    <div class="telemetry">
+      <span class="telemetry-label">Hawking temperature</span>
+      <output class="telemetry-value" data-readout="temperature" for="param-progress">
+        {initialReadouts.temperature}
+      </output>
+      <span class="telemetry-sub">T_H ∝ 1/M · rises as hole shrinks</span>
+    </div>
+    <div class="telemetry">
+      <span class="telemetry-label">Bekenstein–Hawking entropy</span>
+      <output class="telemetry-value" data-readout="bh-entropy" for="param-progress">
+        {initialReadouts.bhEntropy}
+      </output>
+      <span class="telemetry-sub">S_BH ∝ M² = A/4ℓ_P²</span>
+    </div>
+    <div class="telemetry">
+      <span class="telemetry-label" data-radiation-label>
+        {initialReadouts.radiationLabel}
+      </span>
+      <output class="telemetry-value" data-readout="radiation" for="param-progress">
+        {initialReadouts.radiation}
+      </output>
+      <span class="telemetry-sub" data-radiation-sub>
+        {initialReadouts.radiationSub}
+      </span>
+    </div>
+  </section>
+</ControlDeck>

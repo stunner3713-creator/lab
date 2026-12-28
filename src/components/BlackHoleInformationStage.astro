@@ -1,0 +1,343 @@
+---
+import {
+  blackHoleInformationReadouts,
+} from '../data/black-hole-information';
+import { DEFAULT_RUN_STATE } from '../lib/black-hole-information-state';
+
+const initialReadouts = blackHoleInformationReadouts(DEFAULT_RUN_STATE);
+
+// Coordinate ruler ticks along the viewport borders, as in the shared bench.
+const ticks = { minor: [] as string[], mid: [] as string[], major: [] as string[] };
+const bottomTicks = { minor: [] as string[], mid: [] as string[], major: [] as string[] };
+for (let index = 0; index <= 120; index += 1) {
+  const x = index * 10;
+  const major = index % 10 === 0;
+  const mid = index % 5 === 0 && !major;
+  const length = major ? 10 : mid ? 7 : 4;
+  const bucket = major ? 'major' : mid ? 'mid' : 'minor';
+  ticks[bucket].push(`M${x} 0V${length}`);
+  bottomTicks[bucket].push(`M${x} 12V${12 - length}`);
+}
+const tickPaths = {
+  minor: ticks.minor.join(' '),
+  mid: ticks.mid.join(' '),
+  major: ticks.major.join(' '),
+};
+const bottomTickPaths = {
+  minor: bottomTicks.minor.join(' '),
+  mid: bottomTicks.mid.join(' '),
+  major: bottomTicks.major.join(' '),
+};
+---
+
+<div class="instrument-chassis" data-black-hole-information>
+  <div class="hardware-bar" data-hw-bar>
+    <div class="hw-group">
+      <span
+        class="hw-led"
+        data-hw-led
+        data-state="hawking"
+        data-playing="true"
+        aria-hidden="true"></span>
+      <span class="hw-id">INSTRUMENT // BLACK HOLE BENCH v1.0</span>
+    </div>
+    <div class="hw-readouts" aria-label="Active instrument settings">
+      <span class="hw-readout" data-hw-r>
+        {initialReadouts.horizon.replace(' = ', ' ')}
+      </span>
+      <span class="hw-divider" aria-hidden="true">/</span>
+      <span class="hw-readout" data-hw-t>
+        {initialReadouts.temperature.replace(' = ', ' ')}
+      </span>
+      <span class="hw-divider" aria-hidden="true">/</span>
+      <span class="hw-readout" data-hw-model>HAWKING</span>
+    </div>
+  </div>
+
+  <div class="viewport" data-instrument-viewport>
+    <canvas
+      class="black-hole-canvas"
+      data-black-hole-canvas
+      role="img"
+      aria-label="Interactive Schwarzschild black hole at 0 percent evaporation progress in the Hawking information-loss model, with a lensed accretion disk, Hawking quanta, and a radiation-entropy Page curve chart."
+    >
+      Interactive Schwarzschild black hole evaporation instrument. Enable
+      JavaScript to view the lensed black hole and Page curve.
+    </canvas>
+    <canvas
+      class="black-hole-overlay"
+      data-black-hole-overlay
+      aria-hidden="true"
+    ></canvas>
+
+    <svg
+      class="viewport-ticks viewport-ticks-top"
+      viewBox="0 0 1200 12"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path class="tick-minor" d={tickPaths.minor} vector-effect="non-scaling-stroke"></path>
+      <path class="tick-mid" d={tickPaths.mid} vector-effect="non-scaling-stroke"></path>
+      <path class="tick-major" d={tickPaths.major} vector-effect="non-scaling-stroke"></path>
+    </svg>
+
+    <svg
+      class="viewport-ticks viewport-ticks-bottom"
+      viewBox="0 0 1200 12"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path class="tick-minor" d={bottomTickPaths.minor} vector-effect="non-scaling-stroke"></path>
+      <path class="tick-mid" d={bottomTickPaths.mid} vector-effect="non-scaling-stroke"></path>
+      <path class="tick-major" d={bottomTickPaths.major} vector-effect="non-scaling-stroke"></path>
+    </svg>
+  </div>
+</div>
+
+<script>
+  import { mountCanvasStage } from '../lib/canvas-stage';
+  import { mountBlackHoleInformation } from '../lib/black-hole-information-client';
+  import type { BlackHoleInformationStageHandle } from '../sims/black-hole-information';
+
+  const canvas = document.querySelector<HTMLCanvasElement>(
+    '[data-black-hole-canvas]',
+  );
+  const overlay = document.querySelector<HTMLCanvasElement>(
+    '[data-black-hole-overlay]',
+  );
+  const root = canvas?.closest<HTMLElement>('[data-explorable]');
+
+  if (canvas && overlay && root) {
+    const controller = mountBlackHoleInformation(root);
+    let stage: BlackHoleInformationStageHandle | null = null;
+    let destroyed = false;
+    let loading = false;
+
+    function loadStage(): void {
+      if (loading || destroyed) return;
+      loading = true;
+      void import('../sims/black-hole-information')
+        .then(({ mountBlackHoleInformationStage }) => {
+          loading = false;
+          if (destroyed) return;
+          stage = mountBlackHoleInformationStage(canvas!, controller);
+          stage.refresh();
+        })
+        .catch((error) => {
+          loading = false;
+          console.error('Black-hole stage failed to load.', error);
+        });
+    }
+
+    mountCanvasStage({
+      canvas,
+      requiredTokens: [
+        '--color-viewport',
+        '--color-surface',
+        '--color-border',
+        '--color-text',
+        '--color-text-secondary',
+        '--color-muted',
+        '--color-accent',
+        '--color-phosphor-cyan',
+      ],
+      mount: () => {
+        loadStage();
+        return {
+          refresh() {
+            stage?.refresh();
+          },
+          destroy() {
+            destroyed = true;
+            stage?.destroy();
+            stage = null;
+          },
+        };
+      },
+      onDestroy: () => {
+        destroyed = true;
+        controller.destroy();
+      },
+    });
+  }
+</script>
+
+<style>
+  .instrument-chassis {
+    --instrument-bezel: var(--color-bezel);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    background: var(--color-viewport);
+    color: var(--color-text);
+    font-family: var(--font-mono);
+  }
+
+  .hardware-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    flex: 0 0 auto;
+    gap: 0.2rem 0.75rem;
+    min-height: 2rem;
+    padding: 0.34rem 0.65rem;
+    background: var(--color-bg);
+    border-bottom: 1px solid var(--instrument-bezel);
+    font-size: clamp(0.56rem, 1.35vw, 0.66rem);
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: 0.06em;
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (min-width: 1024px) {
+    .hardware-bar {
+      font-size: 0.75rem;
+      letter-spacing: 0.04em;
+    }
+  }
+
+  .hw-group,
+  .hw-readouts {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.45rem;
+    min-width: 0;
+  }
+
+  .hw-id {
+    color: var(--color-text);
+    white-space: nowrap;
+  }
+
+  .hw-readout {
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+  }
+
+  .hw-divider {
+    color: var(--color-border-strong);
+  }
+
+  .hw-led {
+    flex: 0 0 auto;
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 50%;
+    background: var(--color-accent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent) 50%, transparent);
+    animation: led-pulse 1.8s ease-in-out infinite;
+  }
+
+  .hw-led[data-state='unitary'] {
+    background: var(--color-phosphor-cyan);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-phosphor-cyan) 50%, transparent);
+  }
+
+  .hw-led[data-playing='false'] {
+    animation-play-state: paused;
+    opacity: 0.4;
+  }
+
+  @keyframes led-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
+
+  .viewport {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    background: var(--color-viewport);
+    overflow: hidden;
+  }
+
+  .viewport::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border: 1px solid var(--instrument-bezel);
+    pointer-events: none;
+  }
+
+  .black-hole-canvas,
+  .black-hole-overlay {
+    position: absolute;
+    inset: 12px 0;
+    display: block;
+    width: 100%;
+    height: calc(100% - 24px);
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .black-hole-canvas {
+    z-index: 0;
+    background: var(--color-viewport);
+  }
+
+  .black-hole-overlay {
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .viewport-ticks {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    display: block;
+    width: 100%;
+    height: 12px;
+    pointer-events: none;
+    shape-rendering: crispEdges;
+  }
+
+  .viewport-ticks-top {
+    top: 0;
+  }
+
+  .viewport-ticks-bottom {
+    bottom: 0;
+  }
+
+  .viewport-ticks path {
+    fill: none;
+    stroke-width: 1;
+  }
+
+  .viewport-ticks .tick-minor {
+    stroke: var(--color-border-strong);
+    opacity: 0.55;
+  }
+
+  .viewport-ticks .tick-mid {
+    stroke: var(--color-muted);
+    opacity: 0.65;
+  }
+
+  .viewport-ticks .tick-major {
+    stroke: var(--color-text-secondary);
+    opacity: 0.7;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hw-led {
+      animation: none;
+    }
+  }
+</style>

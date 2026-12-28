@@ -192,6 +192,21 @@ export function selectTilt(
   return next === state.tilt ? state : { ...state, tilt: next };
 }
 
+/**
+ * Reset the observable experiment state (progress and camera inclination)
+ * while keeping the selected evaporation model. The renderer resets orbit
+ * azimuth, zoom, and emitted quanta on the same reset token.
+ */
+export function resetRunState(
+  state: BlackHoleInformationRunState,
+): BlackHoleInformationRunState {
+  return {
+    progress: BLACK_HOLE_INFORMATION_LIMITS.progress.default,
+    model: state.model,
+    tilt: BLACK_HOLE_INFORMATION_LIMITS.tilt.default,
+  };
+}
+
 export function runStateToQuery(state: BlackHoleInformationRunState): {
   progress: string;
   model: InformationModel;

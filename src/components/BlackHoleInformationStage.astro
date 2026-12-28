@@ -59,7 +59,9 @@ const bottomTickPaths = {
       class="black-hole-canvas"
       data-black-hole-canvas
       role="img"
-      aria-label="Interactive Schwarzschild black hole at 0 percent evaporation progress in the Hawking information-loss model, with a lensed accretion disk, Hawking quanta, and a radiation-entropy Page curve chart."
+      tabindex="0"
+      aria-describedby="black-hole-stage-help"
+      aria-label="Interactive Schwarzschild black hole at 0 percent evaporation progress in the Hawking information-loss model, with a lensed accretion disk, Hawking quanta, and a radiation-entropy Page curve chart. Drag the viewport to orbit, pinch or ctrl-scroll to zoom, drag the chart to scrub progress, or use the controls below."
     >
       Interactive Schwarzschild black hole evaporation instrument. Enable
       JavaScript to view the lensed black hole and Page curve.
@@ -92,6 +94,18 @@ const bottomTickPaths = {
       <path class="tick-major" d={bottomTickPaths.major} vector-effect="non-scaling-stroke"></path>
     </svg>
   </div>
+  <p id="black-hole-stage-help" class="visually-hidden">
+    When the live view is available, drag the viewport to orbit the black hole
+    and change its inclination, which syncs with the tilt slider. Pinch, or
+    hold Ctrl or Command while scrolling, to zoom. Drag the radiation-entropy
+    chart left or right to scrub evaporation progress. Double-click the scene
+    or press Home to reset the camera. With the canvas focused, the arrow keys
+    orbit and tilt, Shift plus the arrow keys scrub progress, Page Up and Page
+    Down jump by five percent, and plus and minus zoom. In the static 2D
+    schematic fallback, drag the chart to scrub and use the sliders below. The
+    evaporation and tilt sliders always provide the same controls with exact
+    values.
+  </p>
 </div>
 
 <script>
@@ -288,6 +302,27 @@ const bottomTickPaths = {
   .black-hole-canvas {
     z-index: 0;
     background: var(--color-viewport);
+    cursor: grab;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .black-hole-canvas:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   .black-hole-overlay {

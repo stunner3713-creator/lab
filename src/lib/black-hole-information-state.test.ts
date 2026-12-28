@@ -13,6 +13,7 @@ import {
   parseProgressFraction,
   parseRunStateQuery,
   parseTilt,
+  resetRunState,
   runStateEquals,
   runStateToQuery,
   selectModel,
@@ -173,6 +174,17 @@ describe('state transitions and formula visibility', () => {
     expect(selectTilt(state, 18)).toBe(state);
     expect(selectTilt(state, 80)).toEqual({ ...state, tilt: 80 });
     expect(selectTilt(state, 200)).toEqual({ ...state, tilt: 90 });
+  });
+
+  it('resets progress and tilt while keeping the selected model', () => {
+    expect(resetRunState({ progress: 72.4, model: 'unitary', tilt: 55 })).toEqual({
+      progress: 0,
+      model: 'unitary',
+      tilt: 18,
+    });
+    expect(resetRunState({ progress: 0, model: 'hawking', tilt: 18 })).toEqual(
+      DEFAULT_RUN_STATE,
+    );
   });
 
   it('compares state and exposes the model to formula visibility', () => {

@@ -9,6 +9,7 @@ import {
   formulaStateFor,
   normalizeRunState,
   parseRunStateQuery,
+  resetRunState,
   runStateEquals,
   runStateToQuery,
   selectModel,
@@ -35,6 +36,12 @@ export interface BlackHoleInformationController {
     listener: (controls: BlackHoleInformationControlState) => void,
   ): () => void;
   setPlaying(playing: boolean): void;
+  /** Manual scrub/kb override: pauses playback and sets evaporation progress. */
+  setProgress(progress: number): void;
+  /** Camera inclination from direct orbit dragging; quantized to the state grid. */
+  setTilt(tilt: number): void;
+  /** Write the latest state to the URL immediately (end of a drag). */
+  flushUrl(): void;
   destroy(): void;
 }
 
@@ -69,7 +76,9 @@ function formatTilt(value: number): string {
  * Wire the black-hole information instrument: evaporation-progress and tilt
  * sliders, Hawking/Unitary model selector, transport play/pause/reset, live
  * readouts, state-dependent formulas, URL query state, and hardware-bar
- * readouts. Playback advances τ on a fixed schematic visual clock.
+ * readouts. Playback advances τ on a fixed schematic visual clock. The stage
+ * calls setProgress/setTilt for direct manipulation on the canvas; URL writes
+ * are throttled during drags and flushed when the gesture ends.
  */
 export function mountBlackHoleInformation(
   root: HTMLElement,
@@ -128,6 +137,8 @@ export function mountBlackHoleInformation(
   let frame = 0;
   let lastTick = 0;
   let lastUrlSync = 0;
+  let urlTimer: number | null = null;
+  let lastWrittenUrl = '';
   let pageVisible = !document.hidden;
   let stageVisible = true;
   const runListeners = new Set<(state: BlackHoleInformationRunState) => void>();
@@ -135,21 +146,48 @@ export function mountBlackHoleInformation(
     (controls: BlackHoleInformationControlState) => void
   >();
 
-  function syncUrl(force = true): void {
-    const now = performance.now();
-    if (!force && now - lastUrlSync < 250) return;
-    lastUrlSync = now;
+  function clearUrlTimer(): void {
+    if (urlTimer !== null) {
+      window.clearTimeout(urlTimer);
+      urlTimer = null;
+    }
+  }
+
+  function writeUrlNow(): void {
     const query = runStateToQuery(runState);
     const next = new URL(window.location.href);
     next.searchParams.set('progress', query.progress);
     next.searchParams.set('model', query.model);
     next.searchParams.set('tilt', query.tilt);
     for (const legacy of LEGACY_QUERY_PARAMS) next.searchParams.delete(legacy);
-    window.history.replaceState(
-      window.history.state,
-      '',
-      `${next.pathname}${next.search}${next.hash}`,
-    );
+    const url = `${next.pathname}${next.search}${next.hash}`;
+    if (url === lastWrittenUrl) return;
+    lastWrittenUrl = url;
+    window.history.replaceState(window.history.state, '', url);
+  }
+
+  /** Leading-edge + trailing URL sync: at most one write per 200 ms while dragging. */
+  function syncUrl(force = false): void {
+    const now = performance.now();
+    if (force) {
+      clearUrlTimer();
+      writeUrlNow();
+      lastUrlSync = now;
+      return;
+    }
+    if (now - lastUrlSync >= 200) {
+      clearUrlTimer();
+      writeUrlNow();
+      lastUrlSync = now;
+      return;
+    }
+    if (urlTimer === null) {
+      urlTimer = window.setTimeout(() => {
+        urlTimer = null;
+        writeUrlNow();
+        lastUrlSync = performance.now();
+      }, Math.max(0, 200 - (now - lastUrlSync)));
+    }
   }
 
   function syncTransport(): void {
@@ -225,7 +263,7 @@ export function mountBlackHoleInformation(
           : 'Hawking information-loss model';
       canvas.setAttribute(
         'aria-label',
-        `Interactive Schwarzschild black hole at ${runState.progress.toFixed(1)} percent evaporation progress in the ${modelLabel}, with a lensed accretion disk, Hawking quanta, and a radiation-entropy Page curve chart.`,
+        `Interactive Schwarzschild black hole at ${runState.progress.toFixed(1)} percent evaporation progress in the ${modelLabel}, with a lensed accretion disk, Hawking quanta, and a radiation-entropy Page curve chart. Drag the viewport to orbit, pinch or ctrl-scroll to zoom, drag the chart to scrub progress, or use the controls below.`,
       );
     }
     syncFormulaVisibility();
@@ -302,7 +340,7 @@ export function mountBlackHoleInformation(
     runState = next;
     if (!fromPlayback) playhead = runState.progress;
     syncRunStateUI();
-    syncUrl(!fromPlayback);
+    syncUrl(false);
     for (const listener of [...runListeners]) {
       if (runListeners.has(listener)) listener(runState);
     }
@@ -315,6 +353,7 @@ export function mountBlackHoleInformation(
     const value = button.dataset.value;
     if (!isModel(value)) return;
     commitRunState(selectModel(runState, value));
+    syncUrl(true);
   }
 
   function onModelKeydown(event: KeyboardEvent): void {
@@ -359,11 +398,19 @@ export function mountBlackHoleInformation(
 
   function onResetClick(): void {
     playhead = 0;
-    const next = selectProgress(runState, 0);
+    const next = resetRunState(runState);
     if (!runStateEquals(runState, next)) commitRunState(next);
     updateControls({ playing: false, resetToken: controls.resetToken + 1 });
     syncUrl(true);
   }
+
+  const onProgressCommit = (): void => {
+    syncUrl(true);
+  };
+
+  const onTiltCommit = (): void => {
+    syncUrl(true);
+  };
 
   const onVisibilityChange = (): void => {
     pageVisible = !document.hidden;
@@ -401,7 +448,9 @@ export function mountBlackHoleInformation(
   tiltInput.step = String(BLACK_HOLE_INFORMATION_CONFIG.tilt.step);
 
   progressInput.addEventListener('input', onProgressInput);
+  progressInput.addEventListener('change', onProgressCommit);
   tiltInput.addEventListener('input', onTiltInput);
+  tiltInput.addEventListener('change', onTiltCommit);
   modelGroup.addEventListener('keydown', onModelKeydown);
   modelGroup.addEventListener('click', onModelGroupClick);
   playButton.addEventListener('click', onPlayClick);
@@ -437,10 +486,25 @@ export function mountBlackHoleInformation(
         syncUrl(true);
       }
     },
+    setProgress(progress) {
+      if (controls.playing) updateControls({ playing: false });
+      const next = selectProgress(runState, progress);
+      playhead = next.progress;
+      commitRunState(next);
+    },
+    setTilt(tilt) {
+      commitRunState(selectTilt(runState, tilt));
+    },
+    flushUrl() {
+      syncUrl(true);
+    },
     destroy() {
       stopFrame();
+      clearUrlTimer();
       progressInput.removeEventListener('input', onProgressInput);
+      progressInput.removeEventListener('change', onProgressCommit);
       tiltInput.removeEventListener('input', onTiltInput);
+      tiltInput.removeEventListener('change', onTiltCommit);
       modelGroup.removeEventListener('keydown', onModelKeydown);
       modelGroup.removeEventListener('click', onModelGroupClick);
       playButton.removeEventListener('click', onPlayClick);

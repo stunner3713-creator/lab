@@ -185,9 +185,9 @@ export const BLACK_HOLE_INFORMATION_BRIEF = {
   takeaway:
     'Semiclassical Hawking emission makes radiation entropy rise monotonically, while unitarity requires the Page curve to peak at the Page time and fall back to zero.',
   prompts: [
-    'Drag Evaporation progress: the horizon shrinks as M ∝ (1−τ)^(1/3) while T ∝ 1/M climbs.',
-    'Switch model between Hawking and Unitary: watch the radiation entropy and Page curve change.',
-    'Press Play to evaporate the hole, adjust Tilt to view the lensed disk, then Reset.',
+    'Drag the viewport to orbit the hole and set its inclination; the Tilt slider follows. Pinch or Ctrl/⌘-scroll to zoom.',
+    'Drag left or right on the entropy chart to scrub evaporation progress: the horizon shrinks as M ∝ (1−τ)^(1/3) while T ∝ 1/M climbs.',
+    'Switch model between Hawking and Unitary, press Play to evaporate the hole, or double-click the scene to reset the view.',
   ],
   legend: [
     {
@@ -196,11 +196,11 @@ export const BLACK_HOLE_INFORMATION_BRIEF = {
     },
     {
       label: 'Accretion disk',
-      text: 'Thin orange disk in the equatorial plane; gravitational lensing bends its far side around the shadow.',
+      text: 'Procedural amber disk in the equatorial plane with Keplerian shear; lensing bends its far side around the shadow, and schematic Doppler beaming brightens and cools the approaching side.',
     },
     {
       label: 'Hawking quanta',
-      text: 'Small cyan marks leave near the horizon at a schematic rate; the horizon radius shrinks with evaporation progress.',
+      text: 'Small cyan marks with short trails leave near the horizon at a schematic rate; the horizon radius shrinks with evaporation progress.',
     },
     {
       label: 'Page curve chart',
@@ -214,6 +214,7 @@ export const BLACK_HOLE_INFORMATION_BRIEF = {
         'The model works in units normalized to the initial mass M₀. Evaporation progress τ runs from 0 to 1, so the remaining mass fraction is M/M₀ = (1−τ)^(1/3). The horizon radius r_s = 2GM/c² tracks M, the Hawking temperature T_H ∝ 1/M rises as the hole shrinks, and the Bekenstein-Hawking entropy S_BH ∝ M² falls as (1−τ)^(2/3).',
         'Radiation entropy is schematic. In the Hawking information-lost view it rises monotonically as S_rad/S₀ = τ. In the unitary view the radiation entropy is the Page curve, the minimum of the rising Hawking entropy and the shrinking black-hole entropy: min(τ, (1−τ)^(2/3)). The two curves cross at the Page time τ_P ≈ 0.5698, where the Page curve peaks, and the unitary curve falls to zero at complete evaporation.',
         'Every readout is dimensionless and normalized to its initial value. Changing the model changes the radiation entropy branch and the banner, not the clock, propagation, or the evaporation law.',
+        'Direct manipulation stays on the same state: dragging the viewport horizontally orbits the camera and vertically adjusts the disk tilt (quantized to 1° and mirrored by the Tilt slider); dragging the entropy chart pauses playback and scrubs progress; the sliders below always show the exact values.',
       ],
     },
     {
@@ -226,8 +227,9 @@ export const BLACK_HOLE_INFORMATION_BRIEF = {
     {
       summary: 'What the 3D view models and what it does not',
       paragraphs: [
-        'The viewport ray-marches approximate null geodesics of a Schwarzschild black hole (mass M, no spin or charge) in one fragment shader. It draws the shadow, a bright photon ring near the photon sphere, a thin equatorial accretion disk, and a procedural starfield lensed by the bent rays. The horizon radius scales with M/M₀, so it shrinks as evaporation progresses.',
-        'The Hawking quanta are schematic markers emitted near the projected horizon at a rate that increases with the model temperature; they are not tracked null geodesics or a quantum field calculation. The Page curve chart is an exact plot of the schematic functions in the physics core, not a quantum-gravity simulation. With WebGL2 unavailable or reduced motion requested, the stage draws a single static 2D ring frame instead.',
+        'The viewport ray-marches approximate null geodesics of a Schwarzschild black hole (mass M, no spin or charge) in one fragment shader. It draws the shadow, a bright photon ring near the photon sphere, a thin equatorial accretion disk with procedural turbulence, and a procedural lensed starfield with a faint galactic band. The camera dollies with mass, so the horizon shrinks visibly as evaporation progresses without leaving the frame.',
+        'The disk samples a tileable procedural noise texture at equatorial-plane crossings: differential Keplerian shear stretches the filaments, and a schematic Doppler beaming and gravitational-redshift factor makes the approaching side brighter and hotter. These are visual cues, not a radiative-transfer calculation. A half-resolution bloom pass adds glow around bright pixels, with a direct-render fallback if float render targets are unavailable.',
+        'The Hawking quanta are schematic markers emitted near the projected horizon at a rate that increases with the model temperature; they are not tracked null geodesics or a quantum field calculation. The Page curve chart is an exact plot of the schematic functions in the physics core, not a quantum-gravity simulation. With WebGL2 unavailable or reduced motion requested, the stage draws a single static 2D ring frame instead and still lets you scrub the chart.',
       ],
     },
   ],
@@ -303,11 +305,11 @@ export const BLACK_HOLE_INFORMATION_REFERENCE: SimulationReference = {
     },
     {
       label: 'Scope',
-      text: 'The physics core uses normalized units M₀ = 1 and dimensionless ratios: M/M₀, T/T₀, S_BH/S₀, and S_rad/S₀. The model is a non-rotating, uncharged Schwarzschild black hole with no accretion feedback, no greybody factors, and no real time or temperature scale. The viewport is a real-time ray-marched visual approximation with a procedural starfield and a thin equatorial disk, not a general-relativistic magnetohydrodynamics simulation.',
+      text: 'The physics core uses normalized units M₀ = 1 and dimensionless ratios: M/M₀, T/T₀, S_BH/S₀, and S_rad/S₀. The model is a non-rotating, uncharged Schwarzschild black hole with no accretion feedback, no greybody factors, and no real time or temperature scale. The viewport is a real-time ray-marched visual approximation with a procedural starfield and a thin equatorial disk, not a general-relativistic magnetohydrodynamics simulation. Orbit azimuth and zoom are view controls and are not stored in the shareable URL; progress, model, and tilt are.',
     },
   ],
   approximations:
-    'The Page curve here is a schematic piecewise curve, not a quantum-gravity calculation: S_rad/S₀ = τ for the Hawking branch and min(τ, (1−τ)^(2/3)) for the unitary branch, with the Page time obtained from their crossing at τ_P ≈ 0.5698. The Bekenstein-Hawking entropy is proportional to M² and the Hawking temperature to 1/M; all quantities are normalized to M₀ = 1 with no greybody factors, spin, charge, backreaction details, or physical units. The 3D black hole ray-marches approximate null geodesics of a Schwarzschild spacetime with a thin equatorial disk, a procedural lensed starfield, and a fixed schematic accompanying visual clock; Hawking quanta are schematic outward markers near the horizon, not tracked field quanta. The mobile/light rendering lowers the ray-step budget and caps devicePixelRatio at 1.5; when WebGL2 is unavailable or reduced motion is requested, a single static 2D ring frame is drawn instead.',
+    'The Page curve here is a schematic piecewise curve, not a quantum-gravity calculation: S_rad/S₀ = τ for the Hawking branch and min(τ, (1−τ)^(2/3)) for the unitary branch, with the Page time obtained from their crossing at τ_P ≈ 0.5698. The Bekenstein-Hawking entropy is proportional to M² and the Hawking temperature to 1/M; all quantities are normalized to M₀ = 1 with no greybody factors, spin, charge, backreaction details, or physical units. The 3D black hole ray-marches approximate null geodesics of a Schwarzschild spacetime with a thin equatorial disk whose inner edge sits at the Schwarzschild ISCO (3 r_s) and whose outer radius (5.2 r_s) is schematic, a procedural lensed starfield, and a fixed schematic accompanying visual clock. Disk turbulence is a tileable 2D noise texture sampled on equatorial crossings, not a magnetohydrodynamic flow; Doppler beaming and gravitational redshift are schematic multiplicative brightness and color-temperature factors rather than a full relativistic transfer calculation; the photon ring glow is a visual halo centered on the photon sphere; the bloom pass is a stylistic half-resolution blur. Hawking quanta are schematic outward markers near the horizon, not tracked field quanta. Orbit drag changes the viewing azimuth in the renderer and vertical drag adjusts the serialized tilt; the mobile/light rendering lowers the ray-step budget and caps devicePixelRatio at 1.5; when WebGL2 is unavailable or reduced motion is requested, a single static 2D ring frame is drawn instead and chart scrubbing still updates progress.',
   sources: [
     {
       label:

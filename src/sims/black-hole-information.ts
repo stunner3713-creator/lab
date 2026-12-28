@@ -80,6 +80,10 @@ interface ChartPanel {
 interface ChartGeometry {
   panel: ChartPanel;
   plot: ChartPanel;
+  headerY: number;
+  legendY: number;
+  dividerY: number;
+  stackedLegend: boolean;
   compact: boolean;
 }
 
@@ -97,6 +101,7 @@ interface SceneUniforms {
   tilt: WebGLUniformLocation | null;
   azimuth: WebGLUniformLocation | null;
   camDist: WebGLUniformLocation | null;
+  centerX: WebGLUniformLocation | null;
   centerY: WebGLUniformLocation | null;
   steps: WebGLUniformLocation | null;
   noise: WebGLUniformLocation | null;
@@ -571,6 +576,7 @@ export function mountBlackHoleInformationStage(
       tilt: context.getUniformLocation(scene, 'uTilt'),
       azimuth: context.getUniformLocation(scene, 'uAzimuth'),
       camDist: context.getUniformLocation(scene, 'uCamDist'),
+      centerX: context.getUniformLocation(scene, 'uCenterX'),
       centerY: context.getUniformLocation(scene, 'uCenterY'),
       steps: context.getUniformLocation(scene, 'uSteps'),
       noise: context.getUniformLocation(scene, 'uNoise'),
@@ -700,12 +706,22 @@ export function mountBlackHoleInformationStage(
     return `${weight} ${size}px ${palette.fontMono}`;
   }
 
+  function isCompactFrame(w: number, h: number): boolean {
+    return w < COMPACT_WIDTH || w / Math.max(1, h) < COMPACT_ASPECT;
+  }
+
+  function sceneCenterX(): number {
+    if (!compact) return 0.5;
+    const { panel } = chartGeometry(width, height);
+    return clamp((panel.x * 0.5) / Math.max(1, width), 0.24, 0.42);
+  }
+
   function sceneCenterY(): number {
-    return compact ? height * 0.36 : height * 0.5;
+    return height * 0.5;
   }
 
   function sceneCenterV(): number {
-    return compact ? 0.64 : 0.5;
+    return 0.5;
   }
 
   function continuous(): boolean {
@@ -721,9 +737,7 @@ export function mountBlackHoleInformationStage(
     width = Math.max(1, rect.width);
     height = Math.max(1, rect.height);
     dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    compact =
-      width < COMPACT_WIDTH ||
-      width / Math.max(1, height) < COMPACT_ASPECT;
+    compact = isCompactFrame(width, height);
     lowPower = width < 768 || (lightQuery?.matches ?? false);
     const backingW = Math.max(1, Math.round(width * dpr));
     const backingH = Math.max(1, Math.round(height * dpr));
@@ -795,7 +809,7 @@ export function mountBlackHoleInformationStage(
 
   function drawParticles(ctx: CanvasRenderingContext2D): void {
     if (!particles.length) return;
-    const cx = width / 2;
+    const cx = width * sceneCenterX();
     const cy = sceneCenterY();
     ctx.save();
     ctx.lineCap = 'round';
@@ -848,7 +862,7 @@ export function mountBlackHoleInformationStage(
   ): void {
     const tau = clamp(runState.progress / 100, 0, 1);
     const mass = massFraction(tau);
-    const cx = w / 2;
+    const cx = w * sceneCenterX();
     const cy = sceneCenterY();
 
     ctx.fillStyle = palette.viewport;
@@ -949,19 +963,29 @@ export function mountBlackHoleInformationStage(
   }
 
   function chartGeometry(w: number, h: number): ChartGeometry {
-    if (w < COMPACT_WIDTH || w / Math.max(1, h) < COMPACT_ASPECT) {
+    if (isCompactFrame(w, h)) {
       const margin = 10;
-      const panelW = Math.min(w - margin * 2, 460);
-      const panelH = Math.max(96, Math.min(126, h * 0.34));
-      const x = (w - panelW) / 2;
-      const y = h - margin - panelH;
-      const top = y + 39;
+      // Keep the info card on the right side at every width; only its size and
+      // legend wrapping adapt to narrow phone and tablet frames.
+      const panelW = Math.min(Math.max(132, w * 0.44), 240, w - margin * 2);
+      const panelH = Math.min(Math.max(132, h * 0.64), 214, h - margin * 2);
+      const x = w - margin - panelW;
+      const y = margin;
+      const stackedLegend = panelW < 210;
+      const headerY = y + 12;
+      const legendY = y + 24;
+      const dividerY = y + (stackedLegend ? 46 : 32);
+      const top = y + (stackedLegend ? 51 : 39);
       const bottom = y + panelH - 14;
       const left = x + 28;
-      const right = x + panelW - 12;
+      const right = x + panelW - 10;
       return {
         panel: { x, y, w: panelW, h: panelH },
         plot: { x: left, y: top, w: Math.max(10, right - left), h: Math.max(10, bottom - top) },
+        headerY,
+        legendY,
+        dividerY,
+        stackedLegend,
         compact: true,
       };
     }
@@ -970,6 +994,9 @@ export function mountBlackHoleInformationStage(
     const panelH = Math.min(204, Math.max(156, h * 0.46));
     const x = w - margin - panelW;
     const y = margin;
+    const headerY = y + 14;
+    const legendY = y + 27;
+    const dividerY = y + 36;
     const top = y + 43;
     const bottom = y + panelH - 14;
     const left = x + 32;
@@ -977,18 +1004,27 @@ export function mountBlackHoleInformationStage(
     return {
       panel: { x, y, w: panelW, h: panelH },
       plot: { x: left, y: top, w: Math.max(10, right - left), h: Math.max(10, bottom - top) },
+      headerY,
+      legendY,
+      dividerY,
+      stackedLegend: false,
       compact: false,
     };
   }
 
   function drawChart(ctx: CanvasRenderingContext2D): void {
-    const { panel, plot, compact: tight } = chartGeometry(width, height);
+    const {
+      panel,
+      plot,
+      compact: tight,
+      headerY,
+      legendY,
+      dividerY,
+      stackedLegend,
+    } = chartGeometry(width, height);
     const model: InformationModel = runState.model;
     const tau = clamp(runState.progress / 100, 0, 1);
     const activeColor = model === 'unitary' ? palette.accent : palette.cyan;
-    const headerY = panel.y + (tight ? 12 : 14);
-    const legendY = panel.y + (tight ? 24 : 27);
-    const dividerY = panel.y + (tight ? 32 : 36);
 
     ctx.save();
 
@@ -1022,18 +1058,22 @@ export function mountBlackHoleInformationStage(
       { color: palette.cyan, label: 'Hawking (lost)', active: model === 'hawking' },
       { color: palette.accent, label: 'Unitary (Page)', active: model === 'unitary' },
     ];
-    for (const item of legendItems) {
+    for (let index = 0; index < legendItems.length; index += 1) {
+      const item = legendItems[index]!;
+      const rowY = stackedLegend ? legendY + index * 10 : legendY;
       ctx.globalAlpha = item.active ? 1 : 0.48;
       ctx.strokeStyle = item.color;
       ctx.lineWidth = item.active ? 2 : 1.2;
       ctx.beginPath();
-      ctx.moveTo(legendX, legendY);
-      ctx.lineTo(legendX + swatch, legendY);
+      ctx.moveTo(legendX, rowY);
+      ctx.lineTo(legendX + swatch, rowY);
       ctx.stroke();
       ctx.fillStyle = item.active ? palette.text : palette.textSecondary;
       ctx.textAlign = 'left';
-      ctx.fillText(item.label, legendX + swatch + 4, legendY + 0.5);
-      legendX += swatch + 4 + ctx.measureText(item.label).width + 13;
+      ctx.fillText(item.label, legendX + swatch + 4, rowY + 0.5);
+      if (!stackedLegend) {
+        legendX += swatch + 4 + ctx.measureText(item.label).width + 13;
+      }
     }
     ctx.globalAlpha = 1;
 
@@ -1161,10 +1201,11 @@ export function mountBlackHoleInformationStage(
   function drawLabels(ctx: CanvasRenderingContext2D): void {
     const mass = massFraction(clamp(runState.progress / 100, 0, 1));
     const small = width < 420;
+    const narrow = width < 340;
     ctx.save();
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.font = mono(600, small ? 9 : 10);
+    ctx.font = mono(600, narrow ? 8.2 : small ? 9 : 10);
     ctx.fillStyle = palette.text;
     ctx.fillText(`SCHWARZSCHILD · M/M₀ ${mass.toFixed(3)}`, 12, 10);
 
@@ -1179,7 +1220,7 @@ export function mountBlackHoleInformationStage(
     } else {
       subtitle = `SHADOW b_c 2.6 r_s · TILT ${runState.tilt}° · ZOOM ${zoom.toFixed(2)}×`;
     }
-    ctx.font = mono(500, small ? 7.6 : 8.4);
+    ctx.font = mono(500, narrow ? 7.2 : small ? 7.6 : 8.4);
     ctx.fillStyle = palette.muted;
     ctx.fillText(subtitle, 12, small ? 23 : 25);
     ctx.restore();
@@ -1187,18 +1228,23 @@ export function mountBlackHoleInformationStage(
 
   function drawHint(ctx: CanvasRenderingContext2D): void {
     const interactive = continuous();
+    const narrow = width < 340;
     let text: string;
     if (interactive) {
       text = compact
-        ? 'DRAG ORBIT · PINCH ZOOM · DRAG CURVE τ'
+        ? narrow
+          ? 'DRAG · PINCH · SCRUB τ'
+          : 'DRAG ORBIT · PINCH ZOOM · DRAG CURVE τ'
         : 'DRAG TO ORBIT · PINCH / CTRL+SCROLL ZOOM · DRAG CURVE TO SCRUB τ · DOUBLE-CLICK RESETS VIEW';
     } else {
       text = compact
-        ? 'DRAG CURVE TO SCRUB τ · STATIC 2D'
+        ? narrow
+          ? 'SCRUB CURVE τ · STATIC 2D'
+          : 'DRAG CURVE TO SCRUB τ · STATIC 2D'
         : 'DRAG CURVE TO SCRUB τ · STATIC 2D RING';
     }
     ctx.save();
-    ctx.font = mono(500, compact ? 7.2 : 8);
+    ctx.font = mono(500, narrow ? 6.6 : compact ? 7.2 : 8);
     ctx.fillStyle = palette.muted;
     ctx.globalAlpha = 0.85;
     ctx.textAlign = 'left';
@@ -1245,6 +1291,7 @@ export function mountBlackHoleInformationStage(
     gl.uniform1f(sceneUniforms.tilt, runState.tilt * DEG);
     gl.uniform1f(sceneUniforms.azimuth, azimuth);
     gl.uniform1f(sceneUniforms.camDist, camDist);
+    gl.uniform1f(sceneUniforms.centerX, sceneCenterX());
     gl.uniform1f(sceneUniforms.centerY, sceneCenterV());
     gl.uniform1i(
       sceneUniforms.steps,

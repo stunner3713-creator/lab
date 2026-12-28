@@ -30,6 +30,7 @@ uniform float uMass;
 uniform float uTilt;
 uniform float uAzimuth;
 uniform float uCamDist;
+uniform float uCenterX;
 uniform float uCenterY;
 uniform int uSteps;
 uniform highp sampler2D uNoise;
@@ -146,7 +147,7 @@ vec4 diskSample(vec3 hitPos, vec3 rayDir, float m, float time) {
 }
 
 void main() {
-  vec2 p = vec2(vUv.x * 2.0 - 1.0, (vUv.y - uCenterY) * 2.0);
+  vec2 p = vec2((vUv.x - uCenterX) * 2.0, (vUv.y - uCenterY) * 2.0);
   float aspect = uRes.x / max(uRes.y, 1.0);
   float camEl = clamp(uTilt, 0.012, 1.5707963);
   float az = uAzimuth;

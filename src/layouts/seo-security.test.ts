@@ -13,8 +13,8 @@ const robots = read('../../public/robots.txt');
 const headers = read('../../public/_headers');
 const petosControls = read('../components/PetosParadoxControls.astro');
 const petosClient = read('../lib/petos-paradox-client.ts');
-const doubleSlitControls = read('../components/DoubleSlitControls.astro');
-const twinControls = read('../components/TwinParadoxControls.astro');
+const deckSlider = read('../components/DeckSlider.astro');
+const controlDeckCss = read('../styles/control-deck.css');
 const tokens = read('../styles/tokens.css');
 
 function nativeRangeRule(source: string): string {
@@ -81,32 +81,30 @@ describe('legal, zero-tracking and security headers', () => {
 
 describe("Peto's paradox standardized native sliders", () => {
   it('matches the shared Double-Slit and Twin Paradox range styling exactly', () => {
-    const petosRule = nativeRangeRule(petosControls);
-    expect(petosRule.length).toBeGreaterThan(100);
-    expect(petosRule).toBe(nativeRangeRule(doubleSlitControls));
-    expect(petosRule).toBe(nativeRangeRule(twinControls));
-    expect(petosRule).toContain('height: 44px;');
-    expect(petosRule).toContain('height: 4px;');
-    expect(petosRule).toContain('width: 1.1rem;');
-    expect(petosRule).toContain('touch-action: none;');
-    expect(petosControls).not.toMatch(/overscroll-behavior|user-select/);
+    const sharedRule = nativeRangeRule(controlDeckCss);
+    expect(sharedRule.length).toBeGreaterThan(100);
+    expect(sharedRule).toContain('height: 44px;');
+    expect(sharedRule).toContain('height: 4px;');
+    expect(sharedRule).toContain('width: 1.1rem;');
+    expect(sharedRule).toContain('touch-action: none;');
+    expect(controlDeckCss).not.toMatch(/overscroll-behavior|user-select/);
     expect(tokens).not.toContain("input[type='range']");
   });
 
   it('follows the standard control deck order under the simulation viewport', () => {
-    const deckStart = petosControls.indexOf('data-control-deck');
-    const bannerIndex = petosControls.indexOf('class="effect-banner"');
-    const speciesIndex = petosControls.indexOf('class="species-block"');
+    const deckStart = petosControls.indexOf('<ControlDeck');
+    const bannerIndex = petosControls.indexOf('<EffectBanner');
+    const setupIndex = petosControls.indexOf('class="deck-setup');
     const paramsIndex = petosControls.indexOf('class="deck-params"');
-    const transportIndex = petosControls.indexOf('class="transport-wrap"');
+    const secondaryIndex = petosControls.indexOf('class="deck-secondary"');
     const telemetryIndex = petosControls.indexOf('class="telemetry-bank"');
 
     expect(deckStart).toBeGreaterThan(-1);
     expect(bannerIndex).toBeGreaterThan(deckStart);
-    expect(speciesIndex).toBeGreaterThan(bannerIndex);
-    expect(paramsIndex).toBeGreaterThan(speciesIndex);
-    expect(transportIndex).toBeGreaterThan(paramsIndex);
-    expect(telemetryIndex).toBeGreaterThan(transportIndex);
+    expect(setupIndex).toBeGreaterThan(bannerIndex);
+    expect(paramsIndex).toBeGreaterThan(setupIndex);
+    expect(secondaryIndex).toBeGreaterThan(paramsIndex);
+    expect(telemetryIndex).toBeGreaterThan(secondaryIndex);
     expect(petosControls).toContain('data-telemetry="cells"');
     expect(petosControls).toContain('data-species-badge-text');
   });
@@ -124,8 +122,8 @@ describe("Peto's paradox standardized native sliders", () => {
   });
 
   it('uses native range inputs inside the shared param markup', () => {
-    expect(petosControls).toContain('class="param-range"');
-    expect(petosControls).toContain('type="range"');
+    expect(deckSlider).toContain('class="param-range"');
+    expect(deckSlider).toContain('type="range"');
     expect(petosControls).not.toContain('data-drag-knob');
   });
 

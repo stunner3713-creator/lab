@@ -215,12 +215,12 @@ describe('twin paradox brief and reference', () => {
     expect(TWIN_PARADOX_REFERENCE.approximations).toMatch(/schematic/i);
     expect(TWIN_PARADOX_REFERENCE.paragraphs.map((p) => p.label)).toEqual([
       'Observed',
-      'Doppler resolution',
-      'Frame and interpretation',
-      'Units',
+      'Measurement',
+      'Interpretation',
+      'Scope',
     ]);
     expect(
-      TWIN_PARADOX_REFERENCE.paragraphs.find((p) => p.label === 'Frame and interpretation')?.text,
+      TWIN_PARADOX_REFERENCE.paragraphs.find((p) => p.label === 'Interpretation')?.text,
     ).toMatch(/No preferred frame or conscious observer/);
   });
 

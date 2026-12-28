@@ -4,27 +4,12 @@ import 'katex/dist/katex.min.css';
 import AppShell from './AppShell.astro';
 import type {
   Formula,
+  SimulationBrief,
   SimulationReference,
 } from '../lib/lesson-content';
 import { relativeBase } from '../lib/routes';
 import { pageTitle } from '../lib/site';
-
-interface BriefLegendItem {
-  label: string;
-  text: string;
-}
-
-interface BriefDetail {
-  summary: string;
-  paragraphs: readonly string[];
-}
-
-interface Brief {
-  takeaway: string;
-  prompts?: readonly string[];
-  legend?: readonly BriefLegendItem[];
-  details?: readonly BriefDetail[];
-}
+import '../styles/control-deck.css';
 
 interface Props {
   title: string;
@@ -32,7 +17,7 @@ interface Props {
   description: string;
   summary?: string;
   activeTopic?: string;
-  brief?: Brief;
+  brief?: SimulationBrief;
   reference?: SimulationReference;
   /** Initial simulation state used to hide state-specific formulas before hydration. */
   initialState?: Record<string, string>;

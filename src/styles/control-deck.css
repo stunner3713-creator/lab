@@ -1,0 +1,1129 @@
+/*
+ * Shared control-deck system for every paradox page.
+ *
+ * Every deck is rendered through the shared components (ControlDeck,
+ * EffectBanner, DeckSlider, TransportGroup/TransportButton, ColorKey,
+ * SegmentedControl) and this single stylesheet, so order, spacing,
+ * typography, and native slider behavior stay identical across physics,
+ * biology, and philosophy pages.
+ *
+ * Structure and DOM order (mobile stacks in this order; desktop rows span the
+ * full width of the unified 3-column deck grid):
+ *   .effect-banner -> .deck-setup -> .deck-params -> .deck-secondary
+ *   -> .telemetry-bank
+ */
+
+.control-deck {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+/* -------------------------------------------------------------------------
+ * Effect banner (status callout)
+ * ---------------------------------------------------------------------- */
+
+.effect-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.65rem 0.75rem;
+  background: var(--color-viewport);
+  border-bottom: 1px solid var(--color-border);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  line-height: 1.4;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.banner-led {
+  flex: 0 0 auto;
+  width: 0.42rem;
+  height: 0.42rem;
+  margin-top: 0.32rem;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 18%, transparent);
+}
+
+/* Muted regime: no-trip / single-copy / original / measured. */
+.effect-banner[data-regime='measured'] .banner-led,
+.effect-banner[data-regime='no-trip'] .banner-led,
+.effect-banner[data-regime='single'] .banner-led,
+.effect-banner[data-regime='original'] .banner-led {
+  background: var(--color-text-secondary);
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--color-text-secondary) 16%, transparent);
+}
+
+/* Cyan regime: eigenstate / complete overhaul. */
+.effect-banner[data-regime='eigenstate'] .banner-led,
+.effect-banner[data-regime='complete'] .banner-led {
+  background: var(--color-phosphor-cyan);
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--color-phosphor-cyan) 18%, transparent);
+}
+
+.banner-tag {
+  flex: 0 0 auto;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--color-accent);
+}
+
+.effect-banner[data-regime='measured'] .banner-tag,
+.effect-banner[data-regime='no-trip'] .banner-tag,
+.effect-banner[data-regime='single'] .banner-tag,
+.effect-banner[data-regime='original'] .banner-tag {
+  color: var(--color-text-secondary);
+}
+
+.effect-banner[data-regime='eigenstate'] .banner-tag,
+.effect-banner[data-regime='complete'] .banner-tag {
+  color: var(--color-phosphor-cyan);
+}
+
+.banner-flow {
+  min-width: 0;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+/* -------------------------------------------------------------------------
+ * Deck sections
+ * ---------------------------------------------------------------------- */
+
+.deck-setup,
+.deck-params,
+.deck-secondary {
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.deck-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.deck-setup-item,
+.deck-preset,
+.deck-axis,
+.signals-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.deck-params {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.deck-secondary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  background: var(--color-bg);
+}
+
+.deck-secondary:last-child {
+  border-bottom: 0;
+}
+
+/* Species setup block (Peto's paradox). */
+.species-control {
+  min-width: 0;
+}
+
+.species-badge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.4rem;
+  margin: 0;
+  padding: 0.28rem 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--color-text);
+  background: var(--color-viewport);
+  border: 1px solid var(--color-border);
+  border-left: 2px solid var(--color-accent);
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.species-badge-key {
+  flex: 0 0 auto;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--color-accent);
+}
+
+.species-facts {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* Which-way detector sensor status (Double-slit). */
+.detector-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.detector-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  min-height: 1rem;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  line-height: 1.35;
+  letter-spacing: 0.03em;
+  color: var(--color-text-secondary);
+}
+
+.sensor-led {
+  flex: 0 0 auto;
+  width: 0.36rem;
+  height: 0.36rem;
+  margin-top: 0.26rem;
+  border-radius: 50%;
+  background: var(--color-border-strong);
+  border: 1px solid var(--color-border);
+}
+
+.sensor-led[data-state='active'] {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 20%, transparent);
+}
+
+.sensor-led[data-state='bypass'] {
+  background: var(--color-text-secondary);
+  border-color: var(--color-text-secondary);
+}
+
+.sensor-led[data-state='locked'] {
+  background: var(--color-border-strong);
+  border-color: var(--color-muted);
+}
+
+/* -------------------------------------------------------------------------
+ * Canonical Standard Slider (source of truth for every paradox)
+ * ---------------------------------------------------------------------- */
+
+.param {
+  display: grid;
+  grid-template-columns: minmax(0, 5.4rem) auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.4rem;
+  row-gap: 0.16rem;
+  min-width: 0;
+}
+
+.param:has(input:disabled) {
+  opacity: 0.45;
+}
+
+.param-head {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.26rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.param-symbol {
+  flex: 0 0 auto;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.param-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.66rem;
+  color: var(--color-text-secondary);
+}
+
+.param-output {
+  padding: 0.06rem 0.32rem;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.param-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.param-range::-webkit-slider-runnable-track {
+  height: 4px;
+  background: var(--color-border);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+}
+
+.param-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: -0.45rem;
+  border: 1px solid var(--color-bg);
+  border-radius: 3px;
+  background: var(--color-text-secondary);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-text) 70%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--color-bg) 70%, transparent),
+    0 1px 2px rgba(0, 0, 0, 0.65);
+  cursor: grab;
+}
+
+.param-range:active::-webkit-slider-thumb {
+  background: var(--color-text);
+  cursor: grabbing;
+}
+
+.param-range::-moz-range-track {
+  height: 4px;
+  background: var(--color-border);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+}
+
+.param-range::-moz-range-thumb {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 1px solid var(--color-bg);
+  border-radius: 3px;
+  background: var(--color-text-secondary);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-text) 70%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--color-bg) 70%, transparent),
+    0 1px 2px rgba(0, 0, 0, 0.65);
+  cursor: grab;
+}
+
+.param-range:active::-moz-range-thumb {
+  background: var(--color-text);
+  cursor: grabbing;
+}
+
+.param-range:disabled {
+  cursor: not-allowed;
+}
+
+.param-range-scale {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.02em;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.param-hint {
+  grid-column: 1 / -1;
+  font-size: 0.64rem;
+  line-height: 1.35;
+  color: var(--color-text-secondary);
+}
+
+.param-badge {
+  grid-column: 1 / -1;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  line-height: 1.35;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.param-badge-title {
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+/* -------------------------------------------------------------------------
+ * Hardware toggle (used by setup blocks such as signal pulses)
+ * ---------------------------------------------------------------------- */
+
+.block-label {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.hardware-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.45rem;
+  min-height: 44px;
+  width: 100%;
+  padding: 0.35rem 0.55rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  line-height: 1.3;
+  text-align: left;
+  color: var(--color-text-secondary);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 5px;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.hardware-toggle:hover {
+  border-color: var(--color-accent);
+}
+
+.hardware-toggle[aria-checked='true'] {
+  color: var(--color-text);
+  border-color: var(--color-accent);
+  background: var(--color-surface-raised);
+}
+
+.toggle-led {
+  flex: 0 0 auto;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-border-strong);
+  border: 1px solid var(--color-border-strong);
+}
+
+.toggle-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hardware-toggle[aria-checked='true'] .toggle-led {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+/* -------------------------------------------------------------------------
+ * Transport buttons
+ * ---------------------------------------------------------------------- */
+
+.transport-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.transport {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.transport[data-cols='4'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.transport-btn {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.35rem 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 5px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-text) 9%, transparent);
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.transport-btn:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.transport-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.transport-btn[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.stage-readout {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.doppler-note,
+.sequence-explanation,
+.assumption-note {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sequence-explanation[hidden] {
+  display: none;
+}
+
+.precession-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.precession-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.clock-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.25rem 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-text);
+  background: var(--color-viewport);
+  border: 1px solid var(--color-border);
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.precession-row .transport-btn {
+  flex: 0 0 auto;
+  min-width: 4.5rem;
+}
+
+/* -------------------------------------------------------------------------
+ * Color key
+ * ---------------------------------------------------------------------- */
+
+.color-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.7rem;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  color: var(--color-text-secondary);
+}
+
+.color-key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.key-swatch {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+}
+
+.key-swatch.key-amber {
+  background: var(--color-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+
+.key-swatch.key-cool {
+  background: var(--color-text);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-text) 30%, transparent);
+}
+
+.key-swatch.key-cyan {
+  background: var(--color-phosphor-cyan);
+  box-shadow: 0 0 0 1px
+    color-mix(in srgb, var(--color-phosphor-cyan) 35%, transparent);
+}
+
+.key-swatch.key-ring {
+  border: 1px solid var(--color-text-secondary);
+  background: transparent;
+}
+
+.key-swatch.key-flash {
+  border: 1px solid var(--color-text);
+  background: transparent;
+}
+
+.key-swatch.key-ghost {
+  border: 1px dashed var(--color-border-strong);
+  background: transparent;
+}
+
+.key-swatch.key-cell-healthy,
+.key-swatch.key-cell-damaged,
+.key-swatch.key-cell-transformed {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 2px;
+}
+
+.key-swatch.key-cell-healthy {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
+}
+
+.key-swatch.key-cell-damaged {
+  background: color-mix(in srgb, var(--color-accent) 32%, var(--color-viewport));
+  border: 1px solid var(--color-accent);
+}
+
+.key-swatch.key-cell-transformed {
+  background: var(--color-accent);
+  border: 1px solid var(--color-accent);
+  box-shadow: inset 0 0 0 1.5px var(--color-viewport);
+}
+
+/* -------------------------------------------------------------------------
+ * Telemetry / readout bank
+ * ---------------------------------------------------------------------- */
+
+.telemetry-bank {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+}
+
+.telemetry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+  padding: 0.45rem 0.55rem;
+  background: var(--color-viewport);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.telemetry-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.telemetry-value {
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 2ch;
+}
+
+.telemetry-split,
+.telemetry-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--color-text);
+}
+
+.telemetry-line {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  color: var(--color-text-secondary);
+}
+
+.telemetry output {
+  color: var(--color-accent);
+  white-space: nowrap;
+}
+
+.telemetry-split output {
+  color: var(--color-text);
+}
+
+.telemetry-sub {
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.telemetry h2 {
+  margin: 0.1rem 0;
+  color: var(--color-text);
+  font: 600 0.78rem/1.35 var(--font-mono);
+}
+
+.telemetry p {
+  margin: 0.25rem 0 0;
+  color: var(--color-text-secondary);
+  font: 0.75rem/1.4 var(--font-sans);
+}
+
+.instrument-label {
+  color: var(--color-accent);
+  font: 600 0.75rem/1.35 var(--font-mono);
+}
+
+.criterion-reading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.17rem 0;
+  color: var(--color-text-secondary);
+  font: 0.75rem/1.35 var(--font-mono);
+}
+
+.criterion-reading output {
+  color: var(--color-text);
+  font: 600 0.84rem/1.3 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* -------------------------------------------------------------------------
+ * Responsive: tablet 2-up telemetry, desktop unified deck grid
+ * ---------------------------------------------------------------------- */
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .telemetry-bank {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  /* One deck grid for every paradox: full-width rows in standard DOM order. */
+  .control-deck {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+  }
+
+  .effect-banner,
+  .deck-setup,
+  .deck-params,
+  .deck-secondary,
+  .telemetry-bank {
+    grid-column: 1 / -1;
+  }
+
+  .effect-banner {
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.6rem;
+    font-size: 0.75rem;
+    line-height: 1.25;
+  }
+
+  .banner-led {
+    width: 0.4rem;
+    height: 0.4rem;
+    margin-top: 0;
+  }
+
+  .deck-setup,
+  .deck-params,
+  .deck-secondary {
+    padding: 0.2rem 0.6rem;
+  }
+
+  .deck-setup {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    align-items: start;
+    gap: 0.6rem;
+  }
+
+  .deck-setup-item,
+  .deck-preset,
+  .deck-axis,
+  .signals-block {
+    gap: 0.28rem;
+  }
+
+  .segmented-control.preset-segments .segment-hint {
+    display: none;
+  }
+
+  .deck-setup--species {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    grid-template-areas:
+      'control badge'
+      'control facts';
+    align-items: center;
+    gap: 0.1rem 0.6rem;
+  }
+
+  .deck-setup--species .species-control {
+    grid-area: control;
+  }
+
+  .deck-setup--species .species-badge {
+    grid-area: badge;
+    align-self: end;
+    gap: 0 0.35rem;
+    padding: 0.14rem 0.4rem;
+    font-size: 0.72rem;
+    line-height: 1.3;
+  }
+
+  .deck-setup--species .species-facts {
+    grid-area: facts;
+    font-size: 0.72rem;
+    line-height: 1.3;
+  }
+
+  .deck-setup--species .species-badge > span {
+    min-width: 0;
+  }
+
+  .detector-block {
+    gap: 0.2rem;
+  }
+
+  .detector-status {
+    font-size: 0.62rem;
+    line-height: 1.3;
+  }
+
+  .deck-params {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    align-items: center;
+    gap: 0.35rem 0.9rem;
+  }
+
+  .param {
+    grid-template-columns: minmax(0, 7rem) auto minmax(0, 1fr);
+    min-height: 2.15rem;
+    column-gap: 0.35rem;
+    row-gap: 0;
+  }
+
+  .param-symbol {
+    font-size: 0.95rem;
+  }
+
+  .param-name {
+    font-size: 0.75rem;
+  }
+
+  .param-output {
+    padding: 0.06rem 0.35rem;
+    font-size: 0.78rem;
+  }
+
+  .param-range {
+    height: 2rem;
+  }
+
+  .param-range-scale,
+  .param-hint,
+  .param-badge {
+    display: none;
+  }
+
+  .deck-secondary {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.75rem;
+  }
+
+  .deck-secondary > * {
+    min-width: 0;
+  }
+
+  .transport-wrap {
+    flex: 1 1 13rem;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.35rem 0.6rem;
+  }
+
+  .transport-wrap .transport {
+    flex: 0 0 12.5rem;
+  }
+
+  .transport-wrap .stage-readout {
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .deck-secondary > .transport {
+    flex: 0 1 24rem;
+  }
+
+  .deck-secondary > .transport.action-row {
+    flex: 1 1 24rem;
+  }
+
+  .deck-secondary > .doppler-note {
+    flex: 1 1 14rem;
+  }
+
+  .deck-secondary > .sequence-explanation {
+    flex: 1 1 100%;
+  }
+
+  .block-label {
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+  }
+
+  .hardware-toggle {
+    width: auto;
+    min-width: min(100%, 16rem);
+    max-width: 100%;
+    min-height: 2.15rem;
+    padding: 0.2rem 0.45rem;
+    font-size: 0.7rem;
+  }
+
+  .transport-btn {
+    min-height: 2.15rem;
+    padding: 0.2rem 0.35rem;
+    font-size: 0.7rem;
+  }
+
+  .stage-readout,
+  .doppler-note,
+  .sequence-explanation,
+  .assumption-note {
+    font-size: 0.68rem;
+    line-height: 1.25;
+  }
+
+  .doppler-note {
+    font-size: 0.62rem;
+  }
+
+  .assumption-note {
+    display: none;
+  }
+
+  .precession-block {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .precession-row {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    gap: 0.3rem;
+  }
+
+  .clock-value {
+    flex: 0 1 auto;
+    padding: 0.12rem 0.35rem;
+    font-size: 0.75rem;
+  }
+
+  .precession-row .transport-btn {
+    min-width: 3.8rem;
+  }
+
+  .color-key {
+    font-size: 0.68rem;
+    line-height: 1.3;
+    gap: 0.15rem 0.5rem;
+  }
+
+  .color-key-item {
+    gap: 0.25rem;
+  }
+
+  .telemetry-bank {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: 0.25rem;
+    padding: 0.16rem 0.55rem;
+  }
+
+  .telemetry {
+    padding: 0.14rem 0.4rem;
+    gap: 0.02rem;
+  }
+
+  .telemetry-label {
+    font-size: 0.7rem;
+    line-height: 1.15;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .telemetry-value {
+    font-size: 0.78rem;
+    line-height: 1.15;
+  }
+
+  .telemetry-split,
+  .telemetry-line,
+  .telemetry-sub {
+    font-size: 0.68rem;
+    line-height: 1.15;
+  }
+
+  .telemetry-line,
+  .telemetry-sub {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .telemetry h2 {
+    margin: 0.08rem 0;
+    font-size: 0.7rem;
+    line-height: 1.2;
+  }
+
+  .telemetry p {
+    margin-top: 0.12rem;
+    font-size: 0.66rem;
+    line-height: 1.2;
+  }
+
+  .instrument-label {
+    font-size: 0.68rem;
+    line-height: 1.2;
+  }
+
+  .criterion-reading {
+    padding: 0.06rem 0;
+    font-size: 0.68rem;
+    line-height: 1.2;
+  }
+
+  .criterion-reading output {
+    font-size: 0.74rem;
+    line-height: 1.2;
+  }
+}
+
+@media (max-width: 560px) {
+  .transport[data-cols='4'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .segmented-control.preset-segments {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 340px) {
+  .param {
+    grid-template-columns: minmax(0, 4.8rem) auto minmax(0, 1fr);
+    column-gap: 0.3rem;
+  }
+}
+
+@container (max-width: 280px) {
+  .param {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .param-range {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transport-btn,
+  .hardware-toggle {
+    transition: none;
+  }
+}

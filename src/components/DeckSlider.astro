@@ -1,0 +1,120 @@
+---
+import { toDataAttributes } from '../lib/segmented-control';
+
+interface Props {
+  id: string;
+  /** Canonical parameter key. Enables data-param/output/unit/decimals hooks. */
+  paramKey?: string;
+  /** Row identifier for tests/styling; defaults to the key or id. */
+  row?: string;
+  symbol?: string;
+  /** Short single-line label. */
+  label: string;
+  /** Full parameter label used for title and aria-label. */
+  fullLabel?: string;
+  valueText: string;
+  min: number | string;
+  max: number | string;
+  step: number | string;
+  value: number | string;
+  unit?: string;
+  decimals?: number;
+  hint?: string;
+  scaleMin?: string;
+  scaleMax?: string;
+  outputFor?: string;
+  outputData?: Record<string, string>;
+  inputData?: Record<string, string>;
+  ariaLabel?: string;
+  class?: string;
+}
+
+const {
+  id,
+  paramKey: key,
+  row = key ?? id,
+  symbol,
+  label,
+  fullLabel = label,
+  valueText,
+  min,
+  max,
+  step,
+  value,
+  unit,
+  decimals,
+  hint,
+  scaleMin = String(min),
+  scaleMax = unit ? `${max} ${unit}` : String(max),
+  outputFor = id,
+  outputData,
+  inputData,
+  ariaLabel,
+  class: className,
+} = Astro.props;
+
+// Standard parameter decks expose data-param and data-param-output; bespoke
+// decks (spin angles, ship overhaul) pass their own data hooks instead.
+const resolvedInputData: Record<string, string> = key
+  ? {
+      'data-param': key,
+      ...(unit !== undefined ? { 'data-unit': unit } : {}),
+      ...(decimals !== undefined ? { 'data-decimals': String(decimals) } : {}),
+      ...inputData,
+    }
+  : (inputData ?? {});
+const resolvedOutputData: Record<string, string> = key
+  ? { 'data-param-output': key, ...outputData }
+  : (outputData ?? {});
+
+const detailTitle = [
+  fullLabel,
+  hint,
+  `Range ${String(min)}–${String(max)}${unit ? ` ${unit}` : ''}`,
+]
+  .filter(Boolean)
+  .join(' — ');
+const resolvedAriaLabel =
+  ariaLabel ?? `${fullLabel}${unit ? ` (${unit})` : ''}`;
+---
+
+<label
+  class:list={['param', className]}
+  data-param-row={row}
+  title={detailTitle}
+>
+  <span class="param-head">
+    {
+      symbol && (
+        <span class="param-symbol" aria-hidden="true">
+          {symbol}
+        </span>
+      )
+    }
+    <span class="param-name">{label}</span>
+  </span>
+  <output
+    class="param-output"
+    for={outputFor}
+    {...toDataAttributes(resolvedOutputData)}
+  >
+    {valueText}
+  </output>
+  <input
+    id={id}
+    class="param-range"
+    type="range"
+    min={min}
+    max={max}
+    step={step}
+    value={value}
+    aria-label={resolvedAriaLabel}
+    {...toDataAttributes(resolvedInputData)}
+  />
+  <slot />
+  <span class="param-range-scale" aria-hidden="true">
+    <span>{scaleMin}</span>
+    <span>{scaleMax}</span>
+  </span>
+  {hint && <span class="param-hint">{hint}</span>}
+</label>

@@ -14,6 +14,29 @@ export interface ReferenceParagraph {
   text: string;
 }
 
+/** One legend entry in the "What you are seeing" block. */
+export interface BriefLegendItem {
+  label: string;
+  text: string;
+}
+
+/** One collapsible explanation detail in the brief card. */
+export interface BriefDetail {
+  summary: string;
+  paragraphs: readonly string[];
+}
+
+/**
+ * The standard explanation card shared by every paradox page:
+ * takeaway, What to try, What you are seeing, then collapsible details.
+ */
+export interface SimulationBrief {
+  takeaway: string;
+  prompts: readonly string[];
+  legend: readonly BriefLegendItem[];
+  details: readonly BriefDetail[];
+}
+
 /** One credited reference figure stored locally in public/. */
 export interface ReferenceFigure {
   /** Path relative to the site root, e.g. "reference/diagram.svg". */
@@ -38,9 +61,9 @@ export interface SimulationReference {
   heading: string;
   formulas: Formula[];
   paragraphs: ReferenceParagraph[];
-  approximations?: string;
+  approximations: string;
   figure?: ReferenceFigure;
-  sources?: readonly ReferenceSource[];
+  sources: readonly ReferenceSource[];
 }
 
 /** One precision slider exposed by a simulation control deck. */

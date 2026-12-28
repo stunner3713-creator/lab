@@ -1,0 +1,50 @@
+---
+import { toDataAttributes } from '../lib/segmented-control';
+
+interface Props {
+  label: string;
+  variant?: 'primary' | 'reset';
+  pressed?: boolean | 'true' | 'false';
+  disabled?: boolean;
+  ariaLabel?: string;
+  title?: string;
+  data?: Record<string, string>;
+  class?: string;
+}
+
+const {
+  label,
+  variant,
+  pressed,
+  disabled,
+  ariaLabel,
+  title,
+  data,
+  class: className,
+} = Astro.props;
+
+const pressedValue: 'true' | 'false' | undefined =
+  pressed === undefined
+    ? undefined
+    : typeof pressed === 'boolean'
+      ? pressed
+        ? 'true'
+        : 'false'
+      : pressed;
+---
+
+<button
+  type="button"
+  class:list={[
+    'transport-btn',
+    variant ? `transport-btn-${variant}` : undefined,
+    className,
+  ]}
+  aria-pressed={pressedValue}
+  aria-label={ariaLabel}
+  title={title}
+  disabled={disabled}
+  {...toDataAttributes(data)}
+>
+  {label}
+</button>

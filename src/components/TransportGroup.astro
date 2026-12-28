@@ -1,0 +1,18 @@
+---
+interface Props {
+  label: string;
+  cols?: number;
+  class?: string;
+}
+
+const { label, cols = 2, class: className } = Astro.props;
+---
+
+<div
+  class:list={['transport', className]}
+  role="group"
+  aria-label={label}
+  data-cols={String(cols)}
+>
+  <slot />
+</div>

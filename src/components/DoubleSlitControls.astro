@@ -1,5 +1,11 @@
 ---
 import SegmentedControl from './SegmentedControl.astro';
+import ControlDeck from './ControlDeck.astro';
+import EffectBanner from './EffectBanner.astro';
+import DeckSlider from './DeckSlider.astro';
+import TransportGroup from './TransportGroup.astro';
+import TransportButton from './TransportButton.astro';
+import ColorKey from './ColorKey.astro';
 import {
   DOUBLE_SLIT_CONFIG,
   DOUBLE_SLIT_CONFIGURATIONS,
@@ -53,6 +59,15 @@ const detectorOptions: SegmentOption[] = DOUBLE_SLIT_DETECTORS.map(
   }),
 );
 
+const colorKeyItems = [
+  {
+    swatch: 'key-amber',
+    label: 'Coherent hits · amber',
+    data: { 'key-coherent': '' },
+  },
+  { swatch: 'key-cool', label: 'Measured hits · gray' },
+];
+
 function formatParam(
   parameter: (typeof DOUBLE_SLIT_PARAMETERS)[number],
   value: number,
@@ -63,39 +78,39 @@ function formatParam(
 }
 ---
 
-<div
-  class="control-deck"
-  data-control-deck
-  data-detector-state="coherent"
-  data-slit-count={String(DEFAULT_RUN_STATE.slits)}
-  data-source={initialSource}
+<ControlDeck
+  data={{
+    source: initialSource,
+    'detector-state': 'coherent',
+    'slit-count': String(DEFAULT_RUN_STATE.slits),
+  }}
 >
-  <div class="effect-banner" data-callout data-banner data-regime={initialBanner.regime} role="status" aria-live="polite">
-    <span class="banner-led" aria-hidden="true"></span>
-    <span class="banner-tag" data-callout-tag>{initialBanner.tag}</span>
-    <span class="banner-flow" data-callout-text>{initialBanner.text}</span>
-  </div>
+  <EffectBanner
+    regime={initialBanner.regime}
+    tag={initialBanner.tag}
+    text={initialBanner.text}
+  />
 
-  <div class="deck-source">
-    <SegmentedControl
-      label="Beam / Source Regime"
-      labelId="source-label"
-      options={sourceOptions}
-      selected={initialSource}
-      groupData={{ 'data-sources-group': '' }}
-    />
-  </div>
-
-  <div class="deck-primary">
-    <SegmentedControl
-      label="Slit Configuration"
-      labelId="slits-label"
-      options={slitOptions}
-      selected={String(DEFAULT_RUN_STATE.slits)}
-      groupData={{ 'data-slits-group': '' }}
-    />
-
-    <div class="detector-block">
+  <div class="deck-setup">
+    <div class="deck-setup-item">
+      <SegmentedControl
+        label="Beam / Source Regime"
+        labelId="source-label"
+        options={sourceOptions}
+        selected={initialSource}
+        groupData={{ 'data-sources-group': '' }}
+      />
+    </div>
+    <div class="deck-setup-item">
+      <SegmentedControl
+        label="Slit Configuration"
+        labelId="slits-label"
+        options={slitOptions}
+        selected={String(DEFAULT_RUN_STATE.slits)}
+        groupData={{ 'data-slits-group': '' }}
+      />
+    </div>
+    <div class="deck-setup-item detector-block">
       <SegmentedControl
         label="Which-Way Detector · Dₙ"
         labelId="detector-label"
@@ -112,580 +127,48 @@ function formatParam(
 
   <div class="deck-params" role="group" aria-label="Physical parameters">
     {
-      DOUBLE_SLIT_PARAMETERS.map((parameter) => {
-        const decimals = parameter.decimals ?? 0;
-        const detailTitle = [
-          parameter.label,
-          parameter.hint,
-          `Range ${parameter.min.toFixed(decimals)}–${parameter.max.toFixed(decimals)} ${parameter.unit}`,
-        ]
-          .filter(Boolean)
-          .join(' — ');
-        return (
-          <label
-            class="param"
-            data-param-row={parameter.key}
-            title={detailTitle}
-          >
-            <span class="param-head">
-              <span class="param-symbol">{parameter.symbol}</span>
-              <span class="param-name">
-                {parameter.shortLabel ?? parameter.label}
-              </span>
-            </span>
-            <output
-              class="param-output"
-              data-param-output={parameter.key}
-              for={`param-${parameter.key}`}
-            >
-              {formatParam(parameter, parameter.value)}
-            </output>
-            <input
-              id={`param-${parameter.key}`}
-              class="param-range"
-              type="range"
-              data-param={parameter.key}
-              data-unit={parameter.unit}
-              data-decimals={decimals}
-              min={parameter.min}
-              max={parameter.max}
-              step={parameter.step}
-              value={parameter.value}
-              aria-label={`${parameter.label} (${parameter.unit})`}
-            />
-            <span class="param-range-scale" aria-hidden="true">
-              <span>{parameter.min.toFixed(decimals)}</span>
-              <span>
-                {parameter.max.toFixed(decimals)} {parameter.unit}
-              </span>
-            </span>
-            {parameter.hint && <span class="param-hint">{parameter.hint}</span>}
-          </label>
-        );
-      })
+      DOUBLE_SLIT_PARAMETERS.map((parameter) => (
+        <DeckSlider
+          id={`param-${parameter.key}`}
+          paramKey={parameter.key}
+          symbol={parameter.symbol}
+          label={parameter.shortLabel ?? parameter.label}
+          fullLabel={parameter.label}
+          valueText={formatParam(parameter, parameter.value)}
+          min={parameter.min}
+          max={parameter.max}
+          step={parameter.step}
+          value={parameter.value}
+          unit={parameter.unit}
+          decimals={parameter.decimals ?? 0}
+          hint={parameter.hint}
+          ariaLabel={`${parameter.label} (${parameter.unit})`}
+        />
+      ))
     }
   </div>
 
   <div class="deck-secondary">
     <div class="transport-wrap">
-      <div class="transport" role="group" aria-label="Simulation transport">
-        <button
-          type="button"
-          class="transport-btn transport-btn-primary"
-          data-control="play"
-          aria-pressed="true"
-        >
-          Pause
-        </button>
-        <button
-          type="button"
-          class="transport-btn transport-btn-reset"
-          data-control="clear"
-          aria-label="Reset detector plate and accumulated hits"
-        >
-          Reset Plate
-        </button>
-      </div>
+      <TransportGroup label="Simulation transport">
+        <TransportButton
+          label="Pause"
+          variant="primary"
+          pressed={true}
+          data={{ control: 'play' }}
+        />
+        <TransportButton
+          label="Reset Plate"
+          variant="reset"
+          ariaLabel="Reset detector plate and accumulated hits"
+          data={{ control: 'clear' }}
+        />
+      </TransportGroup>
       <p class="stage-readout" data-slit-readout>
         Fringe spacing Δy = {initialSpacingUm.toFixed(2)} µm
       </p>
     </div>
 
-    <div class="color-key" aria-label="Phosphor hit color key">
-      <span class="color-key-item">
-        <span class="key-dot key-dot-coherent" aria-hidden="true"></span>
-        <span data-key-coherent>Coherent hits · amber</span>
-      </span>
-      <span class="color-key-item">
-        <span class="key-dot key-dot-observed" aria-hidden="true"></span>
-        Measured hits · gray
-      </span>
-    </div>
+    <ColorKey label="Phosphor hit color key" items={colorKeyItems} />
   </div>
-</div>
-
-<style>
-  .control-deck {
-    container-type: inline-size;
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 12px;
-    overflow: hidden;
-  }
-
-  .effect-banner {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.45rem;
-    padding: 0.65rem 0.75rem;
-    background: var(--color-viewport);
-    border-bottom: 1px solid var(--color-border);
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    line-height: 1.4;
-    color: var(--color-text);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .banner-led {
-    flex: 0 0 auto;
-    width: 0.42rem;
-    height: 0.42rem;
-    margin-top: 0.32rem;
-    border-radius: 50%;
-    background: var(--color-accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 18%, transparent);
-  }
-
-  .effect-banner[data-regime='measured'] .banner-led {
-    background: var(--color-text);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-text) 14%, transparent);
-  }
-
-  .banner-tag {
-    flex: 0 0 auto;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: var(--color-accent);
-  }
-
-  .effect-banner[data-regime='measured'] .banner-tag {
-    color: var(--color-text);
-  }
-
-  .banner-flow {
-    min-width: 0;
-    color: var(--color-text);
-    overflow-wrap: anywhere;
-  }
-
-  .deck-source,
-  .deck-primary,
-  .deck-params,
-  .deck-secondary {
-    padding: 0.65rem 0.75rem;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .deck-primary {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-
-  .detector-block {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    min-width: 0;
-  }
-
-  .detector-status {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.35rem;
-    min-height: 1rem;
-    margin: 0;
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    line-height: 1.35;
-    letter-spacing: 0.03em;
-    color: var(--color-text-secondary);
-  }
-
-  .sensor-led {
-    flex: 0 0 auto;
-    width: 0.36rem;
-    height: 0.36rem;
-    margin-top: 0.26rem;
-    border-radius: 50%;
-    background: var(--color-border-strong);
-    border: 1px solid var(--color-border);
-  }
-
-  .sensor-led[data-state='active'] {
-    background: var(--color-accent);
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 20%, transparent);
-  }
-
-  .sensor-led[data-state='bypass'] {
-    background: var(--color-text-secondary);
-    border-color: var(--color-text-secondary);
-  }
-
-  .sensor-led[data-state='locked'] {
-    background: var(--color-border-strong);
-    border-color: var(--color-muted);
-  }
-
-  .deck-params {
-    display: flex;
-    flex-direction: column;
-    gap: 0.55rem;
-  }
-
-  .param {
-    display: grid;
-    grid-template-columns: 5.1rem auto minmax(0, 1fr);
-    align-items: center;
-    column-gap: 0.4rem;
-    row-gap: 0.16rem;
-    min-width: 0;
-  }
-
-  .param:has(input:disabled) {
-    opacity: 0.45;
-  }
-
-  .param-head {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.26rem;
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  .param-symbol {
-    flex: 0 0 auto;
-    font-family: var(--font-mono);
-    font-size: 0.84rem;
-    font-weight: 600;
-    color: var(--color-accent);
-  }
-
-  .param-name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 0.66rem;
-    color: var(--color-text-secondary);
-  }
-
-  .param-output {
-    padding: 0.06rem 0.32rem;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    color: var(--color-text);
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: 4px;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  .param-range {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 100%;
-    height: 44px;
-    margin: 0;
-    padding: 0;
-    background: transparent;
-    cursor: pointer;
-    touch-action: none;
-  }
-
-  .param-range::-webkit-slider-runnable-track {
-    height: 4px;
-    background: var(--color-border);
-    border: 1px solid var(--color-border-strong);
-    border-radius: 999px;
-  }
-
-  .param-range::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 1.1rem;
-    height: 1.1rem;
-    margin-top: -0.45rem;
-    border: 1px solid var(--color-bg);
-    border-radius: 3px;
-    background: var(--color-text-secondary);
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--color-text) 70%, transparent),
-      inset 0 -1px 0 color-mix(in srgb, var(--color-bg) 70%, transparent),
-      0 1px 2px rgba(0, 0, 0, 0.65);
-    cursor: grab;
-  }
-
-  .param-range:active::-webkit-slider-thumb {
-    background: var(--color-text);
-    cursor: grabbing;
-  }
-
-  .param-range::-moz-range-track {
-    height: 4px;
-    background: var(--color-border);
-    border: 1px solid var(--color-border-strong);
-    border-radius: 999px;
-  }
-
-  .param-range::-moz-range-thumb {
-    width: 1.1rem;
-    height: 1.1rem;
-    border: 1px solid var(--color-bg);
-    border-radius: 3px;
-    background: var(--color-text-secondary);
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--color-text) 70%, transparent),
-      inset 0 -1px 0 color-mix(in srgb, var(--color-bg) 70%, transparent),
-      0 1px 2px rgba(0, 0, 0, 0.65);
-    cursor: grab;
-  }
-
-  .param-range:active::-moz-range-thumb {
-    background: var(--color-text);
-    cursor: grabbing;
-  }
-
-  .param-range:disabled {
-    cursor: not-allowed;
-  }
-
-  .param-range-scale {
-    grid-column: 1 / -1;
-    display: flex;
-    justify-content: space-between;
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    letter-spacing: 0.02em;
-    color: var(--color-text-secondary);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .param-hint {
-    grid-column: 1 / -1;
-    font-size: 0.64rem;
-    line-height: 1.35;
-    color: var(--color-text-secondary);
-  }
-
-  .deck-secondary {
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
-    border-bottom: 0;
-    background: var(--color-bg);
-  }
-
-  .transport-wrap {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    min-width: 0;
-  }
-
-  .transport {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
-    gap: 0.35rem;
-  }
-
-  .transport-btn {
-    min-width: 0;
-    min-height: 44px;
-    padding: 0.35rem 0.45rem;
-    font-family: var(--font-mono);
-    font-size: 0.64rem;
-    font-weight: 500;
-    line-height: 1.2;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--color-text);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border-strong);
-    border-radius: 5px;
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-text) 9%, transparent);
-    cursor: pointer;
-    transition:
-      border-color 140ms ease,
-      color 140ms ease;
-  }
-
-  .transport-btn:hover:not(:disabled) {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-  }
-
-  .transport-btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-
-  .transport-btn[aria-pressed='true'] {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-  }
-
-  .stage-readout {
-    margin: 0;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    line-height: 1.35;
-    color: var(--color-text-secondary);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .color-key {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.2rem 0.7rem;
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    line-height: 1.35;
-    letter-spacing: 0.02em;
-    color: var(--color-text-secondary);
-  }
-
-  .color-key-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-  }
-
-  .key-dot {
-    display: inline-block;
-    flex: 0 0 auto;
-    width: 0.42rem;
-    height: 0.42rem;
-    border-radius: 50%;
-  }
-
-  .key-dot-coherent {
-    background: var(--color-accent);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent) 35%, transparent);
-  }
-
-  .key-dot-observed {
-    background: var(--color-text);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-text) 30%, transparent);
-  }
-
-  @media (min-width: 1024px) {
-    /* Control deck: 3-column grid on desktop, always below the viewport. */
-    .control-deck {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      grid-template-areas:
-        'banner banner banner'
-        'source primary secondary'
-        'params params params';
-      align-items: stretch;
-    }
-
-    .effect-banner {
-      grid-area: banner;
-      align-items: center;
-      gap: 0.35rem;
-      padding: 0.38rem 0.65rem;
-      font-size: 0.6rem;
-      line-height: 1.35;
-    }
-
-    .banner-led {
-      width: 0.36rem;
-      height: 0.36rem;
-      margin-top: 0;
-    }
-
-    .deck-source,
-    .deck-primary,
-    .deck-params,
-    .deck-secondary {
-      padding: 0.45rem 0.65rem;
-    }
-
-    .deck-source {
-      grid-area: source;
-      border-right: 1px solid var(--color-border);
-    }
-
-    .deck-primary {
-      grid-area: primary;
-      gap: 0.5rem;
-      border-right: 1px solid var(--color-border);
-    }
-
-    .deck-secondary {
-      grid-area: secondary;
-      gap: 0.3rem;
-      justify-content: space-between;
-      border-bottom: 1px solid var(--color-border);
-      border-right: 0;
-    }
-
-    .deck-params {
-      grid-area: params;
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0.35rem 0.9rem;
-      border-bottom: 0;
-    }
-
-    .detector-block {
-      gap: 0.25rem;
-    }
-
-    .detector-status {
-      font-size: 0.54rem;
-    }
-
-    .param {
-      grid-template-columns: 4.6rem auto minmax(0, 1fr);
-      min-height: 2.15rem;
-      column-gap: 0.35rem;
-      row-gap: 0;
-    }
-
-    .param-range {
-      height: 2rem;
-    }
-
-    .param-range-scale,
-    .param-hint {
-      display: none;
-    }
-
-    .transport-btn {
-      min-height: 2.15rem;
-      padding: 0.2rem 0.35rem;
-      font-size: 0.6rem;
-    }
-
-    .stage-readout {
-      font-size: 0.58rem;
-    }
-
-    .color-key {
-      font-size: 0.55rem;
-    }
-  }
-
-  @container (max-width: 340px) {
-    .param {
-      grid-template-columns: 4.7rem auto minmax(0, 1fr);
-      column-gap: 0.3rem;
-    }
-  }
-
-  @container (max-width: 280px) {
-    .param {
-      grid-template-columns: minmax(0, 1fr) auto;
-    }
-
-    .param-range {
-      grid-column: 1 / -1;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .transport-btn {
-      transition: none;
-    }
-  }
-</style>
+</ControlDeck>

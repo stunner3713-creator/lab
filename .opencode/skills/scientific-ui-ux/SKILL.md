@@ -36,10 +36,12 @@ dashboard.
   slider events, no synthetic drag handlers). The shared `.param-range` rule
   sets `touch-action: none` so a horizontal drag on the thumb never scrolls the
   page on touch devices.
-- Every paradox slider MUST use the canonical Standard Slider pattern below
-  (source of truth: `src/components/DoubleSlitControls.astro`). Do not fall back
-  to bare native styling or `accent-color`; every slider must look and behave
-  identically across paradoxes.
+- Every paradox slider MUST render through `src/components/DeckSlider.astro` and
+  inherit the single `.param` / `.param-range` rule set in
+  `src/styles/control-deck.css` (source of truth). Never copy slider markup or
+  CSS into a page controls component, and never fall back to bare native
+  styling or `accent-color`; every slider must look and behave identically
+  across paradoxes.
 - Never call `scrollIntoView()`, `.focus()`, or programmatic scrolling from a
   slider input/drag handler; those cause page jump-scrolling on tap.
 - Keep the native range input hit area **at least 44px tall** on mobile/tablet
@@ -52,10 +54,11 @@ dashboard.
 
 ## Standard Slider (Canonical Pattern — Mandatory)
 
-Markup: `<label class="param">` with, in order: `.param-head`
-(`.param-symbol` + `.param-name`), `<output class="param-output">`, native
-`<input class="param-range" type="range">`, `.param-range-scale` (min/max
-endpoints), optional `.param-hint`. Keep `data-*` hooks used by the client.
+Markup (emitted only by `src/components/DeckSlider.astro`): `<label class="param">`
+with, in order: `.param-head` (`.param-symbol` + `.param-name`),
+`<output class="param-output">`, native `<input class="param-range" type="range">`,
+optional badge slot, `.param-range-scale` (min/max endpoints), optional
+`.param-hint`. Keep `data-*` hooks used by the client.
 
 ```html
 <label class="param" data-param-row="key" title="Label — hint — Range min–max unit">
@@ -84,6 +87,9 @@ endpoints), optional `.param-hint`. Keep `data-*` hooks used by the client.
   <span class="param-hint">Plain-language hint shown on mobile.</span>
 </label>
 ```
+
+The single shared rule lives in `src/styles/control-deck.css` (excerpt below;
+never duplicate it in components):
 
 ```css
 .param {
@@ -258,21 +264,29 @@ experiment-specific variation inside the stage or controls components.
    Stage-specific aspect overrides are not allowed; canvas rendering logic
    stays independent of the deck and adapts inside the shared viewport.
 3. **Control deck directly below the viewport** (`.stage-controls`, never side
-   by side). Every paradox uses the same `.control-deck` structure and DOM order,
-   so on mobile the sections also stack in this order:
+   by side). Every paradox renders the deck through the shared components
+   (`ControlDeck`, `EffectBanner`, `DeckSlider`, `TransportGroup`,
+   `TransportButton`, `ColorKey`, `SegmentedControl`) and
+   `src/styles/control-deck.css`, with the same structure and DOM order (also
+   the mobile stack order):
    1. `.effect-banner` (LED + regime tag + plain-language state text, `role="status"`)
-   2. setup selectors (segmented controls / species / source / configuration)
+   2. `.deck-setup` — setup selectors (segmented controls / species / source /
+      configuration, optional hardware toggle or detector status)
    3. `.deck-params` — canonical Standard Sliders (when the experiment has
       numeric parameters)
-   4. `.deck-secondary` or `.transport-wrap` — transport/action buttons,
-      precession or signal toggles, live stage readout, color key, assumptions
-   5. live telemetry/readout bank (`.telemetry-bank` / `.clock-bank`; Ship uses
-      the same three-cell readout row for its identity comparison)
-   Desktop decks are compact multi-column grids (2–4 tracks, 32–36px controls,
-   labels/output/slider on one line, single-line telemetry with ellipsis where
-   needed); mobile stacks single-column with >=44px touch targets. Same kinds
-   of information therefore always share a location (status top, controls
-   middle, telemetry bottom).
+   4. `.deck-secondary` — transport/action buttons, precession or signal
+      toggles, live stage readout, color key, assumptions
+   5. `.telemetry-bank` — live telemetry/readout bank (Ship uses the same
+      three-cell readout row for its identity comparison)
+   Omit a section only when the experiment has no data for it. Desktop uses one
+   unified 3-column grid with full-width rows in that order and compact spacing
+   (32–36px controls, labels/output/slider on one line, single-line telemetry
+   with ellipsis where needed, compact total height so each deck fits under
+   `clamp(300px, calc(100dvh - 375px), 60vh)` at 1280x720 and 1440x800); mobile
+   stacks single-column with >=44px touch targets. Per-paradox controls supply
+   data, labels, and client hooks only; never per-page deck `<style>` blocks.
+   Same kinds of information therefore always share a location (status top,
+   controls middle, telemetry bottom).
 4. **Explanation card** (`.explanation`): takeaway, "What to try", "What you
    are seeing", then collapsible details. Always above the reference card.
 5. **Scientific reference card** (`.reference`): kicker, heading, state-aware

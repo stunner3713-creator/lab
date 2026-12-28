@@ -1,5 +1,10 @@
 ---
 import SegmentedControl from './SegmentedControl.astro';
+import ControlDeck from './ControlDeck.astro';
+import EffectBanner from './EffectBanner.astro';
+import DeckSlider from './DeckSlider.astro';
+import TransportGroup from './TransportGroup.astro';
+import TransportButton from './TransportButton.astro';
 import type { SegmentOption } from '../lib/segmented-control';
 
 const axes: SegmentOption[] = (['z', 'x', 'y'] as const).map((axis) => ({
@@ -19,24 +24,17 @@ const presets: SegmentOption[] = [
 ];
 ---
 
-<div class="control-deck" data-control-deck data-spin-deck>
-  <div
-    class="effect-banner"
-    data-callout
-    data-banner
-    data-regime="superposition"
-    role="status"
-    aria-live="polite"
-  >
-    <span class="banner-led" aria-hidden="true"></span>
-    <span class="banner-tag" data-spin-banner-tag>[SUPERPOSITION]</span>
-    <span class="banner-flow" data-spin-banner-text>
-      Axis Z · P+ 0.500 / P− 0.500
-    </span>
-  </div>
+<ControlDeck data={{ 'spin-deck': '' }}>
+  <EffectBanner
+    regime="superposition"
+    tag="[SUPERPOSITION]"
+    text="Axis Z · P+ 0.500 / P− 0.500"
+    tagData="data-spin-banner-tag"
+    textData="data-spin-banner-text"
+  />
 
   <div class="deck-setup">
-    <div class="deck-preset">
+    <div class="deck-setup-item deck-preset">
       <SegmentedControl
         label="Prepare state"
         labelId="spin-preset-label"
@@ -46,7 +44,7 @@ const presets: SegmentOption[] = [
         groupData={{ 'data-preset-group': '' }}
       />
     </div>
-    <div class="deck-axis">
+    <div class="deck-setup-item deck-axis">
       <SegmentedControl
         label="Analyzer axis"
         labelId="spin-axis-label"
@@ -58,61 +56,42 @@ const presets: SegmentOption[] = [
   </div>
 
   <div class="deck-params" role="group" aria-label="Spin state angles">
-    <label
-      class="param"
-      data-param-row="theta"
-      title="Polar angle θ — orientation of the Bloch vector from +Z. Range 0–180°."
-    >
-      <span class="param-head">
-        <span class="param-symbol" aria-hidden="true">θ</span>
-        <span class="param-name">Polar angle</span>
-      </span>
-      <output class="param-output" data-theta-readout for="spin-param-theta">90.0°</output>
-      <input
-        id="spin-param-theta"
-        class="param-range"
-        data-angle="theta"
-        type="range"
-        min="0"
-        max="180"
-        step="1"
-        value="90"
-        aria-label="Polar angle theta in degrees"
-      />
-      <span class="param-range-scale" aria-hidden="true">
-        <span>0°</span>
-        <span>180°</span>
-      </span>
-      <span class="param-hint">Bloch polar angle θ measured from +Z.</span>
-    </label>
-
-    <label
-      class="param"
-      data-param-row="phi"
-      title="Phase φ — azimuth of the Bloch vector about Z. Range 0–360°."
-    >
-      <span class="param-head">
-        <span class="param-symbol" aria-hidden="true">φ</span>
-        <span class="param-name">Phase</span>
-      </span>
-      <output class="param-output" data-phi-readout for="spin-param-phi">90.0°</output>
-      <input
-        id="spin-param-phi"
-        class="param-range"
-        data-angle="phi"
-        type="range"
-        min="0"
-        max="360"
-        step="0.1"
-        value="90"
-        aria-label="Phase angle phi in degrees"
-      />
-      <span class="param-range-scale" aria-hidden="true">
-        <span>0°</span>
-        <span>360°</span>
-      </span>
-      <span class="param-hint">Relative phase φ about the Z axis.</span>
-    </label>
+    <DeckSlider
+      id="spin-param-theta"
+      row="theta"
+      symbol="θ"
+      label="Polar angle"
+      fullLabel="Polar angle θ"
+      valueText="90.0°"
+      min={0}
+      max={180}
+      step={1}
+      value={90}
+      hint="Bloch polar angle θ measured from +Z."
+      scaleMin="0°"
+      scaleMax="180°"
+      inputData={{ angle: 'theta' }}
+      outputData={{ 'theta-readout': '' }}
+      ariaLabel="Polar angle theta in degrees"
+    />
+    <DeckSlider
+      id="spin-param-phi"
+      row="phi"
+      symbol="φ"
+      label="Phase"
+      fullLabel="Phase φ"
+      valueText="90.0°"
+      min={0}
+      max={360}
+      step={0.1}
+      value={90}
+      hint="Relative phase φ about the Z axis."
+      scaleMin="0°"
+      scaleMax="360°"
+      inputData={{ angle: 'phi' }}
+      outputData={{ 'phi-readout': '' }}
+      ariaLabel="Phase angle phi in degrees"
+    />
   </div>
 
   <div class="deck-secondary">
@@ -120,24 +99,41 @@ const presets: SegmentOption[] = [
       <span class="block-label">Larmor precession · Bz = 100 pT</span>
       <div class="precession-row">
         <output class="clock-value" data-time-readout>0.000 s</output>
-        <button
-          type="button"
-          class="transport-btn"
-          data-action="precession"
-          aria-pressed="false"
+        <TransportButton
+          label="Play"
+          pressed={false}
           title="Play or pause live Larmor precession in a uniform Bz = 100 pT field"
-        >
-          Play
-        </button>
+          data={{ action: 'precession' }}
+        />
       </div>
     </div>
 
-    <div class="transport action-row" role="group" aria-label="Measurement actions">
-      <button type="button" class="transport-btn" data-action="measure" title="Trigger one projective spin measurement">Measure</button>
-      <button type="button" class="transport-btn" data-action="stream" title="Measure 1000 independently prepared states">Stream 1000×</button>
-      <button type="button" class="transport-btn" data-action="sequence" title="Measure Z, then X, then Z for 1000 independently prepared states">Run Z→X→Z</button>
-      <button type="button" class="transport-btn" data-action="reset" title="Clear accumulated detector events">Reset</button>
-    </div>
+    <TransportGroup
+      label="Measurement actions"
+      cols={4}
+      class="action-row"
+    >
+      <TransportButton
+        label="Measure"
+        title="Trigger one projective spin measurement"
+        data={{ action: 'measure' }}
+      />
+      <TransportButton
+        label="Stream 1000×"
+        title="Measure 1000 independently prepared states"
+        data={{ action: 'stream' }}
+      />
+      <TransportButton
+        label="Run Z→X→Z"
+        title="Measure Z, then X, then Z for 1000 independently prepared states"
+        data={{ action: 'sequence' }}
+      />
+      <TransportButton
+        label="Reset"
+        title="Clear accumulated detector events"
+        data={{ action: 'reset' }}
+      />
+    </TransportGroup>
 
     <p class="sequence-explanation" data-sequence-explanation hidden aria-live="polite">
       Ideal: Prepared |↑z⟩ → Measured X (|±x⟩) → Final Z, 50:50 |↑z⟩ / |↓z⟩ (non-commuting X erases prior Z preparation).
@@ -166,609 +162,4 @@ const presets: SegmentOption[] = [
       <span class="telemetry-sub" data-sequence-status>Single analyzer · current axis Z</span>
     </div>
   </section>
-</div>
-
-<style>
-  .control-deck {
-    container-type: inline-size;
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    min-width: 0;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 12px;
-    overflow: hidden;
-  }
-
-  .effect-banner {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.45rem;
-    padding: 0.65rem 0.75rem;
-    background: var(--color-viewport);
-    border-bottom: 1px solid var(--color-border);
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    line-height: 1.4;
-    color: var(--color-text);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .banner-led {
-    flex: 0 0 auto;
-    width: 0.42rem;
-    height: 0.42rem;
-    margin-top: 0.32rem;
-    border-radius: 50%;
-    background: var(--color-accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 18%, transparent);
-  }
-
-  .effect-banner[data-regime='eigenstate'] .banner-led {
-    background: var(--color-phosphor-cyan);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-phosphor-cyan) 18%, transparent);
-  }
-
-  .banner-tag {
-    flex: 0 0 auto;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: var(--color-accent);
-  }
-
-  .effect-banner[data-regime='eigenstate'] .banner-tag {
-    color: var(--color-phosphor-cyan);
-  }
-
-  .banner-flow {
-    min-width: 0;
-    overflow-wrap: anywhere;
-    color: var(--color-text);
-  }
-
-  .deck-setup,
-  .deck-params,
-  .deck-secondary {
-    padding: 0.65rem 0.75rem;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .deck-setup {
-    display: flex;
-    flex-direction: column;
-    gap: 0.7rem;
-    min-width: 0;
-  }
-
-  .deck-preset,
-  .deck-axis {
-    min-width: 0;
-  }
-
-  .deck-params {
-    display: flex;
-    flex-direction: column;
-    gap: 0.55rem;
-    min-width: 0;
-  }
-
-  .param {
-    display: grid;
-    grid-template-columns: 5.1rem auto minmax(0, 1fr);
-    align-items: center;
-    column-gap: 0.4rem;
-    row-gap: 0.16rem;
-    min-width: 0;
-  }
-
-  .param:has(input:disabled) {
-    opacity: 0.45;
-  }
-
-  .param-head {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.26rem;
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  .param-symbol {
-    flex: 0 0 auto;
-    font-family: var(--font-mono);
-    font-size: 0.84rem;
-    font-weight: 600;
-    color: var(--color-accent);
-  }
-
-  .param-name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 0.66rem;
-    color: var(--color-text-secondary);
-  }
-
-  .param-output {
-    padding: 0.06rem 0.32rem;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    color: var(--color-text);
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: 4px;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  .param-range {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 100%;
-    height: 44px;
-    margin: 0;
-    padding: 0;
-    background: transparent;
-    cursor: pointer;
-    touch-action: none;
-  }
-
-  .param-range::-webkit-slider-runnable-track {
-    height: 4px;
-    background: var(--color-border);
-    border: 1px solid var(--color-border-strong);
-    border-radius: 999px;
-  }
-
-  .param-range::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 1.1rem;
-    height: 1.1rem;
-    margin-top: -0.45rem;
-    border: 1px solid var(--color-bg);
-    border-radius: 3px;
-    background: var(--color-text-secondary);
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--color-text) 70%, transparent),
-      inset 0 -1px 0 color-mix(in srgb, var(--color-bg) 70%, transparent),
-      0 1px 2px rgba(0, 0, 0, 0.65);
-    cursor: grab;
-  }
-
-  .param-range:active::-webkit-slider-thumb {
-    background: var(--color-text);
-    cursor: grabbing;
-  }
-
-  .param-range::-moz-range-track {
-    height: 4px;
-    background: var(--color-border);
-    border: 1px solid var(--color-border-strong);
-    border-radius: 999px;
-  }
-
-  .param-range::-moz-range-thumb {
-    width: 1.1rem;
-    height: 1.1rem;
-    border: 1px solid var(--color-bg);
-    border-radius: 3px;
-    background: var(--color-text-secondary);
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--color-text) 70%, transparent),
-      inset 0 -1px 0 color-mix(in srgb, var(--color-bg) 70%, transparent),
-      0 1px 2px rgba(0, 0, 0, 0.65);
-    cursor: grab;
-  }
-
-  .param-range:active::-moz-range-thumb {
-    background: var(--color-text);
-    cursor: grabbing;
-  }
-
-  .param-range:disabled {
-    cursor: not-allowed;
-  }
-
-  .param-range-scale {
-    grid-column: 1 / -1;
-    display: flex;
-    justify-content: space-between;
-    font-family: var(--font-mono);
-    font-size: 0.56rem;
-    letter-spacing: 0.02em;
-    color: var(--color-text-secondary);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .param-hint {
-    grid-column: 1 / -1;
-    font-size: 0.64rem;
-    line-height: 1.35;
-    color: var(--color-text-secondary);
-  }
-
-  .deck-secondary {
-    display: flex;
-    flex-direction: column;
-    gap: 0.55rem;
-    min-width: 0;
-    background: var(--color-bg);
-  }
-
-  .precession-block {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    min-width: 0;
-  }
-
-  .block-label {
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--color-text-secondary);
-  }
-
-  .precession-row {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    min-width: 0;
-  }
-
-  .clock-value {
-    flex: 1 1 auto;
-    min-width: 0;
-    padding: 0.25rem 0.45rem;
-    font-family: var(--font-mono);
-    font-size: 0.78rem;
-    font-weight: 600;
-    line-height: 1.35;
-    color: var(--color-text);
-    background: var(--color-viewport);
-    border: 1px solid var(--color-border);
-    border-radius: 5px;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .transport {
-    display: grid;
-    gap: 0.35rem;
-  }
-
-  .action-row {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .transport-btn {
-    min-width: 0;
-    min-height: 44px;
-    padding: 0.35rem 0.45rem;
-    font-family: var(--font-mono);
-    font-size: 0.64rem;
-    font-weight: 500;
-    line-height: 1.2;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--color-text);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border-strong);
-    border-radius: 5px;
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-text) 9%, transparent);
-    cursor: pointer;
-    transition:
-      border-color 140ms ease,
-      color 140ms ease;
-  }
-
-  .precession-row .transport-btn {
-    flex: 0 0 auto;
-    min-width: 4.5rem;
-  }
-
-  .transport-btn:hover:not(:disabled) {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-  }
-
-  .transport-btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-
-  .transport-btn[aria-pressed='true'] {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-  }
-
-  .sequence-explanation {
-    margin: 0;
-    color: var(--color-text-secondary);
-    font: 500 0.58rem/1.4 var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
-  }
-
-  .telemetry-bank {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.45rem;
-    min-width: 0;
-    padding: 0.65rem 0.75rem;
-  }
-
-  .telemetry {
-    display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
-    min-width: 0;
-    padding: 0.45rem 0.55rem;
-    background: var(--color-viewport);
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .telemetry-label {
-    font-size: 0.75rem;
-    font-weight: 600;
-    line-height: 1.3;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--color-text-secondary);
-  }
-
-  .telemetry-value {
-    font-size: 0.82rem;
-    font-weight: 600;
-    line-height: 1.35;
-    color: var(--color-text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    min-width: 2ch;
-  }
-
-  .telemetry-split,
-  .telemetry-line {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.3rem;
-    font-size: 0.72rem;
-    line-height: 1.5;
-    color: var(--color-text);
-  }
-
-  .telemetry-line {
-    justify-content: flex-start;
-    flex-wrap: wrap;
-    color: var(--color-text-secondary);
-  }
-
-  .telemetry output {
-    color: var(--color-accent);
-    white-space: nowrap;
-  }
-
-  .telemetry-split output {
-    color: var(--color-text);
-  }
-
-  .telemetry-sub {
-    font-size: 0.72rem;
-    line-height: 1.35;
-    color: var(--color-muted);
-    overflow-wrap: anywhere;
-    min-width: 0;
-  }
-
-  @media (min-width: 640px) and (max-width: 1023px) {
-    .telemetry-bank {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (min-width: 1024px) {
-    .control-deck {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      grid-template-areas:
-        'banner banner'
-        'setup setup'
-        'params secondary'
-        'telemetry telemetry';
-      align-items: stretch;
-    }
-
-    .effect-banner {
-      grid-area: banner;
-      align-items: center;
-      gap: 0.35rem;
-      padding: 0.32rem 0.55rem;
-      font-size: 0.72rem;
-      line-height: 1.35;
-    }
-
-    .banner-led {
-      width: 0.4rem;
-      height: 0.4rem;
-      margin-top: 0;
-    }
-
-    .deck-setup,
-    .deck-params,
-    .deck-secondary {
-      padding: 0.3rem 0.55rem;
-    }
-
-    .deck-setup {
-      grid-area: setup;
-      display: grid;
-      grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
-      align-items: end;
-      gap: 0.5rem;
-      border-right: 0;
-      border-bottom: 1px solid var(--color-border);
-    }
-
-    .deck-preset :global(.segment-hint) {
-      display: none;
-    }
-
-    .deck-secondary {
-      grid-area: secondary;
-      gap: 0.25rem;
-      justify-content: space-between;
-      border-bottom: 1px solid var(--color-border);
-    }
-
-    .deck-params {
-      grid-area: params;
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      align-content: center;
-      gap: 0.35rem 0.75rem;
-      border-right: 1px solid var(--color-border);
-    }
-
-    .param {
-      grid-template-columns: 4.6rem auto minmax(0, 1fr);
-      min-height: 2.15rem;
-      column-gap: 0.35rem;
-      row-gap: 0;
-    }
-
-    .param-range {
-      height: 2rem;
-    }
-
-    .param-range-scale,
-    .param-hint {
-      display: none;
-    }
-
-    .precession-block {
-      flex-direction: row;
-      align-items: center;
-      gap: 0.45rem;
-    }
-
-    .block-label {
-      flex: 0 1 auto;
-      font-size: 0.65rem;
-      letter-spacing: 0.04em;
-    }
-
-    .precession-row {
-      flex: 1 1 auto;
-      justify-content: flex-end;
-      gap: 0.3rem;
-    }
-
-    .clock-value {
-      flex: 0 1 auto;
-      padding: 0.12rem 0.35rem;
-      font-size: 0.72rem;
-    }
-
-    .transport-btn {
-      min-height: 2.05rem;
-      padding: 0.2rem 0.35rem;
-      font-size: 0.62rem;
-    }
-
-    .action-row {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-
-    .precession-row .transport-btn {
-      min-width: 3.6rem;
-    }
-
-    .sequence-explanation {
-      font-size: 0.6rem;
-    }
-
-    .telemetry-bank {
-      grid-area: telemetry;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 0.25rem;
-      padding: 0.2rem 0.45rem;
-    }
-
-    .telemetry {
-      padding: 0.18rem 0.38rem;
-      gap: 0.02rem;
-    }
-
-    .telemetry-label {
-      font-size: 0.75rem;
-      letter-spacing: 0.02em;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .telemetry-value {
-      font-size: 0.78rem;
-      line-height: 1.3;
-    }
-
-    .telemetry-split,
-    .telemetry-line,
-    .telemetry-sub {
-      font-size: 0.72rem;
-      line-height: 1.35;
-    }
-
-    .telemetry-line,
-    .telemetry-sub {
-      flex-wrap: nowrap;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-  }
-
-  @media (max-width: 560px) {
-    .action-row {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .deck-preset :global(.segmented-control.preset-segments) {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-
-  @container (max-width: 340px) {
-    .param {
-      grid-template-columns: 4.7rem auto minmax(0, 1fr);
-      column-gap: 0.3rem;
-    }
-  }
-
-  @container (max-width: 280px) {
-    .param {
-      grid-template-columns: minmax(0, 1fr) auto;
-    }
-
-    .param-range {
-      grid-column: 1 / -1;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .transport-btn {
-      transition: none;
-    }
-  }
-</style>
+</ControlDeck>

@@ -1,0 +1,32 @@
+---
+interface Props {
+  regime: string;
+  tag: string;
+  text: string;
+  /** Data hook for the tag element (defaults to the shared callout hook). */
+  tagData?: string;
+  /** Data hook for the flow text element (defaults to the shared callout hook). */
+  textData?: string;
+}
+
+const {
+  regime,
+  tag,
+  text,
+  tagData = 'data-callout-tag',
+  textData = 'data-callout-text',
+} = Astro.props;
+---
+
+<div
+  class="effect-banner"
+  data-callout
+  data-banner
+  data-regime={regime}
+  role="status"
+  aria-live="polite"
+>
+  <span class="banner-led" aria-hidden="true"></span>
+  <span class="banner-tag" {...{ [tagData]: '' }}>{tag}</span>
+  <span class="banner-flow" {...{ [textData]: '' }}>{text}</span>
+</div>

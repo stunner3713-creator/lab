@@ -1,0 +1,33 @@
+---
+import { toDataAttributes } from '../lib/segmented-control';
+
+export interface ColorKeyItem {
+  /** Shared swatch class, e.g. "key-amber", "key-cool", "key-cell-healthy". */
+  swatch: string;
+  label: string;
+  /** Extra data-* hooks attached to the label span. */
+  data?: Record<string, string>;
+}
+
+interface Props {
+  label?: string;
+  items: readonly ColorKeyItem[];
+  class?: string;
+}
+
+const { label, items, class: className } = Astro.props;
+---
+
+<div class:list={['color-key', className]} aria-label={label}>
+  {
+    items.map((item) => (
+      <span class="color-key-item">
+        <span
+          class:list={['key-swatch', item.swatch]}
+          aria-hidden="true"
+        />
+        <span {...toDataAttributes(item.data)}>{item.label}</span>
+      </span>
+    ))
+  }
+</div>

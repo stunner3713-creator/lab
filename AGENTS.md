@@ -96,8 +96,11 @@ instrument sliders, canvases, or scientific readouts, and
    width of the content column and is never shrunk to make room for controls.
    Never place the viewport and controls side by side at any breakpoint.
 2. **Control deck below:** controls sit directly BELOW the viewport in a compact
-   control deck: a multi-column grid on desktop (2-4 columns), single column on
-   mobile.
+   control deck rendered only through the shared components (`ControlDeck`,
+   `EffectBanner`, `DeckSlider`, `TransportGroup`, `TransportButton`,
+   `ColorKey`, `SegmentedControl`) and `src/styles/control-deck.css`: one unified
+   3-column desktop grid with full-width rows in canonical DOM order, single
+   column on mobile. No controls component carries its own deck `<style>`.
 3. **Height budget:** cap the viewport with `max-height: 60vh` while keeping the
    shared aspect ratio (desktop 2.4:1, tablet 16:9, phone 1:1). On desktop the
    viewport is capped by `clamp(300px, calc(100dvh - 375px), 60vh)` so that at
@@ -116,11 +119,13 @@ instrument sliders, canvases, or scientific readouts, and
    what to try, what you are seeing, details) goes below the control deck, then
    the scientific reference card (formulas, figure, notes, sources).
 8. **Standard control deck order:** every paradox uses the same deck structure
-   and DOM order — `.effect-banner` status, setup selectors, `.deck-params`
-   canonical sliders, transport + stage notes/key, then the live telemetry or
-   readout bank. No page-specific layout overrides in `SimulationLayout`;
-   experiment-specific variation stays in the stage/controls components. Full
-   contract: `.opencode/skills/scientific-ui-ux/SKILL.md`.
+   and DOM order — `.effect-banner` status, `.deck-setup` selectors,
+   `.deck-params` canonical sliders, `.deck-secondary` transport + stage
+   notes/key, then `.telemetry-bank` (a section is omitted only when the
+   experiment has no such data). Per-paradox controls contain data and hooks
+   only, never custom deck markup or CSS. No page-specific layout overrides in
+   `SimulationLayout`; experiment-specific variation stays in the stage
+   components. Full contract: `.opencode/skills/scientific-ui-ux/SKILL.md`.
 9. **Visual QA:** check 360px, 768px, 1280x720 and 1440x800 before every commit,
    and report the viewport width and height in px and the deck's top and bottom
    positions at 1440x800. Every desktop deck must fit within the viewport height
@@ -151,9 +156,17 @@ instrument sliders, canvases, or scientific readouts, and
 
 ## Design rules (anti-slop)
 
-- All parameter sliders use the canonical Standard Slider pattern defined in
-  `.opencode/skills/scientific-ui-ux/SKILL.md` (source of truth:
-  `src/components/DoubleSlitControls.astro`). No bare native sliders.
+- All parameter sliders use the canonical Standard Slider pattern rendered only
+  by `src/components/DeckSlider.astro` with styles in
+  `src/styles/control-deck.css` (contract:
+  `.opencode/skills/scientific-ui-ux/SKILL.md`). No bare native sliders and no
+  per-page slider CSS.
+- Every paradox brief supplies `takeaway`, `prompts`, `legend`, and `details`,
+  and every reference supplies `kicker: 'Scientific card'`, labelled paragraphs
+  (`Observed`, `Measurement` or `Mechanisms`, `Interpretation`, then
+  `Source regime` or `Scope`), `approximations`, and `sources` with URLs where
+  verifiable. Type-level requirements live in `src/lib/lesson-content.ts`;
+  `src/data/paradox-contract.test.ts` fails if any paradox drifts.
 - Dark theme by default. Palette: matte obsidian `#0c0d0e`, deep obsidian
   instrument viewport `#050607`, neutral charcoal borders, cool light text, one
   amber accent `#e5a93c`, crisp 1px borders. Keep interface colors to 3–4

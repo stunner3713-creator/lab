@@ -454,4 +454,26 @@ export const DOUBLE_SLIT_REFERENCE: SimulationReference = {
   ],
   approximations:
     'Paraxial far-field (Fraunhofer) model in one transverse screen coordinate y at L = 1 m; screen spans ±30 µm. Monochromatic scalar matter wave with de Broglie wavelength λ; ideal infinitely thin barrier with 1, 2, or 3 identical rectangular slits of fixed width a = 5 µm, equally spaced by d. Coherent N-slit density: P(y) ∝ sinc²(β) |(1/N) Σ exp(i 2π x_n sinθ / λ)|², with slit centres x_n = (n − (N − 1)/2)d and sinθ = y/√(y² + L²). For N = 2 this reduces to sinc²(β) cos²(π d sinθ / λ); for N = 3 it gives principal maxima separated by Lλ/d with one secondary maximum between them. Classical continuous-wave mode uses the same coherent N-slit intensity I(θ) to draw the continuous phosphor-screen gradient and white curve, without quantized impacts. Measured N-slit density: the incoherent sum P(y) = Σ |ψ_n(y)|² is drawn with each branch as a localized Gaussian envelope (σ = 0.16 d) centred behind its geometric slit projection x_n; this is a schematic visualization of decohered impacts behind each slit, not the far-field Fraunhofer limit, where every branch would share the same broad envelope. In quantized mode, source-to-barrier and slit-to-screen trajectories are schematic straight-line guides, not computed Bohmian or Feynman paths: a fixed fraction of emitted particles strikes the opaque barrier and is absorbed, while each transmitted particle enters strictly inside an open slit and then reaches a screen position sampled from the active probability density. Propagation is shown at fixed visual speed and the emission cadence depends only on flux, never on detector state; barrier and screen are not drawn to scale. Scattering inside a detector, finite coherence length, and detector back-action dynamics are not modeled.',
+  sources: [
+    {
+      label:
+        'Young, T. (1802). “The Bakerian Lecture: On the Theory of Light and Colours.” Philosophical Transactions of the Royal Society of London 92, 12–48.',
+      url: 'https://doi.org/10.1098/rstl.1802.0004',
+    },
+    {
+      label:
+        'Feynman, R. P., Leighton, R. B. & Sands, M. (1965). The Feynman Lectures on Physics, Vol. III, Chapter 1: Quantum Behavior.',
+      url: 'https://www.feynmanlectures.caltech.edu/III_01.html',
+    },
+    {
+      label:
+        'Jönsson, C. (1961). “Elektroneninterferenzen an mehreren künstlich hergestellten Feinspalten.” Zeitschrift für Physik 161, 454–474.',
+      url: 'https://doi.org/10.1007/BF01342460',
+    },
+    {
+      label:
+        'Tonomura, A., Endo, J., Matsuda, T., Kawasaki, T. & Ezawa, H. (1989). “Demonstration of single-electron buildup of an interference pattern.” American Journal of Physics 57(2), 117–120.',
+      url: 'https://doi.org/10.1119/1.16104',
+    },
+  ],
 };

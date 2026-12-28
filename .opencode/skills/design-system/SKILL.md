@@ -78,20 +78,26 @@ explorables.
   - Hardware toggles with LED-style state indicators; active state uses the
     amber accent and crisp border, inactive state stays charcoal.
   - Transport buttons for Play/Pause and `Reset Plate`.
-- **Precision sliders:** visible symbol, label, numeric output with unit and
-  fixed decimals, native `<input type="range">` with the shared `.param-range`
-  styling from Double-Slit / Twin Paradox (same track height, thumb size,
-  `touch-action: none`, and monospace typography), immediate cause-and-effect
-  output. Native range inputs handle touch drag themselves: do not attach JS
-  touch-event guards and never call `scrollIntoView()` or `.focus()` from
-  slider handlers. Keep a >=44px touch hit area on mobile/tablet.
+- **Precision sliders:** render only through `src/components/DeckSlider.astro`
+  with the single `.param` / `.param-range` rule set in
+  `src/styles/control-deck.css` (visible symbol, label, numeric output with
+  unit and fixed decimals, same track height and thumb size,
+  `touch-action: none`, monospace typography), immediate cause-and-effect
+  output. Never copy slider CSS into a page. Native range inputs handle touch
+  drag themselves: do not attach JS touch-event guards and never call
+  `scrollIntoView()` or `.focus()` from slider handlers. Keep a >=44px touch
+  hit area on mobile/tablet.
 - **Standard deck order:** the control deck sits directly under the simulation
-  viewport, never beside it. All paradox decks follow the same top-to-bottom
-  contract: `.effect-banner` status callout, setup selectors, `.deck-params`
-  canonical sliders, transport + stage notes, then the live telemetry/readout
-  bank. The first banner is pinned above the controls so the page does not shift
-  when a slider changes the regime; the complete contract lives in
-  `.opencode/skills/scientific-ui-ux/SKILL.md`.
+  viewport, never beside it. All paradox decks are assembled from the shared
+  `ControlDeck`, `EffectBanner`, `DeckSlider`, `TransportGroup`,
+  `TransportButton`, `ColorKey`, and `SegmentedControl` components with
+  `src/styles/control-deck.css`, in the same top-to-bottom contract:
+  `.effect-banner` status callout, `.deck-setup` selectors, `.deck-params`
+  canonical sliders, `.deck-secondary` transport + stage notes/key, then
+  `.telemetry-bank` readouts. Controls components contain data and hooks only,
+  never custom deck markup or `<style>`. The first banner is pinned above the
+  controls so the page does not shift when a slider changes the regime; the
+  complete contract lives in `.opencode/skills/scientific-ui-ux/SKILL.md`.
 - **Anti-slop render rule:** no random noisy particle clouds. Draw pure math
   vector curves, wireframe isosurfaces, labeled axes, or clean orthographic
   projections whose marks encode explicit state.
@@ -132,7 +138,10 @@ explorables.
    width of the content column and is never shrunk to make room for controls.
    Never place the viewport and controls side by side at any breakpoint.
 2. **Control deck below:** controls sit directly BELOW the viewport in a compact
-   control deck: a multi-column grid on desktop (2-4 columns), single column on
+   control deck assembled only from the shared components and
+   `src/styles/control-deck.css`: one unified 3-column desktop grid with
+   full-width rows in canonical DOM order (`.effect-banner` -> `.deck-setup` ->
+   `.deck-params` -> `.deck-secondary` -> `.telemetry-bank`), single column on
    mobile.
 3. **Height budget:** cap the viewport with `max-height: 60vh` while keeping the
    shared aspect ratio (desktop 2.4:1 capped by
@@ -150,8 +159,13 @@ explorables.
    shared SegmentedControl; ARIA (`role="radiogroup"` / `role="radio"`,
    `aria-checked`), roving tabindex, arrow-key/Home/End keyboard navigation,
    visible focus, and WCAG AA contrast stay unchanged.
-7. **Scientific card below deck:** the scientific explanation/reference card goes
-   below the control deck.
+7. **Scientific card below deck:** the explanation card (takeaway, What to try,
+   What you are seeing legend, collapsible details) and scientific reference
+   card (kicker `Scientific card`, formulas, optional figure, collapsible model
+   notes/approximations with `Observed` / `Measurement` or `Mechanisms` /
+   `Interpretation` / `Source regime` or `Scope` labels, Sources) go below the
+   control deck. Legend, sources, and approximations are mandatory in
+   `src/lib/lesson-content.ts`.
 8. **Visual QA:** check 360px, 768px, 1280x720 and 1440x800 before every commit,
    and report the viewport width and height in px and the deck's top and bottom
    positions at 1440x800. Every desktop deck must fit within the viewport height

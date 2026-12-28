@@ -104,9 +104,13 @@ order: 1
 
 - Follow `.opencode/skills/design-system/SKILL.md`.
 - The stage is a deep obsidian viewport (`#050607`) recessed behind a crisp 1px
-  bezel. The control deck uses matte obsidian surfaces, 1px borders, tactile
-  segmented switches/toggles with LED state, precision sliders with monospace
-  numeric readouts and units, and a transport row including `Reset Plate`.
+  bezel. Build the control deck from the shared `ControlDeck`, `EffectBanner`,
+  `DeckSlider`, `TransportGroup`, `TransportButton`, `ColorKey`, and
+  `SegmentedControl` components; the single deck stylesheet is
+  `src/styles/control-deck.css` (matte obsidian surfaces, 1px borders, tactile
+  switches/toggles with LED state, precision sliders with monospace numeric
+  readouts and units, transport row including Reset). The controls component
+  supplies only data, labels, and client hooks, with no scoped `<style>`.
 - Physical annotations are tied to the apparatus (source, slits, detector,
   screen, distribution curve, axes). Hit regimes are visually distinct and
   keyed.
@@ -118,12 +122,18 @@ order: 1
   write bespoke segmented selector markup or CSS.
 - Follow Instrument Layout Standard v2 and the Standardized Paradox Page Layout
   in `.opencode/skills/scientific-ui-ux/SKILL.md`: full-width viewport (never
-  side by side with controls), compact control deck directly below it
-  (`.effect-banner` -> setup selectors -> `.deck-params` -> transport/notes ->
-  telemetry bank), explanation card then scientific reference card, 32-36px
-  desktop controls and >=44px touch targets on mobile/tablet. Use the shared
-  `.control-deck`, `.effect-banner`, `.transport-btn`, `.param` and
-  `.param-range` patterns rather than a new deck skin.
+  side by side with controls), compact control deck directly below it in
+  canonical DOM order (`.effect-banner` -> `.deck-setup` -> `.deck-params` ->
+  `.deck-secondary` -> `.telemetry-bank`, omitting sections with no data),
+  explanation card then scientific reference card, 32-36px desktop controls and
+  >=44px touch targets on mobile/tablet. Use the shared components and
+  `src/styles/control-deck.css` rather than a new deck skin.
+- Content contract: `SimulationBrief` requires `takeaway`, `prompts`, `legend`,
+  and `details`; `SimulationReference` requires `kicker: 'Scientific card'`,
+  labelled paragraphs (`Observed`, `Measurement` or `Mechanisms`,
+  `Interpretation`, `Source regime` or `Scope`), `approximations`, and
+  `sources` (with URLs where verifiable). `src/data/paradox-contract.test.ts`
+  must pass for every paradox.
 - Mobile first and accessible: semantic roles/aria states, roving tabindex and
   arrow keys for radio groups, status live region, canvas `role="img"` and
   aria label, reduced-motion handling, no overflow at 360px.
@@ -141,7 +151,9 @@ order: 1
     invalid values, transitions, callouts/hints.
 - `src/data/<topic>.test.ts`:
   - labels, detector status strings, active formulas for each state, formula
-    visibility `when` rules, approximations, and dynamic copy.
+    visibility `when` rules, approximations, and dynamic copy; keep
+    `src/data/paradox-contract.test.ts` passing (brief legend/details, sources,
+    kicker, reference paragraph labels, and shared deck order/components).
 - Do not mark a task done if tests fail.
 
 ## 8. Verify in browser and finalize

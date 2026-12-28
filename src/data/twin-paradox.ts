@@ -373,16 +373,16 @@ export const TWIN_PARADOX_REFERENCE: SimulationReference = {
       text: 'The Earth twin’s clock reads T⊕ = 2L/v at reunion; the traveller’s clock reads τ = T⊕/γ = T⊕√(1−β²), which is strictly smaller for any 0 < β < 1. The traveller returns younger by Δτ = T⊕ − τ. This is an exact kinematic prediction of special relativity in flat spacetime; tests of time dilation with atomic clocks, muon lifetimes, and particle beams agree with the same γ factor.',
     },
     {
-      label: 'Doppler resolution',
+      label: 'Measurement',
       text: 'With signal pulses on, the diagram shows one light ray from each twin per year of that twin’s proper time. Receding pulses are received with period stretched by D₊ = √((1+β)/(1−β)); approaching pulses are compressed by D₋ = √((1−β)/(1+β)). Earth sees the traveller redshifted for the longer interval T⊕/2 + L and blueshifted for T⊕/2 − L, while the traveller sees Earth redshifted during the outbound proper time and blueshifted during the inbound proper time. Both count the same pulses the other emitted, so the Doppler bookkeeping is symmetric event by event even though the total proper times differ.',
     },
     {
-      label: 'Frame and interpretation',
+      label: 'Interpretation',
       text: 'The comparison is made at a single reunion event where both twins are colocated, so all inertial frames agree on the two clock readings. The traveller’s worldline is not inertial: it reverses direction at turnaround. Acceleration is required for the return, but the age gap is determined by the proper time along the path in flat spacetime; the instantaneous-turnaround model isolates that kinematic effect. No preferred frame or conscious observer enters the result.',
     },
     {
-      label: 'Units',
-      text: 'Internally c = 1 with distance in light-years and time in years: 1 ly is the distance light travels in one Julian year (365.25 days = 31,557,600 s), so c = 1 ly/yr. The readouts also display SI seconds using 1 ly = 9.4607×10¹⁵ m. The distance slider labels L in light-years, and the velocity slider labels v in units of c.',
+      label: 'Scope',
+      text: 'Units are internal c = 1 with distance in light-years and time in years: 1 ly is the distance light travels in one Julian year (365.25 days = 31,557,600 s), so c = 1 ly/yr. The readouts also display SI seconds using 1 ly = 9.4607×10¹⁵ m. The distance slider labels L in light-years, and the velocity slider labels v in units of c. The model is special relativity in 1 + 1 flat spacetime, with constant speed on each leg and an instantaneous turnaround; acceleration profiles, gravity, and expansion are outside its scope.',
     },
   ],
   approximations:

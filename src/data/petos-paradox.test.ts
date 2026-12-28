@@ -395,35 +395,34 @@ describe("Peto's paradox brief and reference", () => {
     expect(PETOS_PARADOX_REFERENCE.approximations).toMatch(/schematic/i);
     expect(PETOS_PARADOX_REFERENCE.approximations).toMatch(/not a measured/i);
     expect(PETOS_PARADOX_REFERENCE.paragraphs.map((p) => p.label)).toEqual([
-      'Observed evidence',
-      'Mechanisms and interpretation',
-      'Cell counts, lifespans, and fitted presets',
-      'Reading the tissue lattice',
-      'What the model implies',
+      'Observed',
+      'Mechanisms',
+      'Interpretation',
+      'Scope',
     ]);
     expect(
       PETOS_PARADOX_REFERENCE.paragraphs.find(
-        (p) => p.label === 'Observed evidence',
+        (p) => p.label === 'Observed',
       )?.text,
     ).toMatch(/Peto \(1977\)/);
     expect(
       PETOS_PARADOX_REFERENCE.paragraphs.find(
-        (p) => p.label === 'Observed evidence',
+        (p) => p.label === 'Observed',
       )?.text,
     ).toMatch(/4\.81%/);
     expect(
       PETOS_PARADOX_REFERENCE.paragraphs.find(
-        (p) => p.label === 'Mechanisms and interpretation',
+        (p) => p.label === 'Mechanisms',
       )?.text,
     ).toMatch(/20 TP53 copies/);
     expect(
       PETOS_PARADOX_REFERENCE.paragraphs.find(
-        (p) => p.label === 'Mechanisms and interpretation',
+        (p) => p.label === 'Mechanisms',
       )?.text,
     ).toMatch(/Cetaceans do not show the same canonical TP53 expansion/);
     expect(
       PETOS_PARADOX_REFERENCE.paragraphs.find(
-        (p) => p.label === 'Mechanisms and interpretation',
+        (p) => p.label === 'Interpretation',
       )?.text,
     ).toMatch(/interpretation of the mechanisms/);
   });

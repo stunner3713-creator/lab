@@ -962,7 +962,7 @@ export function mountShipStage(canvas: HTMLCanvasElement, controller: ShipContro
     context.restore();
   }
 
-  function drawContinuityRail(px: number, time: number): void {
+  function drawContinuityRail(px: number): void {
     context.save();
     context.lineCap = 'round';
     context.lineJoin = 'round';
@@ -989,14 +989,6 @@ export function mountShipStage(canvas: HTMLCanvasElement, controller: ShipContro
       context.fillStyle = hudAccent;
       context.beginPath();
       context.arc(x, y, 1.45 * px, 0, TAU);
-      context.fill();
-    }
-    if (!reducedMotion) {
-      const beadU = 0.04 + 0.92 * ((time * 0.085) % 1);
-      const [bx, by] = railPoint(beadU);
-      context.fillStyle = css(mixColor(palette.accent, palette.text, 0.55), 0.95);
-      context.beginPath();
-      context.arc(bx, by, 2.1 * px, 0, TAU);
       context.fill();
     }
     context.restore();
@@ -1131,7 +1123,7 @@ export function mountShipStage(canvas: HTMLCanvasElement, controller: ShipContro
         }
       }
       drawHullTrim(px, false);
-      drawContinuityRail(px, time);
+      drawContinuityRail(px);
     }
     context.restore();
   }
@@ -1519,8 +1511,8 @@ export function mountShipStage(canvas: HTMLCanvasElement, controller: ShipContro
   }
 
   function drawNow(): void {
-    if (reducedMotion) drawFrame(performance.now() / 1000);
-    else scheduleFrame();
+    drawFrame(performance.now() / 1000);
+    if (!reducedMotion) scheduleFrame();
   }
 
   const layoutRetryInitial = layoutRetry;

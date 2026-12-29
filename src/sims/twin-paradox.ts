@@ -22,11 +22,21 @@ const MAX_DPR = 1.5;
 const HUD_HEIGHT = 46;
 const SMOOTH_RATE = 14;
 const DIAL_TICKS = 12;
+const DIAL_MINOR_TICKS = 60;
 const NO_DASH: number[] = [];
-const DASH_EARTH_NOW: number[] = [3, 5];
+const DASH_EARTH_NOW: number[] = [4, 7];
 const DASH_TRAV_NOW: number[] = [6, 4];
 const DASH_HANDLE: number[] = [2, 3];
-const DASH_CONE: number[] = [2, 6];
+const DUST_COUNT = 34;
+const WAKE_COUNT_DESKTOP = 16;
+const WAKE_COUNT_COMPACT = 9;
+const TURN_SEGMENTS = [
+  { start: 0.14, len: 0.17, speed: 0.55, alpha: 0.5 },
+  { start: 0.46, len: 0.13, speed: -0.4, alpha: 0.36 },
+  { start: 0.7, len: 0.2, speed: 0.32, alpha: 0.28 },
+] as const;
+
+type Rgb = [number, number, number];
 
 interface Palette {
   viewport: string;
@@ -42,6 +52,20 @@ interface Palette {
   warm: string;
   coolShift: string;
   fontMono: string;
+  viewportRgb: Rgb;
+  surfaceRgb: Rgb;
+  surfaceRaisedRgb: Rgb;
+  borderRgb: Rgb;
+  borderStrongRgb: Rgb;
+  textRgb: Rgb;
+  textSecondaryRgb: Rgb;
+  mutedRgb: Rgb;
+  accentRgb: Rgb;
+  warmRgb: Rgb;
+  coolRgb: Rgb;
+  warmCore: string;
+  coolCore: string;
+  coneBeam: string;
 }
 
 interface SideLayout {
@@ -140,33 +164,6 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-function roundedRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  rectWidth: number,
-  rectHeight: number,
-  radius: number,
-): void {
-  const r = Math.min(radius, rectWidth / 2, rectHeight / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + rectWidth - r, y);
-  ctx.quadraticCurveTo(x + rectWidth, y, x + rectWidth, y + r);
-  ctx.lineTo(x + rectWidth, y + rectHeight - r);
-  ctx.quadraticCurveTo(
-    x + rectWidth,
-    y + rectHeight,
-    x + rectWidth - r,
-    y + rectHeight,
-  );
-  ctx.lineTo(x + r, y + rectHeight);
-  ctx.quadraticCurveTo(x, y + rectHeight, x, y + rectHeight - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
-
 function formatClock(years: number): string {
   if (!Number.isFinite(years)) return '∞';
   if (years >= 1000) return `${years.toFixed(0)} yr`;
@@ -184,14 +181,76 @@ function chooseDialScale(totalYears: number): { years: number; label: string } {
   if (!Number.isFinite(totalYears) || totalYears <= 0) {
     return { years: 10, label: '10 yr/rev' };
   }
-  const candidates = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000];
+  const candidates = [
+    1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 300,
+    400, 500, 750, 1000, 1500, 2000, 3000, 5000,
+  ];
+  // Fit the whole round trip inside one dial revolution. Both chronometers
+  // then share one angular scale, so their hand separation is the age gap.
   for (const candidate of candidates) {
-    if (totalYears / candidate <= 5) {
+    if (totalYears <= candidate + 1e-9) {
       return { years: candidate, label: `${candidate} yr/rev` };
     }
   }
   return { years: 5000, label: '5000 yr/rev' };
 }
+
+function parseHexColor(value: string, fallback: Rgb): Rgb {
+  const input = value.trim().toLowerCase();
+  if (input.startsWith('#')) {
+    const hex = input.slice(1);
+    if (hex.length === 3) {
+      const r = Number.parseInt(hex[0]! + hex[0]!, 16);
+      const g = Number.parseInt(hex[1]! + hex[1]!, 16);
+      const b = Number.parseInt(hex[2]! + hex[2]!, 16);
+      if ([r, g, b].every(Number.isFinite)) return [r, g, b];
+    } else if (hex.length >= 6) {
+      const r = Number.parseInt(hex.slice(0, 2), 16);
+      const g = Number.parseInt(hex.slice(2, 4), 16);
+      const b = Number.parseInt(hex.slice(4, 6), 16);
+      if ([r, g, b].every(Number.isFinite)) return [r, g, b];
+    }
+  }
+  return fallback;
+}
+
+function mixRgb(a: Rgb, b: Rgb, t: number): Rgb {
+  return [
+    Math.round(a[0] + (b[0] - a[0]) * t),
+    Math.round(a[1] + (b[1] - a[1]) * t),
+    Math.round(a[2] + (b[2] - a[2]) * t),
+  ];
+}
+
+function rgbaCss(rgb: Rgb, alpha: number): string {
+  return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`;
+}
+
+interface DustMote {
+  u: number;
+  v: number;
+  depth: number;
+  radius: number;
+  phase: number;
+  speed: number;
+  cool: number;
+}
+
+const DUST_MOTES: DustMote[] = (() => {
+  const motes: DustMote[] = [];
+  for (let i = 0; i < DUST_COUNT; i += 1) {
+    motes.push({
+      u: hash01(i * 13 + 3, 5, 41),
+      v: hash01(i * 7 + 11, 19, 43),
+      depth: 0.35 + hash01(i * 5 + 2, 23, 47) * 0.65,
+      radius: 0.35 + hash01(i * 9 + 1, 29, 53) * 0.85,
+      phase: hash01(i * 3 + 7, 31, 59) * TAU,
+      speed: 0.35 + hash01(i * 11 + 4, 37, 61) * 0.8,
+      cool: hash01(i * 17 + 6, 43, 67) > 0.72 ? 1 : 0,
+    });
+  }
+  return motes;
+})();
 
 function computeSideLayout(
   panelX: number,
@@ -209,14 +268,26 @@ function computeSideLayout(
   const rowSize = dense ? 10.5 : 11;
   const tinySize = dense ? 9.5 : 10;
 
+  const innerW = panelW - pad * 2;
+  const columnGap = dense ? 10 : 14;
+  const leftWidth = Math.floor((innerW - columnGap) * 0.56);
+  const rightWidth = innerW - columnGap - leftWidth;
+  const leftX = panelX + pad;
+  const rightX = leftX + leftWidth + columnGap;
+  const dialBand = leftWidth / 2;
+
   const titleY = panelY + pad + titleSize * 0.5;
   const divider1Y = titleY + titleSize * 0.5 + (dense ? 5 : 6);
   const contentTop = divider1Y + (dense ? 6 : 8);
 
   const dialLabelY = contentTop + labelSize * 0.55;
-  const dialR = dense ? 26 : 32;
+  // Two bezel-separated dials must fit side by side within the left column.
+  const dialR = Math.max(
+    16,
+    Math.min(dense ? 26 : 36, Math.floor((dialBand - (dense ? 7 : 10)) / 2)),
+  );
   const dialCenterY =
-    dialLabelY + labelSize * 0.5 + (dense ? 4 : 5) + dialR;
+    dialLabelY + labelSize * 0.5 + (dense ? 4 : 6) + dialR;
   const valueY =
     dialCenterY + dialR + (dense ? 8 : 10) + valueSize * 0.5;
   const finalY = valueY + valueSize * 0.5 + (dense ? 3 : 3) + finalSize * 0.5;
@@ -241,14 +312,6 @@ function computeSideLayout(
   const footerRow2Y = footerRow1Y + tinySize + (dense ? 4 : 5);
   const hintY = footerRow2Y + tinySize + (dense ? 5 : 7);
   const panelH = hintY + tinySize * 0.5 + pad - panelY;
-
-  const innerW = panelW - pad * 2;
-  const columnGap = dense ? 10 : 14;
-  const leftWidth = Math.floor((innerW - columnGap) * 0.56);
-  const rightWidth = innerW - columnGap - leftWidth;
-  const leftX = panelX + pad;
-  const rightX = leftX + leftWidth + columnGap;
-  const dialBand = leftWidth / 2;
 
   return {
     dense,
@@ -422,26 +485,59 @@ function readPalette(canvas: HTMLCanvasElement): Palette | null {
   if (!accent || !bg) return null;
   const viewport =
     styles.getPropertyValue('--color-viewport').trim() || bg;
+  const surface = styles.getPropertyValue('--color-surface').trim() || bg;
+  const surfaceRaised =
+    styles.getPropertyValue('--color-surface-raised').trim() || bg;
+  const border = styles.getPropertyValue('--color-border').trim() || accent;
+  const borderStrong =
+    styles.getPropertyValue('--color-border-strong').trim() || accent;
+  const text = styles.getPropertyValue('--color-text').trim() || accent;
+  const textSecondary =
+    styles.getPropertyValue('--color-text-secondary').trim() || accent;
+  const muted = styles.getPropertyValue('--color-muted').trim() || accent;
+  const warm = styles.getPropertyValue('--color-spin-minus').trim() || accent;
+  const coolShift =
+    styles.getPropertyValue('--color-phosphor-cyan').trim() || accent;
+
+  const accentRgb = parseHexColor(accent, [229, 169, 60]);
+  const textRgb = parseHexColor(text, [237, 237, 237]);
+  const warmRgb = parseHexColor(warm, [245, 158, 11]);
+  const coolRgb = parseHexColor(coolShift, [56, 189, 248]);
+  // Hot cores are derived from existing tokens rather than new colors.
+  const warmCoreRgb = mixRgb(warmRgb, textRgb, 0.42);
+  const coolCoreRgb = mixRgb(coolRgb, textRgb, 0.46);
+  const coneRgb = mixRgb(coolRgb, textSecondary ? parseHexColor(textSecondary, [157, 163, 174]) : coolRgb, 0.35);
+
   return {
     viewport,
     bg,
-    surface: styles.getPropertyValue('--color-surface').trim() || bg,
-    surfaceRaised:
-      styles.getPropertyValue('--color-surface-raised').trim() || bg,
-    border: styles.getPropertyValue('--color-border').trim() || accent,
-    borderStrong:
-      styles.getPropertyValue('--color-border-strong').trim() || accent,
-    text: styles.getPropertyValue('--color-text').trim() || accent,
-    textSecondary:
-      styles.getPropertyValue('--color-text-secondary').trim() || accent,
-    muted: styles.getPropertyValue('--color-muted').trim() || accent,
+    surface,
+    surfaceRaised,
+    border,
+    borderStrong,
+    text,
+    textSecondary,
+    muted,
     accent,
-    warm: styles.getPropertyValue('--color-spin-minus').trim() || accent,
-    coolShift:
-      styles.getPropertyValue('--color-phosphor-cyan').trim() || accent,
+    warm,
+    coolShift,
     fontMono:
       styles.getPropertyValue('--font-mono').trim() ||
       'ui-monospace, SFMono-Regular, Menlo, monospace',
+    viewportRgb: parseHexColor(viewport, [5, 6, 7]),
+    surfaceRgb: parseHexColor(surface, [18, 20, 23]),
+    surfaceRaisedRgb: parseHexColor(surfaceRaised, [24, 27, 32]),
+    borderRgb: parseHexColor(border, [34, 38, 44]),
+    borderStrongRgb: parseHexColor(borderStrong, [47, 52, 60]),
+    textRgb,
+    textSecondaryRgb: parseHexColor(textSecondary, [157, 163, 174]),
+    mutedRgb: parseHexColor(muted, [99, 106, 117]),
+    accentRgb,
+    warmRgb,
+    coolRgb,
+    warmCore: rgbaCss(warmCoreRgb, 1),
+    coolCore: rgbaCss(coolCoreRgb, 1),
+    coneBeam: rgbaCss(coneRgb, 1),
   };
 }
 
@@ -575,6 +671,7 @@ export function mountTwinParadoxStage(
   );
   let progress = 0;
   let displayProgress = 0;
+  let visualTime = 0;
   let width = 1;
   let height = 1;
   let dpr = 1;
@@ -583,6 +680,8 @@ export function mountTwinParadoxStage(
   let lastFrame = 0;
   let visible = true;
   let destroyed = false;
+  const coneSegments = new Float64Array(16);
+  let coneSegmentCount = 0;
 
   type DragMode = 'none' | 'speed' | 'distance';
   let dragMode: DragMode = 'none';
@@ -643,27 +742,96 @@ export function mountTwinParadoxStage(
     target.fillStyle = palette.viewport;
     target.fillRect(0, 0, width, height);
 
-    // Deterministic faint starfield gives the obsidian viewport depth without
-    // noisy particles. Cells are quantised so resizing is stable.
-    const cell = width < 600 ? 64 : 58;
-    const cols = Math.ceil(width / cell) + 1;
-    const rows = Math.ceil(height / cell) + 1;
-    target.fillStyle = palette.textSecondary;
-    for (let row = 0; row < rows; row += 1) {
-      for (let col = 0; col < cols; col += 1) {
-        const presence = hash01(col, row, 1);
-        if (presence < 0.42) continue;
-        const x = (col + hash01(col, row, 2) * 0.86) * cell;
-        const y = (row + hash01(col, row, 3) * 0.86) * cell;
-        if (x < 0 || x > width || y < 0 || y > height) continue;
-        const radius = 0.35 + hash01(col, row, 4) * 0.55;
-        target.globalAlpha = 0.045 + (presence - 0.42) * 0.16;
-        target.beginPath();
-        target.arc(x, y, radius, 0, TAU);
-        target.fill();
+    // Three deterministic depth layers of deep-space dust. Cells are
+    // quantised so resizing is stable and the field never turns into a noisy
+    // random cloud.
+    const layers = [
+      { cell: 42, presence: 0.5, minR: 0.28, maxR: 0.62, minA: 0.035, maxA: 0.11, salt: 7 },
+      { cell: 78, presence: 0.58, minR: 0.45, maxR: 0.95, minA: 0.06, maxA: 0.2, salt: 17 },
+      { cell: 136, presence: 0.72, minR: 0.8, maxR: 1.35, minA: 0.14, maxA: 0.32, salt: 29 },
+    ];
+    for (let layer = 0; layer < layers.length; layer += 1) {
+      const spec = layers[layer]!;
+      const cell = spec.cell;
+      const cols = Math.ceil(width / cell) + 1;
+      const rows = Math.ceil(height / cell) + 1;
+      for (let row = 0; row < rows; row += 1) {
+        for (let col = 0; col < cols; col += 1) {
+          const salt = spec.salt;
+          const presence = hash01(col, row, salt);
+          if (presence < spec.presence) continue;
+          const x = (col + hash01(col, row, salt + 1) * 0.88) * cell;
+          const y = (row + hash01(col, row, salt + 2) * 0.88) * cell;
+          if (x < 0 || x > width || y < 0 || y > height) continue;
+          const t = hash01(col, row, salt + 3);
+          const radius = spec.minR + t * (spec.maxR - spec.minR);
+          const alpha =
+            spec.minA +
+            (presence - spec.presence) * (spec.maxA - spec.minA) * 2.4;
+          const cool = hash01(col, row, salt + 4) > 0.78;
+          target.fillStyle = cool ? palette.coolShift : palette.textSecondary;
+          target.globalAlpha = clamp(alpha, spec.minA, spec.maxA);
+          if (layer === 2 && t > 0.72) {
+            target.beginPath();
+            target.arc(x, y, radius * 3.1, 0, TAU);
+            target.globalAlpha = clamp(alpha * 0.22, 0.01, 0.08);
+            target.fill();
+          }
+          target.globalAlpha = clamp(alpha, spec.minA, spec.maxA);
+          target.beginPath();
+          target.arc(x, y, radius, 0, TAU);
+          target.fill();
+        }
       }
     }
+
+    // A barely-there vignette anchors the diagram inside the bezel.
+    const vignette = target.createRadialGradient(
+      width * 0.46,
+      height * 0.48,
+      Math.min(width, height) * 0.18,
+      width * 0.5,
+      height * 0.5,
+      Math.max(width, height) * 0.72,
+    );
+    vignette.addColorStop(0, rgbaCss(palette.viewportRgb, 0));
+    vignette.addColorStop(1, rgbaCss(palette.viewportRgb, 0.72));
     target.globalAlpha = 1;
+    target.fillStyle = vignette;
+    target.fillRect(0, 0, width, height);
+    target.globalAlpha = 1;
+  }
+
+  function drawDustOverlay(
+    target: CanvasRenderingContext2D,
+    time: number,
+  ): void {
+    // Near-layer dust motes drift with tiny parallax and twinkle, giving the
+    // backdrop gentle depth without a busy particle cloud.
+    target.save();
+    for (let i = 0; i < DUST_MOTES.length; i += 1) {
+      const mote = DUST_MOTES[i]!;
+      const driftX =
+        Math.sin(time * 0.09 * mote.speed + mote.phase) * 7 * mote.depth;
+      const driftY =
+        Math.cos(time * 0.07 * mote.speed + mote.phase * 1.3) * 4 * mote.depth;
+      const x = mote.u * width + driftX;
+      const y = mote.v * height + driftY;
+      if (x < -4 || x > width + 4 || y < -4 || y > height + 4) continue;
+      const twinkle =
+        0.58 + 0.42 * Math.sin(time * (0.55 + mote.speed * 0.7) + mote.phase);
+      const alpha = (0.1 + 0.26 * mote.depth) * twinkle;
+      target.fillStyle = mote.cool ? palette.coolShift : palette.textSecondary;
+      target.globalAlpha = alpha * 0.24;
+      target.beginPath();
+      target.arc(x, y, mote.radius * 3.4, 0, TAU);
+      target.fill();
+      target.globalAlpha = alpha;
+      target.beginPath();
+      target.arc(x, y, mote.radius * (0.65 + mote.depth * 0.5), 0, TAU);
+      target.fill();
+    }
+    target.restore();
   }
 
   function drawGrid(target: CanvasRenderingContext2D): void {
@@ -704,12 +872,16 @@ export function mountTwinParadoxStage(
     const tMax = total;
 
     target.save();
-    target.beginPath();
-    const addRay = (
+    target.lineCap = 'round';
+    target.setLineDash(NO_DASH);
+    coneSegmentCount = 0;
+
+    const addBeam = (
       x0: number,
       t0: number,
       dx: number,
       dt: number,
+      strength: number,
     ): void => {
       let sMin = -1e9;
       let sMax = 1e9;
@@ -726,28 +898,99 @@ export function mountTwinParadoxStage(
       const ts = t0 + dt * sMin;
       const xe = x0 + dx * sMax;
       const te = t0 + dt * sMax;
-      target.moveTo(px(xs), py(ts));
-      target.lineTo(px(xe), py(te));
+      const sx = px(xs);
+      const sy = py(ts);
+      const ex = px(xe);
+      const ey = py(te);
+
+      if (coneSegmentCount < 4) {
+        const offset = coneSegmentCount * 4;
+        coneSegments[offset] = sx;
+        coneSegments[offset + 1] = sy;
+        coneSegments[offset + 2] = ex;
+        coneSegments[offset + 3] = ey;
+        coneSegmentCount += 1;
+      }
+
+      const beam = target.createLinearGradient(sx, sy, ex, ey);
+      beam.addColorStop(0, rgbaCss(palette.coolRgb, 0.2 * strength));
+      beam.addColorStop(0.45, rgbaCss(palette.coolRgb, 0.075 * strength));
+      beam.addColorStop(1, rgbaCss(palette.coolRgb, 0));
+
+      const core = target.createLinearGradient(sx, sy, ex, ey);
+      core.addColorStop(0, rgbaCss(palette.coolRgb, 0.62 * strength));
+      core.addColorStop(0.42, rgbaCss(palette.coolRgb, 0.3 * strength));
+      core.addColorStop(1, rgbaCss(palette.coolRgb, 0.03 * strength));
+
+      const outerW = (scene.compact ? 10 : 14) * strength;
+      target.strokeStyle = beam;
+      target.lineWidth = outerW;
+      target.beginPath();
+      target.moveTo(sx, sy);
+      target.lineTo(ex, ey);
+      target.stroke();
+
+      target.lineWidth = outerW * 0.36;
+      target.beginPath();
+      target.moveTo(sx, sy);
+      target.lineTo(ex, ey);
+      target.stroke();
+
+      target.strokeStyle = core;
+      target.lineWidth = 1.15;
+      target.beginPath();
+      target.moveTo(sx, sy);
+      target.lineTo(ex, ey);
+      target.stroke();
+
+      // Faint hot filament inside the beam.
+      const filament = target.createLinearGradient(sx, sy, ex, ey);
+      filament.addColorStop(0, rgbaCss(palette.textRgb, 0.34 * strength));
+      filament.addColorStop(0.5, rgbaCss(palette.textRgb, 0.09 * strength));
+      filament.addColorStop(1, rgbaCss(palette.textRgb, 0));
+      target.strokeStyle = filament;
+      target.lineWidth = 0.65;
+      target.beginPath();
+      target.moveTo(sx, sy);
+      target.lineTo(ex, ey);
+      target.stroke();
     };
 
-    addRay(0, 0, 1, 1);
-    addRay(0, total, 1, -1);
-    addRay(L, tHalf, -1, 1);
-    addRay(L, tHalf, -1, -1);
+    addBeam(0, 0, 1, 1, 1);
+    addBeam(0, total, 1, -1, 0.9);
+    addBeam(L, tHalf, -1, 1, 0.85);
+    addBeam(L, tHalf, -1, -1, 0.85);
+    target.restore();
+  }
 
-    target.lineCap = 'round';
-    target.strokeStyle = palette.textSecondary;
-    target.setLineDash(NO_DASH);
-    target.globalAlpha = 0.03;
-    target.lineWidth = 11;
-    target.stroke();
-    target.globalAlpha = 0.065;
-    target.lineWidth = 4.5;
-    target.stroke();
-    target.globalAlpha = 0.36;
-    target.lineWidth = 1;
-    target.setLineDash(DASH_CONE);
-    target.stroke();
+  function drawConePackets(
+    target: CanvasRenderingContext2D,
+    time: number,
+  ): void {
+    if (!currentResult.travelling || coneSegmentCount === 0) return;
+    target.save();
+    for (let i = 0; i < coneSegmentCount; i += 1) {
+      const offset = i * 4;
+      const sx = coneSegments[offset]!;
+      const sy = coneSegments[offset + 1]!;
+      const ex = coneSegments[offset + 2]!;
+      const ey = coneSegments[offset + 3]!;
+      const f = (time * 0.13 + i * 0.23 + 0.12) % 1;
+      const envelope = Math.sin(f * Math.PI);
+      if (envelope < 0.04) continue;
+      const x = sx + (ex - sx) * f;
+      const y = sy + (ey - sy) * f;
+      target.fillStyle = palette.coolShift;
+      target.globalAlpha = 0.16 * envelope;
+      target.beginPath();
+      target.arc(x, y, 4.6, 0, TAU);
+      target.fill();
+      target.globalAlpha = 0.86 * envelope;
+      target.fillStyle = palette.coolCore;
+      target.beginPath();
+      target.arc(x, y, 1.25, 0, TAU);
+      target.fill();
+    }
     target.restore();
   }
 
@@ -755,17 +998,25 @@ export function mountTwinParadoxStage(
     if (!runState.signals || !currentResult.travelling) return;
     const totalPulses = pulseSets.earth.count + pulseSets.traveller.count;
     if (totalPulses === 0) return;
+
+    const detailed = totalPulses <= 280;
     const alpha =
       totalPulses > 1600
-        ? 0.032
-        : totalPulses > 600
-          ? 0.052
-          : totalPulses > 200
-            ? 0.095
-            : totalPulses > 80
-              ? 0.15
-              : 0.22;
-    const baseWidth = totalPulses > 800 ? 0.55 : 0.85;
+        ? 0.03
+        : totalPulses > 700
+          ? 0.05
+          : totalPulses > 280
+            ? 0.085
+            : totalPulses > 110
+              ? 0.14
+              : 0.23;
+    const glowAlpha = alpha * 0.42;
+    const amp = scene.compact ? 1.35 : 2.05;
+
+    // Wavelength is stretched for receding (redshift) rays and compressed for
+    // approaching (blueshift) rays, proportional to the Doppler factors.
+    const redCycles = clamp(5 / currentResult.dopplerOutbound, 1.15, 4.2);
+    const blueCycles = clamp(5 / currentResult.dopplerInbound, 5.5, 15);
 
     const strokeSet = (
       set: PulseSet,
@@ -773,27 +1024,73 @@ export function mountTwinParadoxStage(
       isTraveller: boolean,
     ): void => {
       if (set.count === 0) return;
-      target.beginPath();
+      const glowColor = group === 1 ? palette.warm : palette.coolShift;
+      const coreColor = group === 1 ? palette.warmCore : palette.coolCore;
+      const cycles = group === 1 ? redCycles : blueCycles;
+      const samples = detailed
+        ? clamp(Math.ceil(cycles * (group === 1 ? 7 : 5.5)), 12, 86)
+        : 2;
+
+      const path = new Path2D();
       let added = false;
       for (let i = 0; i < set.count; i += 1) {
         if ((set.redshift[i] ?? 0) !== group) continue;
-        const ex = set.emissionX[i] ?? 0;
-        const et = set.emissionT[i] ?? 0;
-        const ax = set.arrivalX[i] ?? 0;
-        const at = set.arrivalT[i] ?? 0;
-        target.moveTo(px(ex), py(et));
-        target.lineTo(px(ax), py(at));
+        const ex = px(set.emissionX[i] ?? 0);
+        const ey = py(set.emissionT[i] ?? 0);
+        const ax = px(set.arrivalX[i] ?? 0);
+        const ay = py(set.arrivalT[i] ?? 0);
+        const dx = ax - ex;
+        const dy = ay - ey;
+        const length = Math.hypot(dx, dy);
+        if (length < 0.5) continue;
         added = true;
+        if (!detailed) {
+          path.moveTo(ex, ey);
+          path.lineTo(ax, ay);
+          continue;
+        }
+        const ux = dx / length;
+        const uy = dy / length;
+        const nx = -uy;
+        const ny = ux;
+        const phase = ((i * 1.73) % 1) * TAU * 0.35;
+        for (let s = 0; s <= samples; s += 1) {
+          const u = s / samples;
+          const envelope = 0.22 + 0.78 * Math.sin(Math.PI * u);
+          const wave =
+            Math.sin(u * cycles * TAU + phase) * amp * envelope;
+          const x = ex + dx * u + nx * wave;
+          const y = ey + dy * u + ny * wave;
+          if (s === 0) path.moveTo(x, y);
+          else path.lineTo(x, y);
+        }
       }
       if (!added) return;
-      target.strokeStyle = group === 1 ? palette.warm : palette.coolShift;
-      target.globalAlpha = alpha * (isTraveller ? 1.1 : 0.9);
-      target.lineWidth = baseWidth * (isTraveller ? 1.08 : 0.88);
-      target.stroke();
+
+      const weight = isTraveller ? 1.1 : 0.9;
+      target.strokeStyle = glowColor;
+      target.lineCap = detailed ? 'round' : 'butt';
+      target.lineJoin = 'round';
+      if (detailed) {
+        target.globalAlpha = glowAlpha * weight;
+        target.lineWidth = (group === 1 ? 4.2 : 3.4) * (isTraveller ? 1.08 : 0.95);
+        target.stroke(path);
+        target.globalAlpha = alpha * 0.32 * weight;
+        target.lineWidth = 2.1;
+        target.stroke(path);
+        target.globalAlpha = Math.min(0.92, alpha * 2.5 * weight);
+        target.strokeStyle = coreColor;
+        target.lineWidth = group === 1 ? 1.15 : 1.0;
+        target.stroke(path);
+      } else {
+        target.globalAlpha = alpha * weight * 1.1;
+        target.lineWidth = 0.65 * (isTraveller ? 1.08 : 0.88);
+        target.stroke(path);
+      }
     };
 
     target.save();
-    target.lineCap = 'butt';
+    target.setLineDash(NO_DASH);
     strokeSet(pulseSets.earth, 1, false);
     strokeSet(pulseSets.earth, 0, false);
     strokeSet(pulseSets.traveller, 1, true);
@@ -811,17 +1108,32 @@ export function mountTwinParadoxStage(
     target.lineCap = 'round';
     target.lineJoin = 'round';
 
-    // Full future worldlines sit faintly under the animated trail.
+    // Full future worldlines sit faintly under the animated trail, with a
+    // soft phosphor bed so the causal paths read as physical tracks.
     target.strokeStyle = palette.text;
-    target.globalAlpha = 0.35;
-    target.lineWidth = 1.3;
+    target.globalAlpha = 0.045;
+    target.lineWidth = 8;
+    target.beginPath();
+    target.moveTo(px(0), py(0));
+    target.lineTo(px(0), py(total));
+    target.stroke();
+    target.globalAlpha = 0.32;
+    target.lineWidth = 1.25;
     target.beginPath();
     target.moveTo(px(0), py(0));
     target.lineTo(px(0), py(total));
     target.stroke();
 
     target.strokeStyle = palette.accent;
-    target.globalAlpha = 0.32;
+    target.globalAlpha = 0.055;
+    target.lineWidth = 10;
+    target.beginPath();
+    target.moveTo(px(0), py(0));
+    target.lineTo(px(L), py(tHalf));
+    target.lineTo(px(0), py(total));
+    target.stroke();
+    target.globalAlpha = 0.24;
+    target.lineWidth = 1.25;
     target.beginPath();
     target.moveTo(px(0), py(0));
     target.lineTo(px(L), py(tHalf));
@@ -835,31 +1147,49 @@ export function mountTwinParadoxStage(
     const glowX = px(L);
     const glowY = py(tHalf);
     const handleR = scene.compact ? 4.4 : 5.1;
-    target.globalAlpha = 0.08;
     target.fillStyle = palette.accent;
+    target.globalAlpha = 0.05;
     target.beginPath();
-    target.arc(glowX, glowY, handleR + 12, 0, TAU);
+    target.arc(glowX, glowY, handleR + 22, 0, TAU);
+    target.fill();
+    target.globalAlpha = 0.1;
+    target.beginPath();
+    target.arc(glowX, glowY, handleR + 11, 0, TAU);
     target.fill();
     target.globalAlpha = 1;
 
-    // Departure marker.
+    // Departure marker: launch beacon.
     target.fillStyle = palette.viewport;
     target.strokeStyle = palette.text;
     target.lineWidth = 1.4;
     target.beginPath();
-    target.arc(px(0), py(0), scene.compact ? 3 : 3.5, 0, TAU);
+    target.arc(px(0), py(0), scene.compact ? 3 : 3.6, 0, TAU);
     target.fill();
     target.stroke();
+    target.globalAlpha = 0.65;
+    target.lineWidth = 1;
+    target.beginPath();
+    target.arc(px(0), py(0), scene.compact ? 5.4 : 6.4, 0, TAU);
+    target.stroke();
+    target.globalAlpha = 1;
 
     // Reunion marker.
+    target.fillStyle = palette.viewport;
     target.strokeStyle = palette.accent;
     target.lineWidth = 1.5;
     target.beginPath();
     target.arc(px(0), py(total), scene.compact ? 3.3 : 3.9, 0, TAU);
     target.fill();
     target.stroke();
+    target.globalAlpha = 0.55;
+    target.lineWidth = 1;
+    target.beginPath();
+    target.arc(px(0), py(total), scene.compact ? 5.8 : 7, 0, TAU);
+    target.stroke();
+    target.globalAlpha = 1;
 
-    // Turnaround handle: ringed marker that also signals direct manipulation.
+    // Turnaround handle: ringed marker with instrument crosshairs that also
+    // signals direct manipulation.
     const tx = glowX;
     const ty = glowY;
     target.strokeStyle = palette.accent;
@@ -870,6 +1200,18 @@ export function mountTwinParadoxStage(
     target.arc(tx, ty, handleR + (scene.compact ? 6 : 8), 0, TAU);
     target.stroke();
     target.setLineDash(NO_DASH);
+    target.globalAlpha = 0.3;
+    target.beginPath();
+    const tickSpan = handleR + (scene.compact ? 10 : 13);
+    target.moveTo(tx - tickSpan, ty);
+    target.lineTo(tx - handleR - 2, ty);
+    target.moveTo(tx + handleR + 2, ty);
+    target.lineTo(tx + tickSpan, ty);
+    target.moveTo(tx, ty - tickSpan);
+    target.lineTo(tx, ty - handleR - 2);
+    target.moveTo(tx, ty + handleR + 2);
+    target.lineTo(tx, ty + tickSpan);
+    target.stroke();
     target.globalAlpha = 1;
     target.fillStyle = palette.surfaceRaised;
     target.lineWidth = 1.6;
@@ -1176,25 +1518,33 @@ export function mountTwinParadoxStage(
       );
     }
 
+    const launchSize = compact ? 6.8 : secondarySize;
+    const launchGap = compact ? 7 : 10;
+    target.font = mono(500, launchSize);
+    const launchW = target.measureText('LAUNCH').width;
+    const launchOnLeft = rx - launchGap - launchW >= 4;
     knockoutLabel(
       target,
       'LAUNCH',
-      rx - (compact ? 7 : 10),
+      launchOnLeft ? rx - launchGap : rx + launchGap,
       py(0) - (compact ? 6 : 8),
-      'right',
+      launchOnLeft ? 'right' : 'left',
       palette.muted,
-      compact ? 6.8 : secondarySize,
+      launchSize,
       500,
       0.9,
     );
 
     if (!compact) {
+      target.font = mono(600, secondarySize);
+      const earthW = target.measureText('EARTH · x = 0').width;
+      const earthOnLeft = rx - 10 - earthW >= 4;
       knockoutLabel(
         target,
         'EARTH · x = 0',
-        rx - 10,
+        earthOnLeft ? rx - 10 : rx + 10,
         py(total * 0.32),
-        'right',
+        earthOnLeft ? 'right' : 'left',
         palette.textSecondary,
         secondarySize,
         600,
@@ -1204,6 +1554,13 @@ export function mountTwinParadoxStage(
     target.restore();
   }
 
+  function formatDialScaleTick(years: number): string {
+    if (Math.abs(years - Math.round(years)) < 0.05) {
+      return String(Math.round(years));
+    }
+    return years.toFixed(1);
+  }
+
   function drawDialFace(
     target: CanvasRenderingContext2D,
     cx: number,
@@ -1211,29 +1568,88 @@ export function mountTwinParadoxStage(
     r: number,
     color: string,
   ): void {
+    const bezelR = r + Math.max(3, r * 0.1);
     target.save();
-    target.fillStyle = palette.viewport;
+
+    // Mounting halo.
+    target.fillStyle = palette.accent;
+    target.globalAlpha = 0.04;
+    target.beginPath();
+    target.arc(cx, cy, bezelR + Math.max(4, r * 0.16), 0, TAU);
+    target.fill();
+    target.globalAlpha = 1;
+
+    // Machined bezel.
+    const bezel = target.createLinearGradient(
+      cx - bezelR,
+      cy - bezelR,
+      cx + bezelR,
+      cy + bezelR,
+    );
+    bezel.addColorStop(0, rgbaCss(palette.surfaceRaisedRgb, 1));
+    bezel.addColorStop(0.48, rgbaCss(palette.surfaceRgb, 1));
+    bezel.addColorStop(1, rgbaCss(palette.viewportRgb, 1));
+    target.fillStyle = bezel;
+    target.beginPath();
+    target.arc(cx, cy, bezelR, 0, TAU);
+    target.fill();
+    target.strokeStyle = palette.borderStrong;
+    target.lineWidth = 1.1;
+    target.stroke();
+
+    target.strokeStyle = color;
+    target.globalAlpha = 0.35;
+    target.lineWidth = 0.8;
+    target.beginPath();
+    target.arc(cx, cy, bezelR - 1.2, 0, TAU);
+    target.stroke();
+    target.globalAlpha = 1;
+
+    // Recessed dial face.
+    const face = target.createRadialGradient(
+      cx - r * 0.28,
+      cy - r * 0.32,
+      r * 0.08,
+      cx,
+      cy,
+      r,
+    );
+    face.addColorStop(0, rgbaCss(palette.surfaceRaisedRgb, 1));
+    face.addColorStop(0.62, rgbaCss(palette.surfaceRgb, 1));
+    face.addColorStop(1, rgbaCss(palette.viewportRgb, 1));
+    target.fillStyle = face;
     target.beginPath();
     target.arc(cx, cy, r, 0, TAU);
     target.fill();
-    target.strokeStyle = palette.borderStrong;
+    target.strokeStyle = palette.border;
     target.lineWidth = 1;
     target.stroke();
 
-    target.strokeStyle = palette.border;
-    target.globalAlpha = 0.75;
+    // Minute track plus 12 bold hour markers.
+    const minorIn = r * 0.84;
+    const minorOut = r * 0.93;
+    target.strokeStyle = palette.muted;
+    target.globalAlpha = 0.48;
+    target.lineWidth = 0.65;
     target.beginPath();
-    target.arc(cx, cy, r * 0.82, 0, TAU);
+    for (let i = 0; i < DIAL_MINOR_TICKS; i += 1) {
+      if (i % 5 === 0) continue;
+      const angle = -Math.PI / 2 + (i / DIAL_MINOR_TICKS) * TAU;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      target.moveTo(cx + cos * minorIn, cy + sin * minorIn);
+      target.lineTo(cx + cos * minorOut, cy + sin * minorOut);
+    }
     target.stroke();
 
     for (let i = 0; i < DIAL_TICKS; i += 1) {
       const angle = -Math.PI / 2 + (i / DIAL_TICKS) * TAU;
       const major = i % 3 === 0;
-      const inner = major ? r * 0.7 : r * 0.79;
-      const outer = r * 0.92;
+      const inner = major ? r * 0.76 : r * 0.8;
+      const outer = r * 0.94;
       target.strokeStyle = major ? palette.textSecondary : palette.muted;
-      target.globalAlpha = major ? 0.9 : 0.55;
-      target.lineWidth = major ? 1.2 : 0.8;
+      target.globalAlpha = major ? 0.92 : 0.6;
+      target.lineWidth = major ? 1.5 : 0.85;
       target.beginPath();
       target.moveTo(
         cx + Math.cos(angle) * inner,
@@ -1246,11 +1662,80 @@ export function mountTwinParadoxStage(
       target.stroke();
     }
 
+    // Inner chapter ring and cardinal scale numerals.
+    target.strokeStyle = palette.border;
+    target.globalAlpha = 0.65;
+    target.lineWidth = 0.8;
+    target.beginPath();
+    target.arc(cx, cy, r * 0.64, 0, TAU);
+    target.stroke();
+
+    if (r >= 30) {
+      const scale = scene.dialYearsPerRev;
+      const labels = [
+        { value: 0, angle: -Math.PI / 2 },
+        { value: scale / 4, angle: 0 },
+        { value: scale / 2, angle: Math.PI / 2 },
+        { value: (scale * 3) / 4, angle: Math.PI },
+      ];
+      target.font = mono(500, Math.max(5.8, r * 0.17));
+      target.fillStyle = palette.muted;
+      target.textAlign = 'center';
+      target.textBaseline = 'middle';
+      target.globalAlpha = 0.78;
+      for (let i = 0; i < labels.length; i += 1) {
+        const label = labels[i]!;
+        const radius = r * 0.5;
+        const x = cx + Math.cos(label.angle) * radius;
+        const y = cy + Math.sin(label.angle) * radius;
+        target.fillText(formatDialScaleTick(label.value), x, y);
+      }
+      target.globalAlpha = 1;
+    }
+
+    // Glass glint across the upper-left quadrant.
+    target.strokeStyle = palette.text;
+    target.globalAlpha = 0.09;
+    target.lineWidth = Math.max(1, r * 0.05);
+    target.lineCap = 'round';
+    target.beginPath();
+    target.arc(cx, cy, r * 0.82, Math.PI * 1.08, Math.PI * 1.42);
+    target.stroke();
+
+    // Top index pip.
     target.globalAlpha = 1;
     target.fillStyle = color;
     target.beginPath();
-    target.arc(cx, cy - r * 0.9, Math.max(1, r * 0.045), 0, TAU);
+    target.arc(cx, cy - bezelR + 1.1, Math.max(1.1, r * 0.055), 0, TAU);
     target.fill();
+    target.restore();
+  }
+
+  function drawWaveSwatch(
+    target: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    cycles: number,
+    amplitude: number,
+    color: string,
+    alpha: number,
+  ): void {
+    target.save();
+    target.strokeStyle = color;
+    target.globalAlpha = alpha;
+    target.lineWidth = 1.1;
+    target.lineCap = 'round';
+    target.beginPath();
+    const samples = Math.max(10, Math.ceil(cycles * 8));
+    for (let i = 0; i <= samples; i += 1) {
+      const u = i / samples;
+      const pyWave = y + Math.sin(u * cycles * TAU) * amplitude;
+      const pxWave = x + u * w;
+      if (i === 0) target.moveTo(pxWave, pyWave);
+      else target.lineTo(pxWave, pyWave);
+    }
+    target.stroke();
     target.restore();
   }
 
@@ -1263,25 +1748,12 @@ export function mountTwinParadoxStage(
     const innerRight = layout.rightX + layout.rightWidth;
 
     target.save();
-    roundedRectPath(
-      target,
-      scene.panelX,
-      scene.panelY,
-      scene.panelW,
-      scene.panelH,
-      8,
-    );
-    target.fillStyle = palette.surface;
-    target.fill();
-    target.strokeStyle = palette.borderStrong;
-    target.lineWidth = 1;
-    target.stroke();
     target.textBaseline = 'middle';
 
     target.textAlign = 'left';
     target.font = mono(700, layout.titleSize);
     target.fillStyle = palette.accent;
-    target.fillText('REUNION CLOCKS', layout.leftX, layout.titleY);
+    target.fillText('TWIN CHRONOMETERS', layout.leftX, layout.titleY);
     target.textAlign = 'right';
     target.font = mono(500, layout.labelSize * 0.92);
     target.fillStyle = palette.muted;
@@ -1291,18 +1763,21 @@ export function mountTwinParadoxStage(
       layout.titleY,
     );
 
-    target.strokeStyle = palette.border;
+    target.strokeStyle = palette.borderStrong;
+    target.globalAlpha = 0.75;
     target.lineWidth = 1;
     target.beginPath();
     target.moveTo(layout.leftX, layout.divider1Y);
     target.lineTo(rightEdge, layout.divider1Y);
     target.stroke();
+    target.globalAlpha = 1;
 
     target.textAlign = 'center';
     target.font = mono(600, layout.labelSize);
     target.fillStyle = palette.textSecondary;
-    target.fillText('EARTH T⊕', layout.earthCx, layout.dialLabelY);
-    target.fillText('TRAV τ', layout.travCx, layout.dialLabelY);
+    target.fillText('EARTH BASE', layout.earthCx, layout.dialLabelY);
+    target.fillStyle = palette.accent;
+    target.fillText('STARSHIP', layout.travCx, layout.dialLabelY);
     drawDialFace(
       target,
       layout.earthCx,
@@ -1328,6 +1803,7 @@ export function mountTwinParadoxStage(
     );
 
     target.strokeStyle = palette.border;
+    target.lineWidth = 1;
     target.beginPath();
     target.moveTo(layout.rightX, layout.gapDividerY);
     target.lineTo(innerRight, layout.gapDividerY);
@@ -1338,17 +1814,38 @@ export function mountTwinParadoxStage(
     target.fillText('DOPPLER PERIOD', layout.rightX, layout.dopplerLabelY);
 
     if (travelling) {
+      drawWaveSwatch(
+        target,
+        layout.rightX,
+        layout.dopplerRow1Y,
+        15,
+        1,
+        2.2,
+        palette.warm,
+        0.9,
+      );
+      drawWaveSwatch(
+        target,
+        layout.rightX,
+        layout.dopplerRow2Y,
+        15,
+        3,
+        1.6,
+        palette.coolShift,
+        0.9,
+      );
       target.font = mono(500, layout.rowSize);
+      target.textAlign = 'left';
       target.fillStyle = palette.warm;
       target.fillText(
         `out ×${result.dopplerOutbound.toFixed(2)}`,
-        layout.rightX,
+        layout.rightX + 20,
         layout.dopplerRow1Y,
       );
       target.fillStyle = palette.coolShift;
       target.fillText(
         `in ×${result.dopplerInbound.toFixed(2)}`,
-        layout.rightX,
+        layout.rightX + 20,
         layout.dopplerRow2Y,
       );
       target.font = mono(500, layout.tinySize);
@@ -1368,37 +1865,47 @@ export function mountTwinParadoxStage(
     }
 
     target.strokeStyle = palette.border;
+    target.globalAlpha = 0.85;
     target.beginPath();
     target.moveTo(layout.leftX, layout.footerDividerY);
     target.lineTo(rightEdge, layout.footerDividerY);
     target.stroke();
+    target.globalAlpha = 1;
 
-    // Doppler colour key for the signal pulses.
-    const swatchW = 10;
-    target.lineWidth = 1.5;
-    target.strokeStyle = palette.warm;
-    target.beginPath();
-    target.moveTo(layout.leftX, layout.footerRow1Y);
-    target.lineTo(layout.leftX + swatchW, layout.footerRow1Y);
-    target.stroke();
+    // Doppler colour key: stretched receding waves vs compressed approaching.
+    drawWaveSwatch(
+      target,
+      layout.leftX,
+      layout.footerRow1Y,
+      16,
+      1,
+      2.1,
+      palette.warm,
+      0.95,
+    );
     target.font = mono(500, layout.tinySize);
     target.fillStyle = palette.textSecondary;
     target.textAlign = 'left';
     target.fillText(
       'receding',
-      layout.leftX + swatchW + 5,
+      layout.leftX + 21,
       layout.footerRow1Y,
     );
 
-    const secondX = layout.leftX + (layout.dense ? 84 : 98);
-    target.strokeStyle = palette.coolShift;
-    target.beginPath();
-    target.moveTo(secondX, layout.footerRow1Y);
-    target.lineTo(secondX + swatchW, layout.footerRow1Y);
-    target.stroke();
+    const secondX = layout.leftX + (layout.dense ? 82 : 98);
+    drawWaveSwatch(
+      target,
+      secondX,
+      layout.footerRow1Y,
+      16,
+      3.5,
+      1.5,
+      palette.coolShift,
+      0.95,
+    );
     target.fillText(
       'approaching',
-      secondX + swatchW + 5,
+      secondX + 21,
       layout.footerRow1Y,
     );
 
@@ -1452,9 +1959,10 @@ export function mountTwinParadoxStage(
     target.font = mono(600, labelSize);
     target.fillStyle = palette.textSecondary;
     target.textAlign = 'left';
-    target.fillText('EARTH T⊕', scene.hudTextX, labelY);
+    target.fillText('EARTH BASE', scene.hudTextX, labelY);
+    target.fillStyle = palette.accent;
     target.textAlign = 'right';
-    target.fillText('TRAV τ', scene.hudTextRightX, labelY);
+    target.fillText('STARSHIP', scene.hudTextRightX, labelY);
 
     const travelling = currentResult.travelling;
     target.textAlign = 'center';
@@ -1604,6 +2112,7 @@ export function mountTwinParadoxStage(
   function drawSimultaneity(
     target: CanvasRenderingContext2D,
     p: number,
+    time: number,
   ): void {
     if (!currentResult.travelling) return;
     const beta = runState.v;
@@ -1617,17 +2126,51 @@ export function mountTwinParadoxStage(
       L,
       beta,
     );
+    const earthX = px(0);
+    const travX = px(xNow);
+    const nowY = py(tNow);
 
     target.save();
-    target.lineWidth = 1;
+    target.lineCap = 'round';
 
+    // Earth-frame "now" laser guide: a crisp beam with travelling dashes
+    // bridging the Earth worldline and the ship.
     if (xNow > 1e-4 * L) {
       target.strokeStyle = palette.textSecondary;
-      target.globalAlpha = 0.62;
-      target.setLineDash(DASH_EARTH_NOW);
+      target.globalAlpha = 0.075;
+      target.lineWidth = scene.compact ? 4 : 5.5;
       target.beginPath();
-      target.moveTo(px(0), py(tNow));
-      target.lineTo(px(xNow), py(tNow));
+      target.moveTo(earthX, nowY);
+      target.lineTo(travX, nowY);
+      target.stroke();
+
+      target.globalAlpha = 0.2;
+      target.lineWidth = 1;
+      target.beginPath();
+      target.moveTo(earthX, nowY);
+      target.lineTo(travX, nowY);
+      target.stroke();
+
+      target.strokeStyle = palette.text;
+      target.globalAlpha = 0.82;
+      target.lineWidth = 1.05;
+      target.setLineDash(DASH_EARTH_NOW);
+      target.lineDashOffset = -(time * 26);
+      target.beginPath();
+      target.moveTo(earthX, nowY);
+      target.lineTo(travX, nowY);
+      target.stroke();
+
+      target.setLineDash(NO_DASH);
+      target.globalAlpha = 0.7;
+      target.lineWidth = 1.1;
+      target.beginPath();
+      target.moveTo(earthX, nowY - 4);
+      target.lineTo(earthX, nowY + 4);
+      target.moveTo(travX - 3, nowY - 3);
+      target.lineTo(travX + 3, nowY + 3);
+      target.moveTo(travX - 3, nowY + 3);
+      target.lineTo(travX + 3, nowY - 3);
       target.stroke();
     }
 
@@ -1645,21 +2188,38 @@ export function mountTwinParadoxStage(
     if (xMax > xMin + 1e-6) {
       const tA = tNow + slope * (xMin - xNow);
       const tB = tNow + slope * (xMax - xNow);
+      const x0 = px(xMin);
+      const y0 = py(tA);
+      const x1 = px(xMax);
+      const y1 = py(tB);
+
       target.strokeStyle = palette.accent;
-      target.globalAlpha = 0.56;
-      target.setLineDash(DASH_TRAV_NOW);
+      target.lineCap = 'round';
+      target.globalAlpha = 0.06;
+      target.lineWidth = scene.compact ? 4.5 : 6;
       target.beginPath();
-      target.moveTo(px(xMin), py(tA));
-      target.lineTo(px(xMax), py(tB));
+      target.moveTo(x0, y0);
+      target.lineTo(x1, y1);
+      target.stroke();
+
+      target.globalAlpha = 0.16;
+      target.lineWidth = 2.1;
+      target.beginPath();
+      target.moveTo(x0, y0);
+      target.lineTo(x1, y1);
+      target.stroke();
+
+      target.globalAlpha = 0.78;
+      target.lineWidth = 1.05;
+      target.setLineDash(DASH_TRAV_NOW);
+      target.lineDashOffset = -(time * 30);
+      target.beginPath();
+      target.moveTo(x0, y0);
+      target.lineTo(x1, y1);
       target.stroke();
 
       target.setLineDash(NO_DASH);
-      target.globalAlpha = 0.055;
-      target.lineWidth = 5;
-      target.beginPath();
-      target.moveTo(px(xMin), py(tA));
-      target.lineTo(px(xMax), py(tB));
-      target.stroke();
+      target.lineDashOffset = 0;
 
       const tIntercept = tNow - slope * xNow;
       if (
@@ -1667,21 +2227,28 @@ export function mountTwinParadoxStage(
         tIntercept > 0.02 * total &&
         tIntercept < total - 0.02 * total
       ) {
-        target.strokeStyle = palette.accent;
-        target.globalAlpha = 0.72;
-        target.lineWidth = 1.1;
+        const ix = px(0);
+        const iy = py(tIntercept);
+        target.fillStyle = palette.accent;
+        target.globalAlpha = 0.12;
         target.beginPath();
-        target.arc(
-          px(0),
-          py(tIntercept),
-          scene.compact ? 2.2 : 2.8,
-          0,
-          TAU,
-        );
+        target.arc(ix, iy, scene.compact ? 5.4 : 6.8, 0, TAU);
+        target.fill();
+        target.strokeStyle = palette.accent;
+        target.globalAlpha = 0.82;
+        target.lineWidth = 1.15;
+        target.beginPath();
+        target.arc(ix, iy, scene.compact ? 2.3 : 2.9, 0, TAU);
         target.stroke();
+        target.fillStyle = palette.text;
+        target.globalAlpha = 0.92;
+        target.beginPath();
+        target.arc(ix, iy, scene.compact ? 0.9 : 1.1, 0, TAU);
+        target.fill();
       }
     }
     target.setLineDash(NO_DASH);
+    target.lineDashOffset = 0;
     target.restore();
   }
 
@@ -1696,20 +2263,47 @@ export function mountTwinParadoxStage(
       if (at <= et || tNow <= et || tNow >= at) continue;
       const frac = (tNow - et) / (at - et);
       const ex = set.emissionX[i] ?? 0;
+      const etY = set.emissionT[i] ?? 0;
       const ax = set.arrivalX[i] ?? 0;
+      const atY = set.arrivalT[i] ?? 0;
       const x = ex + (ax - ex) * frac;
-      const color =
-        (set.redshift[i] ?? 0) === 1 ? palette.warm : palette.coolShift;
       const cx = px(x);
       const cy = py(tNow);
+      const isRed = (set.redshift[i] ?? 0) === 1;
+      const color = isRed ? palette.warm : palette.coolShift;
+      const core = isRed ? palette.warmCore : palette.coolCore;
+
+      const dx = px(ax) - px(ex);
+      const dy = py(atY) - py(etY);
+      const len = Math.hypot(dx, dy) || 1;
+      const trail = (isRed ? 7.5 : 4.2) * (scene.compact ? 0.82 : 1);
+      const tx = cx - (dx / len) * trail;
+      const ty = cy - (dy / len) * trail;
+
+      target.strokeStyle = color;
+      target.globalAlpha = 0.36;
+      target.lineWidth = scene.compact ? 1 : 1.25;
+      target.lineCap = 'round';
+      target.beginPath();
+      target.moveTo(tx, ty);
+      target.lineTo(cx, cy);
+      target.stroke();
+
       target.fillStyle = color;
-      target.globalAlpha = 0.16;
+      target.globalAlpha = isRed ? 0.17 : 0.24;
       target.beginPath();
-      target.arc(cx, cy, scene.compact ? 4.2 : 5.2, 0, TAU);
+      target.arc(
+        cx,
+        cy,
+        (scene.compact ? 4.2 : 5.4) * (isRed ? 1.05 : 0.88),
+        0,
+        TAU,
+      );
       target.fill();
-      target.globalAlpha = 0.95;
+      target.globalAlpha = 0.98;
+      target.fillStyle = core;
       target.beginPath();
-      target.arc(cx, cy, scene.compact ? 1.4 : 1.7, 0, TAU);
+      target.arc(cx, cy, scene.compact ? 1.35 : 1.65, 0, TAU);
       target.fill();
     }
   }
@@ -1727,7 +2321,11 @@ export function mountTwinParadoxStage(
     target.restore();
   }
 
-  function drawHeads(target: CanvasRenderingContext2D, p: number): void {
+  function drawHeads(
+    target: CanvasRenderingContext2D,
+    p: number,
+    time: number,
+  ): void {
     if (!currentResult.travelling) return;
     const beta = runState.v;
     const L = runState.L;
@@ -1741,71 +2339,309 @@ export function mountTwinParadoxStage(
     const earthX = px(0);
     const nowY = py(tNow);
     const travX = px(xNow);
+    const outbound = p <= 0.5;
+    const sign = outbound ? 1 : -1;
 
     target.save();
 
-    // Earth head.
+    // Ion wake trails behind the ship along its worldline. Deterministic
+    // seeds keep positions stable across frames and resizes.
+    const wakeCount = scene.compact ? WAKE_COUNT_COMPACT : WAKE_COUNT_DESKTOP;
+    const norm = Math.sqrt(1 + beta * beta) || 1;
+    const tanX = (sign * beta) / norm;
+    const tanY = -1 / norm;
+    const normX = 1 / norm;
+    const normY = (sign * beta) / norm;
+    for (let i = 0; i < wakeCount; i += 1) {
+      const f = (i + 0.5) / wakeCount;
+      const pPast = p - f * 0.2;
+      if (pPast <= 0) continue;
+      const tPast = Math.min(pPast * total, total);
+      const xPast = travellerPositionAtEarthTimeYears(tPast, L, beta);
+      const sx = px(xPast);
+      const sy = py(tPast);
+      const seedA = hash01(i, 7, 71);
+      const seedB = hash01(i, 19, 79);
+      const spread =
+        (seedA - 0.5) * (scene.compact ? 8 : 11) * (0.45 + f) +
+        Math.sin(time * 1.6 + i * 1.37) * 0.75 * f;
+      const x = sx + normX * spread;
+      const y = sy + normY * spread;
+      const fade = Math.pow(1 - f, 1.55);
+      const alpha = fade * (0.35 + 0.65 * seedB);
+      const size =
+        (scene.compact ? 0.72 : 0.98) *
+        (0.65 + seedA * 0.75) *
+        (1 - f * 0.35);
+      const streak = (1.6 + f * (scene.compact ? 5 : 7)) * (0.65 + seedB * 0.6);
+      target.strokeStyle = palette.coolShift;
+      target.globalAlpha = alpha * 0.42;
+      target.lineWidth = Math.max(0.7, size * 0.75);
+      target.lineCap = 'round';
+      target.beginPath();
+      target.moveTo(x, y);
+      target.lineTo(
+        x - tanX * streak + normX * (seedB - 0.5) * 1.2,
+        y - tanY * streak + normY * (seedB - 0.5) * 1.2,
+      );
+      target.stroke();
+      target.fillStyle = palette.coolShift;
+      target.globalAlpha = alpha * 0.22;
+      target.beginPath();
+      target.arc(x, y, size * 2.8, 0, TAU);
+      target.fill();
+      target.globalAlpha = alpha * 0.92;
+      target.fillStyle = i % 5 === 0 ? palette.coolCore : palette.coolShift;
+      target.beginPath();
+      target.arc(x, y, size, 0, TAU);
+      target.fill();
+    }
+
+    // Earth base-station beacon.
+    target.lineCap = 'round';
     target.fillStyle = palette.text;
+    target.globalAlpha = 0.07;
+    target.beginPath();
+    target.arc(earthX, nowY, scene.compact ? 8 : 10.5, 0, TAU);
+    target.fill();
+    target.globalAlpha = 0.17;
+    target.beginPath();
+    target.arc(earthX, nowY, scene.compact ? 4.4 : 5.6, 0, TAU);
+    target.fill();
+    target.globalAlpha = 0.62;
+    target.strokeStyle = palette.text;
+    target.lineWidth = 1;
+    target.beginPath();
+    target.arc(earthX, nowY, scene.compact ? 5.2 : 6.6, 0, TAU);
+    target.stroke();
+    target.globalAlpha = 0.78;
+    target.beginPath();
+    target.moveTo(earthX - (scene.compact ? 7.6 : 9.2), nowY);
+    target.lineTo(earthX - (scene.compact ? 5 : 6), nowY);
+    target.moveTo(earthX + (scene.compact ? 5 : 6), nowY);
+    target.lineTo(earthX + (scene.compact ? 7.6 : 9.2), nowY);
+    target.moveTo(earthX, nowY - (scene.compact ? 7.6 : 9.2));
+    target.lineTo(earthX, nowY - (scene.compact ? 5 : 6));
+    target.moveTo(earthX, nowY + (scene.compact ? 5 : 6));
+    target.lineTo(earthX, nowY + (scene.compact ? 7.6 : 9.2));
+    target.stroke();
+    target.globalAlpha = 1;
+    target.fillStyle = palette.viewport;
+    target.strokeStyle = palette.text;
+    target.lineWidth = 1.35;
+    target.beginPath();
+    target.arc(earthX, nowY, scene.compact ? 2.8 : 3.4, 0, TAU);
+    target.fill();
+    target.stroke();
+    target.fillStyle = palette.text;
+    target.beginPath();
+    target.arc(earthX, nowY, scene.compact ? 1 : 1.25, 0, TAU);
+    target.fill();
+
+    // Stylised micro-vessel aligned with its worldline tangent.
+    const shipScale = scene.compact ? 0.78 : 1;
+    const angle = Math.atan2(tanY, tanX);
+    target.fillStyle = palette.accent;
     target.globalAlpha = 0.09;
     target.beginPath();
-    target.arc(earthX, nowY, scene.compact ? 7 : 9, 0, TAU);
+    target.arc(travX, nowY, (scene.compact ? 9 : 12) * shipScale, 0, TAU);
     target.fill();
     target.globalAlpha = 0.18;
     target.beginPath();
-    target.arc(earthX, nowY, scene.compact ? 4 : 5, 0, TAU);
+    target.arc(travX, nowY, (scene.compact ? 5 : 6.5) * shipScale, 0, TAU);
     target.fill();
-    target.globalAlpha = 1;
-    target.strokeStyle = palette.viewport;
-    target.lineWidth = 1.2;
+
+    target.save();
+    target.translate(travX, nowY);
+    target.rotate(angle);
+    target.scale(shipScale, shipScale);
+
+    // Ion thruster plume.
+    const flicker = 0.68 + 0.32 * Math.sin(time * 21 + p * 53);
+    target.lineCap = 'round';
+    target.strokeStyle = palette.coolShift;
+    target.globalAlpha = 0.18;
+    target.lineWidth = 3.4;
     target.beginPath();
-    target.arc(earthX, nowY, scene.compact ? 2.6 : 3, 0, TAU);
+    target.moveTo(-6, 0);
+    target.lineTo(-13 - flicker * 4, 0);
+    target.stroke();
+    target.globalAlpha = 0.72;
+    target.lineWidth = 1.15;
+    target.beginPath();
+    target.moveTo(-6, 0);
+    target.lineTo(-11.5 - flicker * 4.5, 0);
+    target.stroke();
+    target.strokeStyle = palette.coolCore;
+    target.globalAlpha = 0.9;
+    target.lineWidth = 0.7;
+    target.beginPath();
+    target.moveTo(-6, 0);
+    target.lineTo(-9.5 - flicker * 3.2, 0);
+    target.stroke();
+
+    // Hull silhouette: nose, swept wings, engine block.
+    target.globalAlpha = 1;
+    target.fillStyle = palette.accent;
+    target.strokeStyle = palette.viewport;
+    target.lineWidth = 1;
+    target.beginPath();
+    target.moveTo(9.2, 0);
+    target.lineTo(3.4, -2.7);
+    target.lineTo(-2.8, -3.9);
+    target.lineTo(-6.2, -2.2);
+    target.lineTo(-6.2, 2.2);
+    target.lineTo(-2.8, 3.9);
+    target.lineTo(3.4, 2.7);
+    target.closePath();
     target.fill();
     target.stroke();
 
-    // Traveller head.
-    target.fillStyle = palette.accent;
-    target.globalAlpha = 0.1;
+    // Hot spine and canopy glint.
+    target.strokeStyle = palette.warmCore;
+    target.globalAlpha = 0.9;
+    target.lineWidth = 0.95;
     target.beginPath();
-    target.arc(travX, nowY, scene.compact ? 8 : 10, 0, TAU);
-    target.fill();
-    target.globalAlpha = 0.2;
-    target.beginPath();
-    target.arc(travX, nowY, scene.compact ? 4.4 : 5.5, 0, TAU);
-    target.fill();
-    target.globalAlpha = 1;
-    target.strokeStyle = palette.viewport;
-    target.lineWidth = 1.2;
-    target.beginPath();
-    target.arc(travX, nowY, scene.compact ? 2.9 : 3.3, 0, TAU);
-    target.fill();
+    target.moveTo(7.6, 0);
+    target.lineTo(-3.4, 0);
     target.stroke();
+    target.strokeStyle = palette.text;
+    target.globalAlpha = 0.65;
+    target.lineWidth = 0.8;
+    target.beginPath();
+    target.moveTo(4.2, -1.4);
+    target.lineTo(0.4, -1.8);
+    target.stroke();
+    target.fillStyle = palette.coolCore;
+    target.globalAlpha = 0.95;
+    target.beginPath();
+    target.arc(-5.6, 0, 0.95, 0, TAU);
+    target.fill();
+    target.restore();
 
     // Dynamic "now" tags stay near the moving heads and out of the reunion
     // annotations; the panel clocks carry the exact times.
     if (tNow > 0.01 * total && tNow < 0.88 * total) {
       const labelSize = scene.compact ? 6.2 : 9;
+      target.font = mono(500, labelSize);
+      const earthW = target.measureText('EARTH NOW').width;
+      const travW = target.measureText('TRAVELLER NOW').width;
+      const earthGap = scene.compact ? 8 : 9;
+      const travGap = scene.compact ? 10 : 14;
+      const earthY = nowY - (scene.compact ? 11 : 13);
+      const travY = nowY + (scene.compact ? 1 : 2);
+      const earthOnLeft = earthX - earthGap - earthW >= 4;
       knockoutLabel(
         target,
         'EARTH NOW',
-        earthX - (scene.compact ? 8 : 9),
-        nowY - (scene.compact ? 11 : 13),
-        'right',
+        earthOnLeft ? earthX - earthGap : earthX + earthGap,
+        earthY,
+        earthOnLeft ? 'right' : 'left',
         palette.textSecondary,
         labelSize,
         500,
         0.78,
       );
+      const rightLimit = scene.hud ? width - 4 : scene.panelX - 8;
+      const travOnRight = travX + travGap + travW <= rightLimit;
       knockoutLabel(
         target,
         'TRAVELLER NOW',
-        travX + (scene.compact ? 8 : 10),
-        nowY,
-        'left',
+        travOnRight ? travX + travGap : travX - travGap,
+        travY,
+        travOnRight ? 'left' : 'right',
         palette.accent,
         labelSize,
         500,
         0.78,
       );
+    }
+    target.restore();
+  }
+
+  function drawTurnaroundFx(
+    target: CanvasRenderingContext2D,
+    p: number,
+    time: number,
+  ): void {
+    if (!currentResult.travelling) return;
+    const tx = px(runState.L);
+    const ty = py(currentResult.earthYears / 2);
+    const compact = scene.compact;
+    const baseR = compact ? 4.4 : 5.1;
+    const ringR = baseR + (compact ? 6 : 8);
+
+    target.save();
+    target.lineCap = 'round';
+
+    // Soft rotating frame-change segments around the handle.
+    for (let i = 0; i < TURN_SEGMENTS.length; i += 1) {
+      const seg = TURN_SEGMENTS[i]!;
+      const startAngle = seg.start * TAU + time * seg.speed;
+      target.strokeStyle = palette.accent;
+      target.globalAlpha = seg.alpha;
+      target.lineWidth = 1;
+      target.beginPath();
+      target.arc(tx, ty, ringR + 2.5, startAngle, startAngle + seg.len * TAU);
+      target.stroke();
+    }
+
+    // Anticipation contraction and post-turnaround expanding shock rings.
+    const after = p - 0.5;
+    if (p > 0.02 && after > -0.075 && after < 0.14) {
+      if (after >= 0) {
+        const k = clamp(after / 0.14, 0, 1);
+        const radius = ringR + 6 + k * (compact ? 34 : 52);
+        const fade = (1 - k) * (1 - k);
+        target.strokeStyle = palette.warmCore;
+        target.globalAlpha = fade * 0.85;
+        target.lineWidth = 1.75;
+        target.beginPath();
+        target.arc(tx, ty, radius, 0, TAU);
+        target.stroke();
+
+        target.strokeStyle = palette.coolShift;
+        target.globalAlpha = fade * 0.4;
+        target.lineWidth = 1;
+        target.beginPath();
+        target.arc(tx, ty, radius * 0.72, 0, TAU);
+        target.stroke();
+
+        target.fillStyle = palette.accent;
+        target.globalAlpha = fade * 0.13;
+        target.beginPath();
+        target.arc(tx, ty, radius * 0.58, 0, TAU);
+        target.fill();
+
+        // Eight radial acceleration ticks.
+        target.strokeStyle = palette.warmCore;
+        target.lineWidth = 1.15;
+        for (let i = 0; i < 8; i += 1) {
+          const a = (i / 8) * TAU + 0.39;
+          const r0 = baseR + 8 + k * 10;
+          const r1 = r0 + (5 + k * 8);
+          target.globalAlpha = fade * 0.72;
+          target.beginPath();
+          target.moveTo(tx + Math.cos(a) * r0, ty + Math.sin(a) * r0);
+          target.lineTo(tx + Math.cos(a) * r1, ty + Math.sin(a) * r1);
+          target.stroke();
+        }
+      } else {
+        const k = clamp((after + 0.075) / 0.075, 0, 1);
+        const radius =
+          ringR + 3 + (1 - k) * (compact ? 24 : 34);
+        target.strokeStyle = palette.accent;
+        target.globalAlpha = 0.12 + k * 0.3;
+        target.lineWidth = 1;
+        target.beginPath();
+        target.arc(tx, ty, radius, 0, TAU);
+        target.stroke();
+        target.fillStyle = palette.accent;
+        target.globalAlpha = k * 0.1;
+        target.beginPath();
+        target.arc(tx, ty, radius * 0.55, 0, TAU);
+        target.fill();
+      }
     }
     target.restore();
   }
@@ -1834,55 +2670,117 @@ export function mountTwinParadoxStage(
     r: number,
     valueYears: number,
     color: string,
+    ghostYears: number,
+    ghostColor: string,
   ): void {
-    const revs = valueYears / scene.dialYearsPerRev;
-    const frac = ((revs % 1) + 1) % 1;
+    const scale = scene.dialYearsPerRev;
     const start = -Math.PI / 2;
+    const frac = clamp(valueYears / scale, 0, 1);
     const angle = start + frac * TAU;
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
-    const tail = r * 0.16;
-    const tip = r * 0.68;
-    const x0 = cx - cos * tail;
-    const y0 = cy - sin * tail;
-    const x1 = cx + cos * tip;
-    const y1 = cy + sin * tip;
+    const tail = r * 0.2;
+    const tip = r * 0.72;
 
     target.save();
     target.lineCap = 'round';
+
+    // Swept progress arc on the inner track.
     if (frac > 0.001) {
       target.strokeStyle = color;
-      target.globalAlpha = 0.2;
-      target.lineWidth = Math.max(1.4, r * 0.06);
+      target.globalAlpha = 0.24;
+      target.lineWidth = Math.max(1.6, r * 0.055);
       target.beginPath();
-      target.arc(cx, cy, r * 0.6, start, angle, false);
+      target.arc(cx, cy, r * 0.7, start, angle, false);
       target.stroke();
     }
+
+    // Ghost hand of the twin clock plus an explicit gap arc between the two
+    // angular positions, so the age difference is readable at a glance.
+    if (ghostYears >= 0) {
+      const ghostFrac = clamp(ghostYears / scale, 0, 1);
+      const ghostAngle = start + ghostFrac * TAU;
+      const ghostCos = Math.cos(ghostAngle);
+      const ghostSin = Math.sin(ghostAngle);
+      target.strokeStyle = ghostColor;
+      target.globalAlpha = 0.62;
+      target.lineWidth = 1.15;
+      target.beginPath();
+      target.moveTo(cx + ghostCos * r * 0.76, cy + ghostSin * r * 0.76);
+      target.lineTo(cx + ghostCos * r * 0.95, cy + ghostSin * r * 0.95);
+      target.stroke();
+
+      if (Math.abs(angle - ghostAngle) > 0.012) {
+        const from = Math.min(angle, ghostAngle);
+        const to = Math.max(angle, ghostAngle);
+        target.strokeStyle = palette.accent;
+        target.globalAlpha = 0.68;
+        target.lineWidth = Math.max(1.8, r * 0.06);
+        target.beginPath();
+        target.arc(cx, cy, r * 0.84, from, to, false);
+        target.stroke();
+
+        target.fillStyle = palette.accent;
+        target.globalAlpha = 0.16;
+        target.beginPath();
+        target.arc(cx, cy, r * 0.84, from, to, false);
+        target.arc(cx, cy, r * 0.7, to, from, true);
+        target.closePath();
+        target.fill();
+      }
+    }
+
+    // Tapered needle with glow bed.
     target.strokeStyle = color;
     target.globalAlpha = 0.16;
-    target.lineWidth = Math.max(4, r * 0.18);
+    target.lineWidth = Math.max(4.2, r * 0.17);
     target.beginPath();
-    target.moveTo(x0, y0);
-    target.lineTo(x1, y1);
+    target.moveTo(cx - cos * tail, cy - sin * tail);
+    target.lineTo(cx + cos * tip, cy + sin * tip);
     target.stroke();
-    target.globalAlpha = 0.95;
-    target.lineWidth = Math.max(1.3, r * 0.06);
+
+    target.save();
+    target.translate(cx, cy);
+    target.rotate(angle);
+    const halfW = Math.max(1.15, r * 0.052);
+    target.globalAlpha = 0.96;
+    target.fillStyle = color;
     target.beginPath();
-    target.moveTo(x0, y0);
-    target.lineTo(x1, y1);
+    target.moveTo(tip, 0);
+    target.lineTo(0, -halfW);
+    target.lineTo(-tail, -halfW * 0.52);
+    target.lineTo(-tail, halfW * 0.52);
+    target.lineTo(0, halfW);
+    target.closePath();
+    target.fill();
+
+    target.globalAlpha = 0.85;
+    target.strokeStyle = palette.viewport;
+    target.lineWidth = 0.8;
+    target.beginPath();
+    target.moveTo(tip - r * 0.1, 0);
+    target.lineTo(-tail + r * 0.04, 0);
     target.stroke();
 
     target.globalAlpha = 1;
+    target.fillStyle = color;
+    target.beginPath();
+    target.arc(tip, 0, Math.max(0.9, r * 0.037), 0, TAU);
+    target.fill();
+    target.restore();
+
+    // Hub cap and jewel.
+    target.globalAlpha = 1;
     target.fillStyle = palette.viewport;
     target.strokeStyle = color;
-    target.lineWidth = 1.2;
+    target.lineWidth = 1.25;
     target.beginPath();
-    target.arc(cx, cy, Math.max(1.8, r * 0.11), 0, TAU);
+    target.arc(cx, cy, Math.max(1.9, r * 0.115), 0, TAU);
     target.fill();
     target.stroke();
     target.fillStyle = color;
     target.beginPath();
-    target.arc(cx, cy, Math.max(0.8, r * 0.035), 0, TAU);
+    target.arc(cx, cy, Math.max(0.85, r * 0.038), 0, TAU);
     target.fill();
     target.restore();
   }
@@ -1912,6 +2810,8 @@ export function mountTwinParadoxStage(
         scene.hudR,
         elapsedEarth,
         palette.text,
+        travelling ? elapsedTrav : -1,
+        palette.accent,
       );
       drawDialHand(
         target,
@@ -1920,6 +2820,8 @@ export function mountTwinParadoxStage(
         scene.hudR,
         elapsedTrav,
         palette.accent,
+        travelling ? elapsedEarth : -1,
+        palette.text,
       );
 
       target.textAlign = 'left';
@@ -1975,6 +2877,8 @@ export function mountTwinParadoxStage(
       layout.dialR,
       elapsedEarth,
       palette.text,
+      travelling ? elapsedTrav : -1,
+      palette.accent,
     );
     drawDialHand(
       target,
@@ -1983,6 +2887,8 @@ export function mountTwinParadoxStage(
       layout.dialR,
       elapsedTrav,
       palette.accent,
+      travelling ? elapsedEarth : -1,
+      palette.text,
     );
 
     target.textAlign = 'center';
@@ -2003,12 +2909,12 @@ export function mountTwinParadoxStage(
     target.font = mono(500, layout.finalSize);
     target.fillStyle = palette.muted;
     target.fillText(
-      travelling ? `→ ${formatClock(result.earthYears)}` : 'no trip',
+      travelling ? `T⊕ → ${formatClock(result.earthYears)}` : 'no trip',
       layout.earthCx,
       layout.finalY,
     );
     target.fillText(
-      travelling ? `→ ${formatClock(result.travellerYears)}` : 'no trip',
+      travelling ? `τ → ${formatClock(result.travellerYears)}` : 'no trip',
       layout.travCx,
       layout.finalY,
     );
@@ -2034,15 +2940,20 @@ export function mountTwinParadoxStage(
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.setLineDash(NO_DASH);
+    ctx.lineDashOffset = 0;
     ctx.drawImage(baseLayer, 0, 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const p = displayProgress;
+    const time = reducedMotion ? 0 : visualTime;
+    drawDustOverlay(ctx, time);
     if (currentResult.travelling) {
+      drawConePackets(ctx, time);
       drawTrails(ctx, p);
-      drawSimultaneity(ctx, p);
+      drawSimultaneity(ctx, p, time);
       drawInFlightPulses(ctx, p);
-      drawHeads(ctx, p);
+      drawTurnaroundFx(ctx, p, time);
+      drawHeads(ctx, p, time);
       drawHandleHighlight(ctx);
     }
     drawPanelLive(ctx, p);
@@ -2075,6 +2986,7 @@ export function mountTwinParadoxStage(
       if (!lastFrame) lastFrame = now;
       const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
       lastFrame = now;
+      visualTime += dt;
       progress = Math.min(1, progress + dt / TRIP_VISUAL_SECONDS);
       displayProgress +=
         (progress - displayProgress) * (1 - Math.exp(-dt * SMOOTH_RATE));

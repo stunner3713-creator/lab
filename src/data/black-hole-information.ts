@@ -268,7 +268,7 @@ export const BLACK_HOLE_INFORMATION_REFERENCE: SimulationReference = {
       latex:
         'S_{\\mathrm{rad}}^{\\mathrm{Hawking}}(\\tau) / S_0 = \\tau',
       caption:
-        'Active model: Hawking / information lost. Radiation entropy rises monotonically from 0 to S₀ as the hole evaporates; a schematic linear rise in progress.',
+        'Active model: Hawking / information lost. Schematic linear approximation of thermal radiation entropy rising monotonically from 0 to S₀ as mass evaporates.',
     },
     {
       when: { model: 'unitary' },

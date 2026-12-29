@@ -318,7 +318,7 @@ export const TWIN_PARADOX_REFERENCE: SimulationReference = {
       latex:
         '\\beta = 0:\\quad T_\\oplus = \\tau \\to \\infty,\\qquad \\Delta\\tau = 0',
       caption:
-        'At v = 0 there is no round trip: both worldlines stay at x = 0, the reunion times diverge, and the twins age equally. The limit as β → 0⁺ of the round-trip formulas has Δτ → 0.',
+        'At v = 0 no round trip occurs: both twins remain co-located at rest at x = 0, elapsed times accumulate identically (t = τ), and the age gap Δτ is strictly 0. The limit as β → 0⁺ of the round-trip formulas has Δτ → 0.',
     },
     {
       latex:

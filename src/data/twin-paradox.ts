@@ -270,7 +270,7 @@ export const TWIN_PARADOX_BRIEF = {
       summary: 'How the Doppler accounting closes',
       paragraphs: [
         'Both twins agree on every signal arrival. On the receding leg a pulse period is stretched by D₊ = √((1+β)/(1−β)) and the received clock appears to run at rate 1/D₊. On the approaching leg the period is compressed by D₋ = √((1−β)/(1+β)) and the apparent rate is 1/D₋ = D₊.',
-        'Earth receives the traveller’s slow signals for the longer Earth-frame interval (T⊕/2 + L) and the fast signals for (T⊕/2 − L); the two intervals contain the same number τ/2 of traveller pulses, for τ pulses in total. The traveller receives Earth’s slow signals for the outbound proper time τ/2 and fast signals for the inbound proper time τ/2; the counts are L(1−β)/β and T⊕ − L(1−β)/β, which add to T⊕. Each twin therefore counts the same pulses the other actually sent: Earth receives τ pulses, the traveller receives T⊕ pulses.',
+        'Earth receives the traveller’s slow signals for the longer Earth-frame interval (T⊕/2 + L) and the fast signals for (T⊕/2 − L); the two intervals contain the same number τ/2 of traveller pulses, for τ pulses in total. Earth emits T⊕/2 pulses on each half of its timeline. Because the traveller moves away and then returns, the traveller receives Earth’s slow signals for proper time (τ/2)(1−β) at rate 1/D₊ (yielding (T⊕/2)(1−β) pulses), and fast signals for (τ/2)(1+β) at rate D₊ (yielding (T⊕/2)(1+β) pulses). These proper-time reception windows sum to τ, and the received pulses sum exactly to T⊕. Each twin therefore counts the same pulses the other actually sent: Earth receives τ pulses, the traveller receives T⊕ pulses.',
         'The arrival-time formulas in the reference card are exact piecewise solutions of the c = 1 light-cone condition for this model. They resolve the apparent symmetry without treating either twin as privileged.',
       ],
     },
@@ -374,7 +374,7 @@ export const TWIN_PARADOX_REFERENCE: SimulationReference = {
     },
     {
       label: 'Measurement',
-      text: 'With signal pulses on, the diagram shows one light ray from each twin per year of that twin’s proper time. Receding pulses are received with period stretched by D₊ = √((1+β)/(1−β)); approaching pulses are compressed by D₋ = √((1−β)/(1+β)). Earth sees the traveller redshifted for the longer interval T⊕/2 + L and blueshifted for T⊕/2 − L, while the traveller sees Earth redshifted during the outbound proper time and blueshifted during the inbound proper time. Both count the same pulses the other emitted, so the Doppler bookkeeping is symmetric event by event even though the total proper times differ.',
+      text: 'With signal pulses on, the diagram shows one light ray from each twin per year of that twin’s proper time. Receding pulses are received with period stretched by D₊ = √((1+β)/(1−β)); approaching pulses are compressed by D₋ = √((1−β)/(1+β)). Earth sees the traveller redshifted for the longer interval T⊕/2 + L and blueshifted for T⊕/2 − L, while the traveller sees Earth redshifted for proper-time window (τ/2)(1−β) and blueshifted for (τ/2)(1+β). Both count the same pulses the other emitted, so the Doppler bookkeeping is symmetric event by event even though the total proper times differ.',
     },
     {
       label: 'Interpretation',
